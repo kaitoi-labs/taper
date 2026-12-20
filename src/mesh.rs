@@ -193,6 +193,8 @@ pub(crate) enum Sampling {
     Compact,
     /// Independent grids for turned parts with matching cylindrical seats linked.
     Assembly,
+    /// Assembly with smaller wire meshes. Explicit opt-in for display.
+    Lightweight,
 }
 /// Mesh layout leaves the nominal solid and CAD delivery unchanged.
 #[derive(Clone, Copy, Debug, Default)]
@@ -207,6 +209,8 @@ pub enum Layout {
     Compact,
     /// Independent grids for turned parts with matching cylindrical seats linked.
     Assembly,
+    /// Assembly with smaller wire meshes. Explicit opt-in for display.
+    Lightweight,
 }
 impl Layout {
     pub(crate) fn check(self, obj: bool) -> Result<()> {
@@ -221,6 +225,7 @@ impl Layout {
             Self::Shared | Self::Loops | Self::Seams => Sampling::Shared,
             Self::Compact => Sampling::Compact,
             Self::Assembly => Sampling::Assembly,
+            Self::Lightweight => Sampling::Lightweight,
         }
     }
 }

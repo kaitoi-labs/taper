@@ -4,7 +4,7 @@ Follow a part from its script to its files. The most useful dividing line is bet
 
 | Responsibility | Start here | What belongs here |
 | --- | --- | --- |
-| Front ends | [CLI](cli/mod.rs), [reports](cli/report.rs), [library](lib.rs), [WebAssembly](wasm.rs) | Read requests, select outputs and report diagnostics. |
+| Front ends | [CLI](cli/mod.rs), [reports](report.rs), [library](lib.rs), [WebAssembly](wasm.rs) | Read requests, select outputs and report diagnostics. |
 | Language | [Parser](language.rs), [operations](language/operations.rs), [composition](language/composition.rs) | Decode fields and lower statements into [typed designs](design.rs). Reuse the field definitions for discovery. |
 | Authoring | [Assembly](language/assembly.rs), [dimensions](language/dimension.rs), [edits](language/edit.rs) | Expand keyed families, evaluate relationships and keep unchanged source intact. |
 | Evaluation | [Evaluator](eval.rs), [placements](frame.rs), [fits](fit.rs) | Resolve parts and their local frames. Verify named design relationships. |

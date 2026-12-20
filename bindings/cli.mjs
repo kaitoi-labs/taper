@@ -14,8 +14,10 @@ const help = `${name} ${version}
   ${id} skills install [DIRECTORY|--global]
   ${id} spec [brief]
   ${id} example [name]
+  ${id} check INPUT [--set name=value ...] [--against BASE] [--expect kind=path ...] [--checks RULES]
+  ${id} inspect INPUT [--set name=value ...]
   ${id} view INPUT.step NEW.html
-  ${id} deliver INPUT NEW_DIRECTORY [auto|1-1000] [assembly|compact|rings|shared] [iso|front|back|left|right|top] [auto|separate|grouped]`
+  ${id} deliver INPUT NEW_DIRECTORY [auto|1-1000] [assembly|lightweight|compact|rings|shared] [iso|front|back|left|right|top] [auto|separate|grouped]`
 // Check every destination before copying any skill. A repeat installation
 // can reuse identical files, but must never replace an agent's local edits.
 async function installSkills(target) {
@@ -118,6 +120,22 @@ try {
     if (!arg) console.log(list.map(f => parse(f).name).join('\n'))
     else if (list.includes(`${arg}.${id}`)) process.stdout.write(await readFile(join(examples, `${arg}.${id}`)))
     else throw Error('Unknown example')
+  } else if ((cmd === 'check' || cmd === 'inspect') && arg) {
+    const load = async file => new TextDecoder('utf-8', {fatal: true}).decode(await readFile(file))
+    const opts = {set: [], expect: []}
+    for (let i = 4; i < process.argv.length; i += 2) {
+      const flag = process.argv[i], value = process.argv[i+1]
+      if (!value) throw Error('Missing value for ' + flag)
+      if (flag === '--set') opts.set.push(value)
+      else if (cmd === 'check' && flag === '--expect') opts.expect.push(value)
+      else if (cmd === 'check' && (flag === '--against' || flag === '--checks') && !(flag.slice(2) in opts))
+        opts[flag.slice(2)] = await load(value)
+      else throw Error('Invalid or duplicate option ' + flag)
+    }
+    const engine = await createEngine()
+    const report = engine[cmd](await load(arg), opts)
+    console.log(JSON.stringify(report))
+    if (cmd === 'check' && !report.ok) process.exitCode = 1
   } else if (cmd === 'view' && arg && dest && process.argv.length === 5) {
     const { viewStep } = await import('./view.mjs')
     await viewStep(arg, dest, id[0].toUpperCase() + id.slice(1) + ' ' + version)

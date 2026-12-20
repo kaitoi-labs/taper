@@ -147,10 +147,20 @@ pub(super) fn check(
                         if guide.is_some() {
                             return format!("cannot certify section clearance at spans {a} and {b}. Widen the bend, reduce the section or align its width guide across the bend");
                         }
+                        // A sufficient bound can fail even without a collision.
+                        // Only claim a tight bend when an actual sample proves it.
+                        for k in i..=j {
+                            let t = (k % n) as f64 / n as f64;
+                            let (_, v, acc) = bezier(points[k / n], t);
+                            let radius = norm(v).powi(3) / norm(cross(v, acc));
+                            if radius <= r {
+                                return format!("span {} near {:.0}% has a sampled bend radius of {radius:.6}mm for a {r:.6}mm wire radius. Widen this return", k / n + 1, 100.*t);
+                            }
+                        }
                         if a == b {
-                            format!("rail bend or approach too close for this wire diameter in span {a} near {:.0}%. Spread the handles or reduce the diameter",100.*(i%n)as f64/n as f64)
+                            format!("cannot certify the bend in span {a} near {:.0}% at wire diameter {:.6}mm. Spread the handles",100.*(i%n)as f64/n as f64,2.*r)
                         } else {
-                            format!("rail bend or approach too close for this wire diameter between spans {a} and {b}. Separate the spans or reduce the diameter")
+                            format!("cannot certify clearance between spans {a} and {b} at wire diameter {:.6}mm. Open the return or separate the spans",2.*r)
                         }
                     };
                     if norm(gap) <= reach + span {

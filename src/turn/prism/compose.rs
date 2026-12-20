@@ -122,10 +122,8 @@ impl Program {
                 return Err("invalid or excessive solid expression".into());
             }
             *budget -= 1;
-            for a in s.degrees {
-                crate::design::checked_degrees(a)?;
-            }
-            let frame = Frame::local(s.degrees, s.at.map(Length::mm), false).then(&parent);
+            let frame =
+                Frame::local(s.degrees, s.millidegrees, s.at.map(Length::mm), false)?.then(&parent);
             if let Profile::Compose(children) = &s.profile {
                 self.compile(children, frame, budget)?;
             } else {

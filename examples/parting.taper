@@ -1,0 +1,15 @@
+// Both pieces use the same seven rows. Change wave to move the curved
+// joint on both sides together. The fourth knot belongs to both parts.
+design Grip
+param wave = 5mm
+param wall = 1.6mm
+profile cuff(w,d,z,h,drift) = [(drift+cosTurn(w,i,16),sinTurn(d,i,16),z+sinTurn(h,i*2,16)) for i in range(16)]
+profile base = @cuff(12mm,9mm,-23mm,0mm,-3mm)
+profile heel = @cuff(18mm,12mm,-18mm,2mm,-2mm)
+profile lower = @cuff(21mm,14mm,-10mm,3mm,0mm)
+profile seam = @cuff(23mm,16mm,0mm,wave,1mm)
+profile shoulder = @cuff(20mm,15mm,10mm,4mm,1mm)
+profile lip = @cuff(19mm,12mm,15mm,2mm,0mm)
+profile rim = @cuff(15mm,10mm,21mm,0mm,-1mm)
+part body = sheet(wall,@base,@heel,@lower,@seam,@shoulder,@lip,@rim) |> closed(yes) |> fair(yes) |> span(1,4) |> color(#1C5256)
+part cap = sheet(wall,@base,@heel,@lower,@seam,@shoulder,@lip,@rim) |> closed(yes) |> fair(yes) |> span(4,7) |> color(#E78346)

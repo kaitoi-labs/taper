@@ -249,6 +249,15 @@ fn solid(part: &Part, rows: &BTreeMap<String, Layout>) -> Result<Solid> {
         } => Ok(Solid::Route(Box::new(crate::sweep::route::loft(
             levels, centers, outline, *fair, *crown, *rim,
         )?))),
+        Profile::SheetSpan {
+            span,
+            thickness,
+            rows,
+            closed,
+        } => Ok(Solid::Sheet(Box::new(
+            crate::sweep::sheet::Sheet::build(*thickness, rows, *closed, true, &[], &[vec![]], 1)?
+                .retain_span(*span)?,
+        ))),
         Profile::Sheet {
             windows,
             outline,

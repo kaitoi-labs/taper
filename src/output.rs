@@ -72,7 +72,7 @@ impl<'a> Target<'a> {
         // and the rounding performed by each format. Compact wires also need
         // their neighbors to make the same clearance decision as the assembly.
         if let Some((i, _)) = self.only.as_ref().filter(|(i, _)| {
-            mode == Sampling::Assembly
+            matches!(mode, Sampling::Assembly | Sampling::Lightweight)
                 || !self.source.fits().is_empty()
                 || (mode == Sampling::Compact
                     && quality.adaptive.is_some()
@@ -331,14 +331,16 @@ impl Batch {
     }
 }
 fn build(scene: &Scene, quality: Resolution, frames: &[bool], mode: Sampling) -> Result<Batch> {
-    let assembly = mode == Sampling::Assembly && scene.fits().is_empty();
+    let assembly =
+        matches!(mode, Sampling::Assembly | Sampling::Lightweight) && scene.fits().is_empty();
+    let lightweight = assembly && mode == Sampling::Lightweight;
     let mut batch = Batch {
         adaptive_rounds: assembly && quality.chord.is_some(),
         shapes: vec![],
         indices: vec![],
     };
     let mut cache = BTreeMap::new();
-    let (mode, grids) = if mode == Sampling::Assembly {
+    let (mode, grids) = if matches!(mode, Sampling::Assembly | Sampling::Lightweight) {
         (Sampling::Compact, assembly::grids(scene, quality)?)
     } else {
         (mode, BTreeMap::new())
@@ -394,7 +396,7 @@ fn build(scene: &Scene, quality: Resolution, frames: &[bool], mode: Sampling) ->
         }
     }
     if mode == Sampling::Compact {
-        proximity::protect(scene, &mut batch, quality, count, assembly)?;
+        proximity::protect(scene, &mut batch, quality, count, assembly, lightweight)?;
     }
     if scene.fits().is_empty() {
         return Ok(batch);

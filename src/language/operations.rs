@@ -290,7 +290,7 @@ pub(super) const OPS: &[Spec] = &[
                 "rotate",
                 &[Angle, Angle, Angle],
                 true,
-                "local X, Y then Z in degrees",
+                "local X, Y then Z in degrees (0.001deg grid or angle parameter)",
             ),
             field(
                 "pivot",
@@ -301,13 +301,13 @@ pub(super) const OPS: &[Spec] = &[
             field("mirror", &[Flag], true, "reflect local X before rotation"),
         ],
         lower: |a| {
+            let angles=a.get("rotate").map_or([0;3],|v|v.rotation);
             Operation::Group(Group {
                 pivot: a.get("pivot").map_or([Length::default();3],|v|v.array()),
                 members: a["members"].ids.clone(),
                 at: a.get("at").map_or([Length::default();3],|v|v.array()),
-                degrees: a
-                    .get("rotate")
-                    .map_or([0; 3], |v| [v.angles[0], v.angles[1], v.angles[2]]),
+                degrees: angles.map(|v| (v/1000) as i16),
+                millidegrees: angles.map(|v| (v%1000) as i16),
                 mirror: a.get("mirror").is_some_and(|v| v.flag),
             })
         },
@@ -335,6 +335,7 @@ pub(super) const OPS: &[Spec] = &[
             field("guides",&[Space],true,"2 to 64 longitudinal XYZ profiles from first section to last. Interpolate at matching equally spaced indices. Open rows include both ends. On closed rows start at point 1 and evenly divide the loop without repeating it"),
             field("fair",&[SheetFair],true,"yes for smooth bicubic skins. fit follows measured rows more closely with a limited correction. Check rims and clearances on both sides"),
             WINDOW,
+            field("span",&[Count,Count],true,"keep the fair wall between two row knots, numbered from 1 after guides and symmetry. Adjacent pieces share a knot. Use the same full net and thickness. Omit windows"),
             field("tiles",&[Count],true,"repeat the window layout across equal column spans on one fair sheet. U percentages within each tile, V over the full height. Use 2 to 64 repeats and at most 64 openings total"),
             field("outlines",&[Keys],true,"one @profile or slot per window in declaration order. Use fair(yes). For one profile shared across every window use outline instead"),
             field("outline",&[Points],true,"fit one counterclockwise profile to each sheet window. Use 3 to 32 vertices with every edge visible from a common interior point. Round softens each corner"),
@@ -347,7 +348,9 @@ pub(super) const OPS: &[Spec] = &[
             let closed = a.get("closed").is_some_and(|v|v.flag);
             let windows = a.get(WINDOW.name).map(|v|v.windows.clone()).unwrap_or_default();
             let outline = || a.get("outline").map(|v|v.dims.as_chunks::<2>().0.to_vec()).unwrap_or_default();
-            part(a, if let Some(t) = a.get("tiles") {
+            part(a, if let Some(v) = a.get("span") {
+                Profile::SheetSpan { span:[v.counts[0],v.counts[1]], thickness, rows, closed }
+            } else if let Some(t) = a.get("tiles") {
                 let outlines = a.get("outlines").map(|v|v.rings.clone()).unwrap_or_else(||vec![outline()]);
                 Profile::TiledSheet { tiles: t.counts[0], windows, outlines, thickness, rows, closed }
             } else if let Some(v) = a.get("outlines") {

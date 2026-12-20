@@ -11,6 +11,8 @@ For photo builds, inspect the original and the **current export side by side** a
 
 Check silhouette, proportions and gaps first. Then check the placement and depth of parts, visible counts, markings, materials and highlights. Zoom in on distinctive details. Identify the largest visible mismatch, correct the script, export again and compare the same crop. Confirm the fix and check for regressions from another angle. Repeat while a clear mismatch is fixable. Report unresolved differences and inferred dimensions honestly. If you cannot inspect images, say so.
 
+**Keep flat faces flat.** Start plain metal and plastic with uniform color. Let the light create reflections. Sparse vertices, long triangles and fans can stretch vertex colors into streaks or spokes. Reserve `stop` and `wave` for patterns you can see on the object.
+
 ## Show the build as it takes shape
 
 For multi-step builds, share one local report link early and update it as you work. Use [report.mjs](scripts/report.mjs) relative to this skill with Node.js 20.11 or newer. Keep the report in the project. Skip this for quick edits, a user opt-out or a restricted deliverable list.
@@ -37,9 +39,13 @@ Compare the silhouette, openings and ground contact in both views before detaili
 | Closed housing, solid grip or a floor inside a vessel | `example saddle`, `example yoke` or a [returning loft](references/shapes.md#one-shell-two-walls). Use `spline(fit)` for traced sections and `spline(net)` for smooth control loops. |
 | Control set into a housing | `example inlay`. Use a [pocket or piercing](references/shapes.md#curved-opening-layout). Inspect the seating at both ends. |
 
-**First build.** Trace three sections across the widest region and its shoulders. Fit the shell, openings and controls. Start a turned profile at local height zero and move the part to its seat. Try one return or legend at full thickness before repeating it.
+**First build.** Trace three sections across the widest region and its shoulders. Fit the shell, openings and controls. Set the lowest height in a `revolve` profile to zero. Subtract the minimum from every height and add it to the placement along the local axis. Try one return or legend at full thickness before repeating it.
 
-Use lengths for `param` and write rotations in whole degrees, as in `rotate 0deg 0deg -62deg`. For curved numerals, start with `text("XII",2mm,45um) |> style(dial) |> arc(15mm)`. Leave the pitch at its default until the inner corners clear. On a thick wire, space the points evenly through a return and align the handles on either side of each rail join. Open the bend before thinning the wire.
+Use lengths for dimensions. For a hinge, define `param swing = -58.5deg`. Use `rotate swing 0deg 0deg` on a group or `|> rotate(swing,0deg,0deg)` before `at` on a local `solid`. Other angular fields take whole degrees. A group `at` needs three coordinates with no spaces inside each expression, as in `at -width-2mm 0mm 5mm`.
+
+Use `check INPUT` before exporting. For an edit, review `inspect INPUT --set swing=0deg`. Repeat with `check INPUT --set swing=0deg` and one `--expect kind=path` per intended change. Inspect the pin and clearance at both ends and midway through travel.
+
+For curved numerals, start with `text("XII",2mm,45um) |> style(dial) |> arc(15mm)`. Leave the pitch at its default until the inner corners clear. On a thick wire, space the points evenly through a return and align the handles on either side of each rail join. Open the bend before thinning the wire. Keep specified thickness fixed even when the error suggests a thinner diagnostic size.
 
 **First revision.** Keep each camera fixed. Compare both edges and the visible gap at five stations along the body. Inspect a grazing view and a view at least 45 degrees away. Look through the openings and along each control’s travel. Correct depth and attachment before adding detail. For a fold, ease one interior guide bend while keeping the crossings fixed.
 
@@ -64,7 +70,7 @@ engine="target/release/$ext"
 work="$(mktemp -d)"
 ```
 
-For gradients with stops or waves, check `paint` in the mesh report. Long triangles can stretch a band across an entire plate. Prefer uniform color on plain metal. For polygon quality, pass a matching native OBJ to the mesh report with `--obj view.obj`. Inspect `fans_12_plus` and `thin_each` by part in a close wireframe. See [delivery checks](references/delivery.md) for what to measure on trimmed plates and grouped spline surfaces.
+For `stop` or `wave`, inspect [paint errors](references/delivery.md) with `paint[].over_8` above zero. Compare the GLB to the wireframe even without Python. If a highlight follows triangle edges, try a uniform finish on just that part with the same geometry, camera and light. If the streak vanishes, fix the finish. Otherwise check normals and coplanar faces. For polygon quality, pass a matching native OBJ to the mesh report with `--obj view.obj`. Inspect `fans_12_plus` and `thin_each` by part in a close wireframe. See [delivery checks](references/delivery.md) for what to measure on trimmed plates and grouped spline surfaces.
 
 ## Start from a runnable example
 
@@ -189,7 +195,7 @@ Adaptive assembly sampling may place intermediate round vertices slightly outsid
 
 On a smooth loft, align the same landmarks along every loop. Place controls where the section or bend changes. Let adaptive sampling fill the spans between them. If a long row of needle triangles survives, check for crowded or mismatched controls before tightening the chord. For a cut panel, inspect the OBJ around its openings as well as the GLB. See [delivery checks](references/delivery.md).
 
-Start with `--chord auto` for visual output. Inspect the actual GLB, then compare one tighter numeric target with the same lights and camera. Check tiny glyph counters, wire gaps and highlight continuity. Use explicit validated tolerances for manufacture. Read [delivery choices](references/delivery.md) for the limits.
+Start with `--chord auto` for visual output. Keep `assembly` for existing work. For a smaller wire mesh, compare `--layout lightweight` at the same chord, especially on patterned finishes. Inspect the actual GLB, then compare one tighter numeric target with the same lights and camera. Check tiny glyph counters, wire gaps and highlight continuity. Use explicit validated tolerances for manufacture. Read [delivery choices](references/delivery.md) for the limits.
 
 For a triangle budget, run `"$py" .agents/skills/model-solids/scripts/budget.py "$engine" "$model" 50000 --cap` with the native CLI. Omit `--cap` for the closest count on either side. The script compares placed counts including repeats. Volume and contact checks can make a looser chord cost more. Use the chosen `--chord` with `--layout assembly` and inspect that export against the original before accepting it. Limit `--microns` to tolerances the design allows.
 

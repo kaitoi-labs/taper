@@ -56,12 +56,12 @@ impl Tube {
         {
             return;
         }
-        if let Ok(trial) = self.balanced(target * 0.75, None) {
+        if let Ok(trial) = self.balanced(target * 0.75, None, false) {
             if trial.faces.len() < mesh.faces.len()
                 && self.accurate(&trial)
                 && trial.validate().is_ok()
                 && self
-                    .balanced(target, None)
+                    .balanced(target, None, false)
                     .is_ok_and(|first| !self.accurate(&first))
             {
                 *mesh = trial;
@@ -102,7 +102,7 @@ impl Tube {
         let mut finer_section = false;
         for _ in 0..4 {
             let mesh = if balanced {
-                self.balanced(target, None)?
+                self.balanced(target, None, false)?
             } else if finer_section {
                 self.inscribed(n, Some(target), 48, 64)?
             } else {
@@ -129,12 +129,13 @@ impl Tube {
     pub(crate) fn connected(
         &self,
         sag: f64,
+        lightweight: bool,
         near: &mut dyn FnMut(Point, Point) -> bool,
     ) -> Option<Mesh> {
         let mut target = self.balanced_limit(sag);
         for _ in 0..3 {
             if self.clears(self.radius + target) {
-                let mesh = self.balanced(target, Some(&mut *near)).ok()?;
+                let mesh = self.balanced(target, Some(&mut *near), lightweight).ok()?;
                 if self.accurate(&mesh) {
                     return Some(mesh);
                 }
@@ -147,6 +148,7 @@ impl Tube {
         &self,
         target: f64,
         near: Option<&mut dyn FnMut(Point, Point) -> bool>,
+        lightweight: bool,
     ) -> Result<Mesh> {
         let r = self.radius;
         // The equal-area corner offset is approximately r * pi² / (3 n²).
@@ -309,15 +311,20 @@ impl Tube {
         // Only the constrained rings lose area. Try a smaller section
         // there, then check the actual volume including unequal lengths.
         let coarse = count.max((40. * fraction.sqrt()).ceil() as usize);
-        // Helix stations represent equal lengths. Recover the area lost
-        // at inscribed rings on free rings, staying inside the original
-        // radial envelope. Retain the conservative count for other paths.
+        // Recover area only on free rings, within the original envelope.
+        // A spline has unequal intervals. Cap the visible change at 1.2%
+        // and rely on the volume test for the final grid.
         let mut free_scale = None;
-        if matches!(self.path(), Path::Helix { .. }) {
+        if (matches!(self.path(), Path::Helix { .. }) || (lightweight && protected))
+            && fraction < 1.
+        {
+            if protected {
+                count = count.max(24.min(full));
+            }
             while count < full {
                 let a = TAU / count as f64;
                 let s = ((a / a.sin() - fraction) / (1. - fraction)).sqrt();
-                if s <= scale {
+                if s <= scale && (!protected || s <= 1.012) {
                     free_scale = Some(s);
                     break;
                 }
@@ -344,7 +351,7 @@ impl Tube {
         };
         // A protected spline can have long straight runs. Keep the
         // same inscribed rings and the original path error bound.
-        if protected {
+        if protected && free_scale.is_none() {
             for n in std::iter::once(coarse).chain([40, 44].into_iter().filter(|&n| n > coarse)) {
                 if n < count {
                     let trial = sample(n)?;

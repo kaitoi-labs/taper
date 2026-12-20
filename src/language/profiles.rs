@@ -731,7 +731,7 @@ pub(super) fn bind(
         }
         v
     } else {
-        decode(field, words, coord)?
+        fields::placement(field, words, vars, coord)?
     };
     Ok((
         v,
