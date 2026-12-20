@@ -134,6 +134,13 @@ Each **Script** link opens the editable source. **Prompt** gives you a reusable 
     <td align="center"><a href="docs/images/analog-meter/cad.webp"><img src="docs/images/analog-meter/cad.webp" width="220" alt="Multavi analog meter STEP face boundaries"></a></td>
   </tr>
   <tr><td colspan="4"><strong>Multavi analog meter</strong> · 20,030 quads · 333 solids · <a href="examples/analog-meter.taper">Script</a> · <a href="examples/analog-meter.md">Prompt</a><br><sub><a href="https://commons.wikimedia.org/wiki/File:Analogmultimeter_Multavi.jpg">Photo</a> by Harke · Public domain</sub></td></tr>
+  <tr>
+    <td align="center"><a href="docs/images/dualshock-3/photo.webp"><img src="docs/images/dualshock-3/photo.webp" width="220" alt="DualShock 3 controller reference photograph"></a></td>
+    <td align="center"><a href="docs/images/dualshock-3/render.webp"><img src="docs/images/dualshock-3/render.webp" width="220" alt="DualShock 3 controller Blender Cycles render"></a></td>
+    <td align="center"><a href="docs/images/dualshock-3/mesh.webp"><img src="docs/images/dualshock-3/mesh.webp" width="220" alt="DualShock 3 controller OBJ wireframe"></a></td>
+    <td align="center"><a href="docs/images/dualshock-3/cad.webp"><img src="docs/images/dualshock-3/cad.webp" width="220" alt="DualShock 3 controller STEP face boundaries"></a></td>
+  </tr>
+  <tr><td colspan="4"><strong>DualShock 3 controller</strong> · 18,784 quads · 136 solids · <a href="examples/dualshock-3.taper">Script</a> · <a href="examples/dualshock-3.md">Prompt</a><br><sub><a href="https://commons.wikimedia.org/wiki/File:PlayStation3-DualShock3.png">Photo</a> by Evan-Amos · Public domain</sub></td></tr>
   </tbody>
 </table>
 
