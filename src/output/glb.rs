@@ -234,7 +234,10 @@ pub(super) fn glb(
         // encoded data, including indices, normals and UVs, before sharing.
         // Transforms, names and material bindings stay on their own nodes.
         let mut binding = view;
-        if matches!(mode, Sampling::Compact | Sampling::Assembly) {
+        if matches!(
+            mode,
+            Sampling::Compact | Sampling::Assembly | Sampling::Lightweight
+        ) {
             let bytes = &bin[start..];
             let mut hash = DefaultHasher::new();
             hash.write(bytes);

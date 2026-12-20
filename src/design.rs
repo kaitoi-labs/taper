@@ -107,6 +107,8 @@ pub struct Operand {
     pub profile: Profile,
     pub at: [Length; 3],
     pub degrees: [i16; 3],
+    /// Signed sub-degree remainder per axis, in thousandths of a degree.
+    pub millidegrees: [i16; 3],
 }
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RailCut {
@@ -210,6 +212,13 @@ pub enum Profile {
         rows: Vec<Vec<[Length; 3]>>,
         closed: bool,
     },
+    /// A complete fair net with a retained interval of one-based row knots.
+    SheetSpan {
+        span: [u8; 2],
+        thickness: Length,
+        rows: Vec<Vec<[Length; 3]>>,
+        closed: bool,
+    },
     Sheet {
         windows: Vec<[u8; 5]>,
         outline: Vec<[Length; 2]>,
@@ -250,6 +259,8 @@ pub struct Group {
     pub members: Vec<String>,
     pub at: [Length; 3],
     pub degrees: [i16; 3],
+    /// Signed sub-degree remainder per axis, in thousandths of a degree.
+    pub millidegrees: [i16; 3],
     pub mirror: bool,
 }
 /// A value bound to a component parameter, in declaration order.

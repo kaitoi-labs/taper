@@ -9,6 +9,7 @@ mod outline;
 pub mod output;
 mod preview;
 mod producer;
+pub mod report;
 pub mod revision;
 pub mod step;
 pub mod store;

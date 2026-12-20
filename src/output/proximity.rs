@@ -212,6 +212,7 @@ pub(super) fn protect(
     quality: Resolution,
     mut placed: usize,
     assembly: bool,
+    lightweight: bool,
 ) -> Result<()> {
     let Some(sag) = quality.adaptive else {
         return Ok(());
@@ -255,7 +256,7 @@ pub(super) fn protect(
         // Screen gaps with the full two-sided allowance. A penetration
         // witness only needs to cover the balanced wire's actual reach.
         let margin = sag + wire_sag;
-        let witness = sag + tube.balanced_limit(wire_sag);
+        let wire_error = tube.balanced_limit(wire_sag);
         let bore = if assembly { tube.clear_bore() } else { None };
         let mut unresolved = |a: usize, b: usize, budget: &mut usize| {
             a != b
@@ -266,7 +267,15 @@ pub(super) fn protect(
                     &parts[b],
                     &batch.shapes[batch.indices[b]],
                     &bounds[b],
-                    witness,
+                    // A triangle on an inscribed cylinder lies inside the
+                    // analytic solid. Keep a 12-sided chord allowance.
+                    wire_error
+                        + match &*parts[b].solid {
+                            Solid::Cylinder { radius, .. } if lightweight => {
+                                sag.min(radius * 0.035)
+                            }
+                            _ => sag,
+                        },
                     &mut probes,
                 )
         };
@@ -293,14 +302,23 @@ pub(super) fn protect(
                     }
                 }
                 let resolve = |work: &mut usize, refine: bool| {
-                    tube.connected(wire_sag, &mut |a, b| {
+                    tube.connected(wire_sag, lightweight, &mut |a, b| {
                         neighbors.iter().any(|&(instance, neighbor, other, fixed)| {
                             let (x, y) = (super::placed(instance, a), super::placed(instance, b));
                             if *work == 0 {
                                 return true;
                             }
                             *work -= 1;
-                            let reach = tube.radius + wire_sag + margin;
+                            // Fixed neighbors already have their final mesh.
+                            // Another wire may still move by the full chord.
+                            let reach = if lightweight {
+                                tube.radius
+                                    + wire_error
+                                    + sag
+                                    + if fixed.is_some() { wire_error } else { sag }
+                            } else {
+                                tube.radius + wire_sag + margin
+                            };
                             if clears_lead(neighbor, x, y, reach, sag) {
                                 return false;
                             }
@@ -322,8 +340,8 @@ pub(super) fn protect(
                 };
                 // Only retry before the dense fallback. Give the extra
                 // pass its own budget so later wires keep theirs.
-                resolve(&mut work, false).or_else(|| {
-                    if refinement == 0 || neighbors.iter().all(|n| n.3.is_none()) {
+                resolve(&mut work, lightweight).or_else(|| {
+                    if lightweight || refinement == 0 || neighbors.iter().all(|n| n.3.is_none()) {
                         None
                     } else {
                         resolve(&mut refinement, true)

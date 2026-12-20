@@ -1,5 +1,5 @@
 mod examples;
-mod report;
+use modeling::report::{check, inspect};
 use modeling::{
     language::{self, Overrides},
     mesh::{Layout, Resolution},
@@ -8,7 +8,6 @@ use modeling::{
     store::{self, Action, Snapshot},
     Result,
 };
-use report::{check, inspect};
 use std::{collections::BTreeSet, env, fs, path::Path, process::ExitCode};
 
 const NAME: &str = env!("CARGO_PKG_NAME");
@@ -23,7 +22,7 @@ fn run() -> Result<()> {
             return Ok(());
         }
         "" | "-h" | "--help" => {
-            println!("{NAME} {VERSION}\n  {NAME} example [SLUG [DIRECTORY]]   List examples, print one, or create SLUG.{NAME} without overwriting\n  {NAME} spec [brief|checks]\n  {NAME} seats INPUT [--set field=value ...]  Print candidate clearance checks for aligned circular seats\n  {NAME} check INPUT [--checks RULES] [--set field=value ...] [--against BASE] [--expect kind=path ...]\n    Compare all part changes and group frames. Without --against, --set compares to the original input.\n    Kinds are added, removed, reshaped, moved, recolored, reparented and group.\n    For export and deliver, use --against BASE with optional --expect kind=path entries to check the full design before writing.\n  {NAME} inspect INPUT [--set field=value ...]\n  {NAME} export INPUT OUTPUT.step|.glb|.stl|.obj [--step-layout auto|separate|grouped] [--flush sync|buffered] [--checks RULES] [--part PATH] [--set field=value ...] [--segments N | --chord 0.02mm [--min-radial N]] [--layout shared|rings|compact|assembly|loops|seams (last two OBJ only)]\n    --layout rings retains more circles on drilled walls. Compact simplifies wall and planar divisions. With --chord it also balances wire sections, whose corners can extend outside the nominal circle. Shared is the default. Loops adds support rings on long closed quad strips in OBJ. Seams adds strips along sharp edges. For edits, select adjacent support vertices too.\n    --chord auto selects a display target and defaults to assembly layout. Explicit --chord sets STL, GLB and OBJ resolution from stock radius or half the shell width. Arc handles also account for bend and tube size. Sweeps adapt both the angle and the height spacing. OBJ exports mixed quads and triangles in millimetres. It is not a total error bound.\n  {NAME} deliver INPUT NEW_FOLDER [--step-layout auto|separate|grouped] [--flush sync|buffered] [--checks RULES] [--part PATH] [--set field=value ...] [--segments N | --chord 0.02mm [--min-radial N]] [--layout shared|rings|compact|assembly]\n  {NAME} save INPUT OUTPUT.{NAME} [--set field=value ...]\n  {NAME} preview INPUT OUT.ppm [--part PATH] [--chord LENGTH | --segments N] [--layout compact|assembly|shared|rings]\n    --part uses one exact part name from inspect. Placement and assembly fits are preserved.\n  {NAME} init INPUT FOLDER\n  {NAME} edit FOLDER --base N --set field=value\n  {NAME} undo FOLDER --base N\n  {NAME} upgrade FOLDER --base N\n  {NAME} verify FOLDER\n  {NAME} audit FOLDER\n    Verify requires exact replay. Audit reports archive integrity and replay separately. Upgrade saves a new revision with the current generator.");
+            println!("{NAME} {VERSION}\n  {NAME} example [SLUG [DIRECTORY]]   List examples, print one, or create SLUG.{NAME} without overwriting\n  {NAME} spec [brief|checks]\n  {NAME} seats INPUT [--set field=value ...]  Print candidate clearance checks for aligned circular seats\n  {NAME} check INPUT [--checks RULES] [--set field=value ...] [--against BASE] [--expect kind=path ...]\n    Compare all part changes and group frames. Without --against, --set compares to the original input.\n    Kinds are added, removed, reshaped, moved, recolored, reparented and group.\n    For export and deliver, use --against BASE with optional --expect kind=path entries to check the full design before writing.\n  {NAME} inspect INPUT [--set field=value ...]\n  {NAME} export INPUT OUTPUT.step|.glb|.stl|.obj [--step-layout auto|separate|grouped] [--flush sync|buffered] [--checks RULES] [--part PATH] [--set field=value ...] [--segments N | --chord 0.02mm [--min-radial N]] [--layout shared|rings|compact|assembly|lightweight|loops|seams (last two OBJ only)]\n    --layout rings retains more circles on drilled walls. Lightweight uses assembly sampling with fewer wire faces where possible. Check patterned finishes before delivery. Compact simplifies wall and planar divisions. With --chord it also balances wire sections, whose corners can extend outside the nominal circle. Shared is the default. Loops adds support rings on long closed quad strips in OBJ. Seams adds strips along sharp edges. For edits, select adjacent support vertices too.\n    --chord auto selects a display target and defaults to assembly layout. Explicit --chord sets STL, GLB and OBJ resolution from stock radius or half the shell width. Arc handles also account for bend and tube size. Sweeps adapt both the angle and the height spacing. OBJ exports mixed quads and triangles in millimetres. It is not a total error bound.\n  {NAME} deliver INPUT NEW_FOLDER [--step-layout auto|separate|grouped] [--flush sync|buffered] [--checks RULES] [--part PATH] [--set field=value ...] [--segments N | --chord 0.02mm [--min-radial N]] [--layout shared|rings|compact|assembly|lightweight]\n  {NAME} save INPUT OUTPUT.{NAME} [--set field=value ...]\n  {NAME} preview INPUT OUT.ppm [--part PATH] [--chord LENGTH | --segments N] [--layout compact|assembly|lightweight|shared|rings]\n    --part uses one exact part name from inspect. Placement and assembly fits are preserved.\n  {NAME} init INPUT FOLDER\n  {NAME} edit FOLDER --base N --set field=value\n  {NAME} undo FOLDER --base N\n  {NAME} upgrade FOLDER --base N\n  {NAME} verify FOLDER\n  {NAME} audit FOLDER\n    Verify requires exact replay. Audit reports archive integrity and replay separately. Upgrade saves a new revision with the current generator.");
             return Ok(());
         }
         "example" => return examples::run(args),
@@ -121,10 +120,11 @@ fn run() -> Result<()> {
                         "shared" => Layout::Shared,
                         "compact" => Layout::Compact,
                         "assembly" => Layout::Assembly,
+                        "lightweight" => Layout::Lightweight,
                         "loops" => Layout::Loops,
                         "seams" => Layout::Seams,
                         _ => return Err(
-                            "expected shared, rings, compact, assembly, loops or seams (last two OBJ only)"
+                            "expected shared, rings, compact, assembly, lightweight, loops or seams (last two OBJ only)"
                                 .into(),
                         ),
                     })
@@ -229,22 +229,29 @@ fn run() -> Result<()> {
         } else {
             None
         };
-        check(
+        let report = check(
             scene,
             diff.as_ref()
                 .or_else(|| proposal.as_ref().map(|p| &p.changes)),
             expected,
         )?;
+        println!("{report}");
+        if report["ok"] != true {
+            return Err("change scope mismatch".into());
+        }
         if cmd == "check" {
             return Ok(());
         }
     }
     let Some(target) = target else {
-        inspect(
-            scene,
-            proposal
-                .as_ref()
-                .map_or(&Changes::default(), |p| &p.changes),
+        println!(
+            "{}",
+            inspect(
+                scene,
+                proposal
+                    .as_ref()
+                    .map_or(&Changes::default(), |p| &p.changes),
+            )
         );
         return Ok(());
     };
@@ -299,7 +306,7 @@ fn run() -> Result<()> {
         }
         if let Some(n) = plan
             .uniform_count()
-            .filter(|_| !matches!(layout, Some(Layout::Assembly)))
+            .filter(|_| !matches!(layout, Some(Layout::Assembly | Layout::Lightweight)))
         {
             eprintln!("Circular chord target selects {n} segments");
         } else {

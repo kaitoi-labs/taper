@@ -20,6 +20,7 @@ mod lettering;
 mod profiles;
 #[derive(Default)]
 struct Vars {
+    angles: BTreeMap<String, i32>,
     lengths: BTreeMap<String, Length>,
     profiles: BTreeMap<String, Vec<Length>>,
     families: BTreeMap<String, std::sync::Arc<profiles::Family>>,
@@ -195,6 +196,7 @@ struct Value {
     rows: Vec<Vec<[Length; 3]>>,
     ids: Vec<String>,
     angles: Vec<i16>,
+    rotation: [i32; 3],
     counts: [u8; 5],
     windows: Vec<[u8; 5]>,
     increments: bool,
@@ -271,6 +273,9 @@ fn dim(token: &str, vars: &Vars) -> Result<Length> {
             "expected a declared length or mm/um value, got {token}"
         ));
     };
+    Length::nanometres(sign * decimal(raw, places, token)?)
+}
+fn decimal(raw: &str, places: usize, token: &str) -> Result<i64> {
     let (whole, fraction) = raw.split_once('.').unwrap_or((raw, ""));
     let digits = whole.bytes().chain(fraction.bytes());
     if raw.is_empty() || raw.ends_with('.') || !digits.clone().all(|b| b.is_ascii_digit()) {
@@ -292,7 +297,7 @@ fn dim(token: &str, vars: &Vars) -> Result<Length> {
         })
         .and_then(|n| n.checked_mul(10i64.pow((places - tail.len()) as u32)))
         .ok_or("length too large")?;
-    Length::nanometres(sign * value)
+    Ok(value)
 }
 fn control_sheet(args: &Args) -> bool {
     args.contains_key("guides") || args.contains_key("symmetry")
@@ -460,6 +465,21 @@ impl Spec {
     }
     fn check(&self, name: &str, args: &Args) -> Result<()> {
         let fair = control_sheet(args) || args.get("fair").is_some_and(|v| v.flag);
+        if self.name == "sheet" && args.contains_key("span") {
+            if !fair {
+                return Err(
+                    "span requires a fair sheet. Use fair(yes), fair(fit) or guides".into(),
+                );
+            }
+            if ["window", "tiles", "outline", "outlines"]
+                .iter()
+                .any(|k| args.contains_key(*k))
+            {
+                return Err(
+                    "span requires an untrimmed sheet. Omit windows, tiles and outlines".into(),
+                );
+            }
+        }
         if let Some(t) = args.get("tiles") {
             if t.counts[0] < 2 || !fair {
                 return Err("use tiles with fair(yes) and at least two repeats".into());
@@ -660,6 +680,11 @@ fn parse_source(source: &str) -> Result<Design> {
                 }
                 "length" | "param" => {
                     let expr = body.strip_prefix('=').ok_or("expected = before length")?;
+                    if kind == "param" && expr.trim().ends_with("deg") {
+                        let value = fields::rotation_angle(expr.trim(), &vars)?;
+                        vars.angles.insert(name, value);
+                        continue;
+                    }
                     let v = math::length(expr, &vars)?;
                     vars.lengths.insert(name, v);
                     continue;

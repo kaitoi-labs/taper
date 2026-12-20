@@ -19,10 +19,18 @@ const KEYS: [&str; 5] = [
 
 #[no_mangle]
 pub extern "C" fn input(size: u32) -> *mut u8 {
+    reserve(size, 262144)
+}
+// Allow for two scripts, checks and overrides without changing the build ABI.
+#[no_mangle]
+pub extern "C" fn request(size: u32) -> *mut u8 {
+    reserve(size, 1048576)
+}
+fn reserve(size: u32, limit: u32) -> *mut u8 {
     OUTPUT.with_borrow_mut(|out| out.clear());
     INPUT.with_borrow_mut(|v| {
         v.clear();
-        if size == 0 || size > 262144 {
+        if size == 0 || size > limit {
             return std::ptr::null_mut();
         }
         v.resize(size as usize, 0);
@@ -30,6 +38,9 @@ pub extern "C" fn input(size: u32) -> *mut u8 {
     })
 }
 fn build(source: &[u8], chord: u32, layout: u32, view: u32) -> Result<output::Files> {
+    if source.len() > 262144 {
+        return Err("source exceeds 256 KiB".into());
+    }
     // The low byte retains the mesh ABI. Zero high bits select Auto.
     let step_layout = match layout >> 8 {
         0 => output::StepLayout::Auto,
@@ -42,6 +53,7 @@ fn build(source: &[u8], chord: u32, layout: u32, view: u32) -> Result<output::Fi
         1 => Layout::Shared,
         2 => Layout::Rings,
         3 => Layout::Assembly,
+        4 => Layout::Lightweight,
         _ => return Err("unknown mesh layout".into()),
     };
     if view > 5 {
@@ -69,9 +81,81 @@ fn build(source: &[u8], chord: u32, layout: u32, view: u32) -> Result<output::Fi
 }
 #[no_mangle]
 pub extern "C" fn run(chord_um: u32, layout: u32, view: u32) -> u32 {
+    execute(|s| build(s, chord_um, layout, view))
+}
+
+#[no_mangle]
+pub extern "C" fn analyze(mode: u32) -> u32 {
+    execute(|raw| {
+        use crate::{
+            language, report,
+            revision::{Changes, Document},
+        };
+        // The host sends NUL-separated fields. A missing optional field
+        // is represented by an empty field. Inputs never contain file paths.
+        let mut args = std::str::from_utf8(raw)
+            .map_err(|_| "expected UTF-8")?
+            .split('\0');
+        let source = args.next().ok_or("missing source")?;
+        let against = args.next().ok_or("missing baseline field")?;
+        let rules = args.next().ok_or("missing checks field")?;
+        let mut settings = language::Overrides::new();
+        let mut expected = std::collections::BTreeSet::new();
+        while let Some(flag) = args.next() {
+            let value = args.next().ok_or("missing option value")?;
+            let (key, v) = value.split_once('=').ok_or("expected name=value")?;
+            match flag {
+                "--set"
+                    if !v.contains(['\n', '\r'])
+                        && !v.contains("//")
+                        && settings.insert(key.into(), v.into()).is_none() =>
+                {
+                    ()
+                }
+                "--expect"
+                    if mode == 0
+                        && !key.is_empty()
+                        && !v.is_empty()
+                        && expected.insert(value.into()) =>
+                {
+                    ()
+                }
+                _ => return Err(format!("invalid or duplicate {flag} {key}")),
+            }
+        }
+        let doc = Document::open(source)?;
+        let proposal = (!settings.is_empty())
+            .then(|| doc.propose(settings))
+            .transpose()?;
+        let scene = proposal
+            .as_ref()
+            .map_or_else(|| doc.current().scene(), |p| p.scene());
+        let changes = proposal.as_ref().map(|p| &p.changes);
+        let value = match mode {
+            0 => {
+                if !rules.is_empty() {
+                    crate::eval::verify_checks(scene, &language::checks(rules)?)?;
+                }
+                let diff = (!against.is_empty())
+                    .then(|| Document::open(against))
+                    .transpose()?
+                    .map(|base| Changes::between(base.current().scene(), scene));
+                report::check(scene, diff.as_ref().or(changes), expected)?
+            }
+            1 if against.is_empty() && rules.is_empty() => {
+                report::inspect(scene, changes.unwrap_or(&Changes::default()))
+            }
+            _ => return Err("invalid report options".into()),
+        };
+        let mut out = output::Files::new();
+        out.insert(KEYS[0], value.to_string().into_bytes());
+        Ok(out)
+    })
+}
+fn execute(f: impl FnOnce(&[u8]) -> Result<output::Files>) -> u32 {
     OUTPUT.with_borrow_mut(|out| {
         out.clear();
-        match INPUT.with_borrow(|s| build(s, chord_um, layout, view)) {
+        match INPUT.with_borrow(|s| f(s)) {
             Ok(f) => {
                 *out = f;
                 0

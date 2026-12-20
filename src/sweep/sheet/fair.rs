@@ -60,14 +60,19 @@ impl Sheet {
                 .chain(line(mid, g.cols).take(g.cols - mid + 2))
                 .collect();
         }
+        // Clamp at the original knots. Using a shorter source net here
+        // would extrapolate its end rows and change both tangent handles.
+        let [a, b] = self
+            .span
+            .map_or([0, g.rows - 1], |r| r.map(|i| usize::from(i) - 1));
         let net = Grid {
             cols: xs.len(),
-            rows: g.rows + 2,
+            rows: b - a + 3,
             ..g
         };
         let mut points = Vec::with_capacity(2 * net.size());
         for k in 0..2 {
-            for y in line(0, g.rows - 1) {
+            for y in line(a, b) {
                 points.extend(xs.iter().map(|&x| self.pole(k, x, y)));
             }
         }

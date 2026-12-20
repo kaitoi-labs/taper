@@ -70,6 +70,7 @@ impl Grid {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sheet {
+    pub(crate) span: Option<[u8; 2]>,
     windows: Vec<[u8; 5]>,
     tiles: u8,
     origin: usize,
@@ -89,6 +90,22 @@ fn mix(a: Point, b: Point, t: f64) -> Point {
     std::array::from_fn(|j| a[j] + t * (b[j] - a[j]))
 }
 impl Sheet {
+    pub(crate) fn retain_span(mut self, [a, b]: [u8; 2]) -> Result<Self> {
+        if a == 0 || a >= b || b as usize > self.grid.rows {
+            return Err(format!(
+                "span needs two increasing row numbers in 1..={}",
+                self.grid.rows
+            ));
+        }
+        self.span = Some([a, b]);
+        self.volume = 0.;
+        for y in usize::from(a - 1)..usize::from(b - 1) {
+            for x in 0..self.grid.spans() {
+                self.volume += fair::volume(&self.block(x, y));
+            }
+        }
+        Ok(self)
+    }
     pub fn tiles(&self) -> u8 {
         self.tiles
     }
@@ -207,6 +224,7 @@ impl Sheet {
             .map(|o| trim::normalize(o))
             .collect::<Result<_>>()?;
         let mut sheet = Self {
+            span: None,
             windows: windows.to_vec(),
             tiles,
             contours,
@@ -445,7 +463,7 @@ impl Sheet {
                     for p in &block {
                         // A return wall needs the original 3/8 bound on its curved axis.
                         let relax = [
-                            adaptive && y > 0 && y + 2 < g.rows,
+                            adaptive && self.span.is_none() && y > 0 && y + 2 < g.rows,
                             adaptive && (g.closed || x > 0 && x + 1 < g.spans()),
                         ];
                         // Trims need fixed UV correspondence along the cut.
@@ -506,7 +524,21 @@ impl Sheet {
             let mut rx = nx.clone();
             let mut ry = ny.clone();
             let mut faces = vec![];
-            for mut q in fine.patches() {
+            // All pieces refine the same parent, including the returns
+            // at every possible cut. Even a twisted rim then samples alike.
+            let keep = self
+                .span
+                .map(|r| r.map(|i| ny[..usize::from(i - 1)].iter().sum::<usize>()));
+            let cuts = keep.into_iter().flat_map(|_| {
+                (1..rows - 1).filter(|&y| ys[y].1 == 0.).flat_map(|y| {
+                    (0..fine.spans()).map(move |x| {
+                        let a = fine.at(x, y);
+                        let b = fine.at(x + 1, y);
+                        [a + fine.size(), b + fine.size(), b, a]
+                    })
+                })
+            });
+            for mut q in fine.patches().chain(cuts) {
                 let pts = q.map(|i| vertices[i]);
                 // The return wall is linear through the thickness. Its one
                 // cubic direction consumes at most 3/8 of the chord budget,
@@ -581,6 +613,18 @@ impl Sheet {
                 if rotate {
                     q.rotate_left(1);
                 }
+                if let Some([lo, hi]) = keep {
+                    let [a, b] = [q[0], q[2]].map(|i| i % fine.size() / cols);
+                    if a.min(b) < lo || a.max(b) > hi || (a == b && a != lo && a != hi) {
+                        continue;
+                    }
+                    // Reverse the shared return without changing its diagonal.
+                    if a == b && a == hi && hi + 1 < rows {
+                        q.swap(1, 3);
+                    }
+                    let layer = (hi - lo + 1) * cols;
+                    q = q.map(|i| i / fine.size() * layer + i % fine.size() - lo * cols);
+                }
                 let [a, b, c, d] = q.map(|i| i as u32);
                 faces.extend([[a, b, c], [a, c, d]]);
             }
@@ -589,6 +633,14 @@ impl Sheet {
                     let axis =
                         |v: Vec<(usize, f64)>| v.into_iter().map(|(i, s)| i as f64 + s).collect();
                     return self.trim_mesh(&blocks, [axis(xs), axis(ys)], tol.unwrap() * 4.);
+                }
+                if let Some([lo, hi]) = keep {
+                    let mut i = 0;
+                    vertices.retain(|_| {
+                        let row = i % fine.size() / cols;
+                        i += 1;
+                        (lo..=hi).contains(&row)
+                    });
                 }
                 return Ok(Mesh { vertices, faces });
             }

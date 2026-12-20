@@ -116,7 +116,22 @@ impl Tube {
             )?)),
             _ => None,
         };
-        let (axis, length) = Self::geometry(r, path, winding.as_deref())?;
+        let (axis, length) = Self::geometry(r, path, winding.as_deref()).map_err(|mut err| {
+            // Probe a few whole-micrometre alternatives only after rejection.
+            // Never resize the wire or change its fitted path.
+            if let Path::Cubic(p) = path {
+                for scale in [0.9, 0.75, 0.5, 0.25] {
+                    let um = (r * 2000. * scale).floor();
+                    if um >= 1. && validate(p, um / 2000., None).is_ok() {
+                        err.push_str(&format!(
+                            ". If thickness is flexible, diameter {um}um passes this path check"
+                        ));
+                        break;
+                    }
+                }
+            }
+            err
+        })?;
         Ok(Self {
             path: path.clone(),
             radius: r,

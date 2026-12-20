@@ -17,8 +17,8 @@ pub const IDENTITY: Frame = Frame {
     reflected: false,
 };
 impl Frame {
-    fn new(g: &Group) -> Self {
-        let mut f = Self::local(g.degrees, g.at.map(|v| v.mm()), g.mirror);
+    fn new(g: &Group) -> Result<Self> {
+        let mut f = Self::local(g.degrees, g.millidegrees, g.at.map(|v| v.mm()), g.mirror)?;
         // Move to the pivot, apply the linear part, then return to the rest frame.
         if g.pivot != [Default::default(); 3] {
             let p = g.pivot.map(|v| v.mm());
@@ -27,10 +27,23 @@ impl Frame {
                 f.origin[i] += p[i] - moved[i];
             }
         }
-        f
+        Ok(f)
     }
-    pub(crate) fn local(degrees: [i16; 3], origin: Point, mirror: bool) -> Self {
-        Self::radians(degrees.map(|v| f64::from(v).to_radians()), origin, mirror)
+    pub(crate) fn local(
+        degrees: [i16; 3],
+        remainder: [i16; 3],
+        origin: Point,
+        mirror: bool,
+    ) -> Result<Self> {
+        let mut angles = [0.; 3];
+        for i in 0..3 {
+            let n = i32::from(degrees[i]) * 1000 + i32::from(remainder[i]);
+            if n.unsigned_abs() > 720000 || n / 1000 != i32::from(degrees[i]) {
+                return Err("angle outside ±720deg or invalid millidegree remainder".into());
+            }
+            angles[i] = (f64::from(n) / 1000.).to_radians();
+        }
+        Ok(Self::radians(angles, origin, mirror))
     }
     pub(crate) fn radians(angles: Point, origin: Point, mirror: bool) -> Self {
         let [(a, b), (c, d), (e, f)] = angles.map(f64::sin_cos);
@@ -111,14 +124,11 @@ pub(crate) fn resolve(d: &Design, s: &mut Scene) -> Result<()> {
             if g.members.is_empty() || nodes.len() >= 256 {
                 return Err(format!("{}: empty group or group budget exceeded", f.name));
             }
-            for angle in g.degrees {
-                crate::design::checked_degrees(angle).map_err(|e| format!("{}: {e}", f.name))?;
-            }
             nodes.insert(f.name.clone(), s.nodes.len());
             s.nodes.push(Node {
                 name: f.name.clone(),
                 parent: None,
-                local: Frame::new(g),
+                local: Frame::new(g).map_err(|e| format!("{}: {e}", f.name))?,
             });
             for m in &g.members {
                 if !valid_name(m) || parents.insert(m.clone(), f.name.clone()).is_some() {

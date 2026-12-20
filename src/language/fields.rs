@@ -1,6 +1,47 @@
 //! Decode field values shared by block syntax and expressions.
 use super::*;
 
+pub(super) fn rotation_angle(token: &str, vars: &Vars) -> Result<i32> {
+    let (sign, s) = token.strip_prefix('-').map_or((1, token), |v| (-1, v));
+    if let Some(v) = vars.angles.get(s) {
+        return Ok(sign * v);
+    }
+    let raw = (if sign > 0 {
+        s.strip_prefix('+').unwrap_or(s)
+    } else {
+        s
+    })
+    .strip_suffix("deg")
+    .ok_or_else(|| format!("expected an angle parameter or degrees, e.g. -12.5deg, got {token}"))?;
+    let n = decimal(raw, 3, token)
+        .map_err(|_| format!("invalid angle {token}. Use a multiple of 0.001deg"))?;
+    if n > 720000 {
+        return Err("angle outside ±720deg".into());
+    }
+    Ok(sign * n as i32)
+}
+pub(super) fn placement(
+    field: &Field,
+    words: &[&str],
+    vars: &Vars,
+    length: impl FnMut(&str) -> Result<Length>,
+) -> Result<Value> {
+    if field.name != "rotate" {
+        return decode(field, words, length);
+    }
+    let [x, y, z] = words else {
+        return Err("rotate expects three angles, e.g. 0deg 0deg 17.5deg".into());
+    };
+    Ok(Value {
+        rotation: [
+            rotation_angle(x, vars)?,
+            rotation_angle(y, vars)?,
+            rotation_angle(z, vars)?,
+        ],
+        ..Default::default()
+    })
+}
+
 pub(super) fn decode(
     f: &Field,
     words: &[&str],

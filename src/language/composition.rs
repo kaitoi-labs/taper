@@ -12,7 +12,7 @@ const ROTATE: Field = field(
     "rotate",
     &[Angle, Angle, Angle],
     true,
-    "rotate about local X, Y, Z before translation",
+    "rotate about local X, Y, Z before translation, using angle parameters or multiples of 0.001deg",
 );
 pub(super) type Solids = BTreeMap<String, (Operand, usize)>;
 
@@ -38,7 +38,8 @@ pub(super) fn operand(
             name: name.into(),
             profile: p.profile,
             at: p.at,
-            degrees,
+            degrees: degrees.map(|v| (v / 1000) as i16),
+            millidegrees: degrees.map(|v| (v % 1000) as i16),
         },
         count,
     ))
@@ -49,7 +50,7 @@ pub(super) fn parse(
     vars: &Vars,
     defs: &Solids,
     local: bool,
-) -> Result<(Part, [i16; 3], usize)> {
+) -> Result<(Part, [i32; 3], usize)> {
     let (label, body) = rest.split_once('=').ok_or("expected name = shape")?;
     let stages = split(body, '|')?;
     let first = *stages.first().ok_or("expected a shape")?;
@@ -147,7 +148,7 @@ pub(super) fn parse(
             insert(
                 &mut fields,
                 name,
-                decode(
+                fields::placement(
                     &field,
                     &split(
                         if name == COLOR.name {
@@ -157,6 +158,7 @@ pub(super) fn parse(
                         },
                         ',',
                     )?,
+                    vars,
                     |v| math::length(v, vars),
                 )?,
             )?;
@@ -174,8 +176,6 @@ pub(super) fn parse(
     let Operation::Part(p) = part(&fields, profile) else {
         unreachable!()
     };
-    let angles = fields
-        .get(ROTATE.name)
-        .map_or([0; 3], |v| v.angles[..].try_into().unwrap());
+    let angles = fields.get(ROTATE.name).map_or([0; 3], |v| v.rotation);
     Ok((p, angles, count))
 }

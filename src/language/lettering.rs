@@ -179,7 +179,20 @@ pub(super) fn parse(body: &str, vars: &Vars) -> Result<Instances> {
             let corners = h as f64 * pitch as f64 / (2. * (pitch - width) as f64);
             let wrap = pitch as f64 * count as f64 / std::f64::consts::TAU;
             let suggested = (corners.max(wrap) / 1000.).floor() + 1.;
-            return Err(format!("arc needs room between characters within one turn. With this height and pitch, try radius {suggested}um or larger"));
+            let mut detail=format!("arc needs room between characters within one turn. With this height and pitch, try radius {suggested}um or larger");
+            // At the existing radius round the strict angular bound up
+            // to a whole micrometre, then check the full run still fits.
+            if inner > 0. {
+                let min_pitch =
+                    (2. * r as f64 * (width as f64 / (2. * inner)).atan()).max(width as f64);
+                let um = (min_pitch / 1000.).floor() + 1.;
+                if um * 1000. * (count as f64) < std::f64::consts::TAU * r as f64 {
+                    detail.push_str(&format!(
+                        ". To keep this radius, set the fourth text argument to {um}um"
+                    ));
+                }
+            }
+            return Err(detail);
         }
     }
     let zero = Length::default();

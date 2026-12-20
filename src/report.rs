@@ -1,12 +1,12 @@
 //! Machine-readable scene and change reports.
-use modeling::{
+use crate::{
     eval::{Scene, Solid},
     revision::Changes,
     Result,
 };
 use std::collections::BTreeSet;
 
-pub(super) fn inspect(s: &Scene, c: &Changes) {
+pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
     use serde_json::json;
     let parent = |i: Option<usize>| i.map(|n| &s.groups()[n].name);
     let groups = s
@@ -23,7 +23,7 @@ pub(super) fn inspect(s: &Scene, c: &Changes) {
         .collections()
         .iter()
         .map(|(name, c)| {
-            use modeling::design::Argument;
+            use crate::design::Argument;
             let mut record = json!({
                 "name":name,"component":c.template.name,"count":c.count,"row":c.row,
                 "arguments_mm":c.template.arguments.iter().map(|a| match a {
@@ -77,30 +77,30 @@ pub(super) fn inspect(s: &Scene, c: &Changes) {
                 "bowl":p.bowl().map(|(c,r)| json!({"center_mm":c, "radius_mm":r}))
             }),
             Solid::Extrude(e) => match e.stock() {
-                modeling::turn::Blank::Filleted{size,radii}=>json!({
+                crate::turn::Blank::Filleted{size,radii}=>json!({
                     "kind":"box", "size_mm":size.map(|x|x.mm()),"fillets_mm":radii.iter().map(|(k,v)|(k,v.mm())).collect::<std::collections::BTreeMap<_,_>>()
                 }),
-                modeling::turn::Blank::Rounded{size,radius}=>json!({
+                crate::turn::Blank::Rounded{size,radius}=>json!({
                     "kind":"box", "size_mm":size.map(|x|x.mm()),"round_mm":radius.mm()
                 }),
-                stock @ (modeling::turn::Blank::Polygon { heights, outline } |
-                modeling::turn::Blank::RoundedPolygon { heights, outline, .. }) => {
+                stock @ (crate::turn::Blank::Polygon { heights, outline } |
+                crate::turn::Blank::RoundedPolygon { heights, outline, .. }) => {
                     let mut meta=json!({
                         "kind":"extrude", "heights_mm":heights.map(|x|x.mm()),
                         "outline_mm":outline.iter().map(|p|p.map(|x|x.mm())).collect::<Vec<_>>()
                     });
-                    if let modeling::turn::Blank::RoundedPolygon { radius,.. }=stock {
+                    if let crate::turn::Blank::RoundedPolygon { radius,.. }=stock {
                         meta["round_mm"]=json!(radius.mm());
                     }
                     meta
                 },
-                modeling::turn::Blank::Box { size, bevel, hollow } => json!({
+                crate::turn::Blank::Box { size, bevel, hollow } => json!({
                     "kind":"extrude", "size_mm":size.map(|x|x.mm()),
                     "bevel_mm":bevel.mm(), "hollow_mm":hollow.map(|h|h.map(|x|x.mm()))
                 }),
             },
             Solid::Shell(s) => {
-                use modeling::turn::wall::Action;
+                use crate::turn::wall::Action;
                 let features=s.plan().features.iter().map(|(key,a)|{
                     let (kind,dimensions)=match a {
                         Action::Grip(d)=>("grip",d.as_slice()),
@@ -114,6 +114,7 @@ pub(super) fn inspect(s: &Scene, c: &Changes) {
             Solid::Sheet(s) => {
                 let mut info=json!({"kind":"sheet","rows":s.rows(),"columns":s.columns(),"closed":s.closed(),"thickness_mm":s.thickness()});
                 if s.is_fair(){info["fair"]=json!(true);}
+                if let Some(span) = s.span {info["span"]=json!(span);}
                 if !s.window_outline().is_empty(){info["window_outline_normalized"]=json!(s.window_outline());}
                 else if s.window_outlines().any(|p|!p.is_empty()){info["window_outlines_normalized"]=json!(s.window_outlines().collect::<Vec<_>>());}
                 if !s.windows().is_empty(){info["windows_percent"]=json!(s.windows());}
@@ -121,7 +122,7 @@ pub(super) fn inspect(s: &Scene, c: &Changes) {
                 info
             },
             Solid::Route(t) => match t.source() {
-                modeling::sweep::route::Source::Levels(levels)=>{
+                crate::sweep::route::Source::Levels(levels)=>{
                     let mut info=json!({"kind":"loft","levels_mm":levels,"unit_outline":t.outline()});
                     if let Some(r) = t.rim(){info["rim_mm"]=json!(r);}
                     if let Some(c) = t.crown(){info["crown_percent"]=json!(c);}
@@ -129,7 +130,7 @@ pub(super) fn inspect(s: &Scene, c: &Changes) {
                     if !t.centers().is_empty() { info["centers_mm"]=json!(t.centers()); }
                     info
                 },
-                modeling::sweep::route::Source::Sections(rings)=>{
+                crate::sweep::route::Source::Sections(rings)=>{
                     let mut info = json!({"kind":"loft","sections_mm":rings,"centers_mm":t.centers()});
                     if t.is_fair(){info["fair"]=json!(true);}
                     if t.is_spline(){info["spline"]=json!(true);}
@@ -146,13 +147,13 @@ pub(super) fn inspect(s: &Scene, c: &Changes) {
                     }
                     info
                 },
-                modeling::sweep::route::Source::Guided(p)=>{
-                use modeling::sweep::route::Section;
+                crate::sweep::route::Source::Guided(p)=>{
+                use crate::sweep::route::Section;
                 let shape=match &p.section {Section::Oval(_)=>"oval",Section::Rectangle(_)=>"rectangle",Section::Outline(_)=>"outline"};
                 json!({"kind":"route","section":shape,"unit_outline":t.outline(),"span_mm":t.sizes(),"guide":p.guide,"roll_deg":p.roll,"twist_deg":p.twist,"core_percent":p.core,"points_mm":p.poles.iter().map(|pt|pt.map(|x|x.mm())).collect::<Vec<_>>()})
             }},
             Solid::Tube(t) => {
-                use modeling::sweep::rail::Path;
+                use crate::sweep::rail::Path;
                 match t.path() {
                     Path::Helix{radius,rise,turns,left}=>json!({"kind":"helix","diameter_mm":t.diameter(),"radius_mm":radius.mm(),"rise_mm":rise.mm(),"turns":turns,"left":left}),
                     Path::Coil{guide,radius,turns,left,phase,leads}=>json!({"kind":"coil","diameter_mm":t.diameter(),"radius_mm":radius.mm(),"turns":turns,"left":left,"phase_deg":phase,"terminals_mm":leads.as_deref().map(|v|[v[0],v[v.len()-1]].map(|p|p.map(|x|x.mm()))),"lead_controls_mm":leads.as_deref().filter(|v|v.len()==4).map(|v|[v[1],v[2]].map(|p|p.map(|x|x.mm()))),"guide_poles_mm":guide.iter().map(|pt|pt.map(|x|x.mm())).collect::<Vec<_>>()}),
@@ -188,7 +189,7 @@ pub(super) fn inspect(s: &Scene, c: &Changes) {
         };
         if let Some(prisms) = tools {
             info["prisms"] = json!(prisms.iter().map(|(k,p)| {
-                use modeling::turn::Footprint;
+                use crate::turn::Footprint;
                 let mut item=json!({"key":k, "add":p.add, "heights_mm":p.heights.map(|z|z.mm())});
                 match &p.outline {
                     Footprint::Polygon(poly)=>item["outline_mm"]=json!(poly.iter().map(|v|v.map(|p|p.mm())).collect::<Vec<_>>()),
@@ -263,22 +264,19 @@ pub(super) fn inspect(s: &Scene, c: &Changes) {
         info["volume_mm3"] = json!(p.solid.volume());
         info
     }).collect::<Vec<_>>();
-    println!(
-        "{}",
-        json!({
-            "design":s.name(), "collections":collections, "fits":fits,"rows":rows,"parts":parts,"groups":groups,
-            "changes":{"added":c.added,"removed":c.removed,"moved":c.moved,
-                "reshaped":c.reshaped,"recolored":c.recolored}
-        })
-    );
+    json!({
+        "design":s.name(), "collections":collections, "fits":fits,"rows":rows,"parts":parts,"groups":groups,
+        "changes":{"added":c.added,"removed":c.removed,"moved":c.moved,
+            "reshaped":c.reshaped,"recolored":c.recolored}
+    })
 }
 
 // This check never publishes files or advances a revision.
-pub(super) fn check(
+pub fn check(
     scene: &Scene,
     changes: Option<&Changes>,
     expected: BTreeSet<String>,
-) -> Result<()> {
+) -> Result<serde_json::Value> {
     let mut observed = BTreeSet::new();
     if let Some(changes) = changes {
         for (kind, paths) in [
@@ -296,14 +294,9 @@ pub(super) fn check(
         return Err("--expect needs --against or --set".into());
     }
     let ok = expected == observed;
-    println!(
-        "{}",
+    Ok(
         serde_json::json!({"ok":ok,"parts":scene.parts().len(),"changes":observed,
         "missing":expected.difference(&observed).collect::<Vec<_>>(),
-        "unexpected":observed.difference(&expected).collect::<Vec<_>>() })
-    );
-    if !ok {
-        return Err("change scope mismatch".into());
-    }
-    Ok(())
+        "unexpected":observed.difference(&expected).collect::<Vec<_>>() }),
+    )
 }
