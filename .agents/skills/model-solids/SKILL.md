@@ -11,6 +11,8 @@ For photo builds, inspect the original and the **current export side by side** a
 
 Check silhouette, proportions and gaps first. Then check the placement and depth of parts, visible counts, markings, materials and highlights. Zoom in on distinctive details. Identify the largest visible mismatch, correct the script, export again and compare the same crop. Confirm the fix and check for regressions from another angle. Repeat while a clear mismatch is fixable. Report unresolved differences and inferred dimensions honestly. If you cannot inspect images, say so.
 
+**Fit the parts inside the outline.** For controls, openings or lettering, use the [local photo checks](references/photo-fit.md). Fix the camera using the housing. Check a repeated part you did not use to set the spacing. Compare the actual export at the same scale and from a second angle after an edit. These checks also work by eye without Python.
+
 **Keep flat faces flat.** Start plain metal and plastic with uniform color. Let the light create reflections. Sparse vertices, long triangles and fans can stretch vertex colors into streaks or spokes. Reserve `stop` and `wave` for patterns you can see on the object.
 
 ## Show the build as it takes shape
@@ -84,7 +86,7 @@ Read one close match with `"$engine" example stand`. The verification block belo
 | Curved profile and enamel | `arch` | Raise the crown. Keep the opening fixed and inspect the fade after rotating the group. |
 | Angled bracket with rounded shoulders | `gusset` | Reduce `blend` and check the short edges beside the two openings. |
 | A cut crosses a round | `edge-tray` | Change `turn` and check both ends of the trimmed arc. |
-| Fine graduations and a dial | [marker](../../../examples/marker.taper) | Start with `style(matrix)` for digital legends. Use `style(dial)` for condensed analog numerals and `arc(radius)` for circular legends. Rotate the pointer group. Check the hub and major divisions from above and across the rim. |
+| Fine graduations and a dial | [marker](../../../examples/marker.taper) | Use `style(matrix)` for dot-matrix displays. Use `style(dial)` for condensed analog numerals and `arc(radius)` for circular legends. Rotate the pointer group. Check the hub and major divisions from above and across the rim. |
 | Repeated radial hardware | `camera`, `radial` | Place one detail off axis, then use `ring(z,12)` or `ring(y,7)`. Check the first and last placement. |
 | Moving furniture | `sideboard` | Set `travel` to 0 mm and check the pull, tray and front together. |
 | Cross-drilled round stock | `hub` | Check the two exit rims, the remaining wall and the distance to each end. |
@@ -155,7 +157,7 @@ For a missing view, [compare two depth profiles](references/shapes.md#choose-a-h
 - Inspect a cast joint from the side and along its axis. Follow the highlight over the shoulder, then check that the passage opens into the body. Use [a shared branch](references/shapes.md#make-a-through-branch) for a ridge or overlapping holes. Preserve the ridge outside the footprint. Use a separate solid for a visible mechanical joint.
 - For a pouring lip, trace both surfaces in a top view. If a circular wall blocks the outlet, form the rim with [pull](references/shapes.md#form-an-open-lip). A separate bead cannot open a wall.
 - A wavy reflection on a flat machined panel can come from smooth normals. Compare the same mesh with and without `|> planes` on its finish. Keep small measured edge breaks. Use material properties first. Reserve [procedural texture](references/shapes.md#project-a-texture) for visible surface detail after geometry checks.
-- Start digital controls, key legends and small technical markings with `style(matrix)` unless the reference suggests another face. Check the zero, diagonal strokes, baseline, stroke weight and case at the final viewing size. See the `indicator` example for `style(panel)` and `glyph`. Put the same level of care into the hidden side when the full word is known. Distinguish inferred text from visible text.
+- Match the visible letterforms first. Check case, spacing, stroke width and openings at delivery size. Use [custom glyphs](references/photo-fit.md#lettering) for distinctive printing. Reserve `style(matrix)` for grid displays. Distinguish inferred text from visible text and omit uncertain wording.
 
 ## Inspect and optimize
 

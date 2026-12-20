@@ -1,0 +1,37 @@
+# Fit details to a photograph
+
+Use these checks when the outline looks right but a control, opening or label feels wrong. Pick one detail at a time. Compare the reference with a crop of the actual export. Keep the same frame between revisions.
+
+## Set the view
+
+Anchor the camera to widely spaced points on the housing. Leave a few landmarks out. Accept a [camera fit](shapes.md#fit-a-level-camera) only if those points improve too. If several parts drift together, check perspective or pose before reshaping any of them. Use one scale for the whole view. A known length on a flat panel gives a scale for that plane only.
+
+## Controls and openings
+
+1. Mark the outer edge, inner edge and gap to the housing separately. Follow a few cross sections through corners and narrow bridges. A dark patch may be a shadow. Compare a second angle for the return wall or background through a hole. Inspect both boundaries of an automatic mask.
+2. For a row, use the first and last centers to estimate pitch in the panel plane. Divide their separation by the number of intervals. Check the middle positions independently. Fit the row slope too. Preserve intentional offsets and different key families.
+3. Draw one [outline](shapes.md#draw-a-curved-outline) per family with points at extrema and changes of curvature. If measuring edges from pixels, vary the contrast threshold in both directions. Keep stable edges. On ambiguous portions use visible tangencies or a simpler outline. Check the seat after changing the key.
+4. For a gently rounded top, hold the measured peak fixed and lower the shoulders. Check a side profile and how the markings sit on the face. Treat highlights and predicted normals or depth as clues. Confirm the curvature with another view before assigning a radius. On a curved seat, shared skin controls can preserve a vertical gap. Measure shortest clearance separately.
+
+## Lettering
+
+First read the visible text. Then compare its silhouette, width, baseline, spacing, counters (enclosed gaps) and separate dots. Keep a distinctive open stroke open. If a reflection, obstruction or blur hides a stroke, consult another view or leave it unresolved. Never infer a word from a contour score.
+
+- Start with editable `text()` where it matches. For unusual marks, use `glyph` with one simple counterclockwise outer profile and up to two inner profiles. Repeat `glyph` for a detached dot. Reuse one profile for repeated characters. Keep variable spacing with individually placed labels. See the [lettering examples](shapes.md#photo-checks).
+- Without a reference, choose for legibility in the intended medium. Plain `text()` uses capitals. Use `style(panel)` for mixed-case panel printing, `style(dial)` for condensed scale numerals and `style(matrix)` for grid displays. Check similar characters such as 0/O and 1/I. Preserve existing lettering when editing unrelated features.
+
+### Optional outline measurement
+
+For one fully visible mark on a front-facing plane, use [trace_mark.py](../scripts/trace_mark.py) if Python, OpenCV and NumPy are available. From the skill directory, supply left, top, width and height in original pixels. Leave clear background on all sides. Add `--light` for light ink.
+
+```sh
+python3 scripts/trace_mark.py photo.jpg 120 80 44 52
+```
+
+A `candidate` contains `islands`. Each lists an outer loop followed by its holes. Points are absolute image pixels from the top left. The `overlap` measures agreement between contrast thresholds. It cannot detect a hidden stroke or identify text. Check each loop against the photo. With `manual` or missing tools, mark corners, extrema, curves and gaps by eye. Skip unreadable details.
+
+For either method, pick a shared origin (cx, cy) for a letter and its holes. At p pixels per millimetre, map (u, v) to ((u − cx) / p, (cy − v) / p) in millimetres. Simplify without closing gaps, check the script, then inspect the exported label face-on and from the side. On curved hosts [check relief contact](shapes.md#fit-relief-to-a-curved-support) across the stroke.
+
+## After the edit
+
+Change one named dimension. Check the expected part list, silhouettes, through openings, clearances and label contact again in both views. Reuse the same landmarks. A closer match in one crop is a reason to inspect the rest. Report any remaining tradeoff, assumptions and unavailable checks. With one source view, an orbit can reveal collisions but cannot confirm hidden geometry.
