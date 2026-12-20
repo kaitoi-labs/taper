@@ -69,6 +69,28 @@ impl Tube {
         }
     }
 
+    // For a single guide span, trading a few strips per turn for a rounder
+    // section can reduce both triangle count and volume error. Keep the
+    // original contact grid unless the inscribed alternative improves both.
+    pub(crate) fn constrained(&self, n: usize, sag: f64, lightweight: bool) -> Result<Mesh> {
+        let original = self.compact(n, sag, false)?;
+        if lightweight
+            && matches!(self.path(), Path::Coil { guide, leads: None, .. } if guide.len() == 4)
+            && original.faces.len() > 2 * 48 * 54 * self.spans()
+        {
+            if let Ok(trial) = self.inscribed(n, Some(sag), 48, 54) {
+                let error = |m: &Mesh| (m.volume() - self.volume()).abs();
+                if trial.faces.len() < original.faces.len()
+                    && error(&trial) < error(&original)
+                    && trial.validate().is_ok()
+                {
+                    return Ok(trial);
+                }
+            }
+        }
+        Ok(original)
+    }
+
     pub(crate) fn compact(&self, n: usize, sag: f64, allow_expansion: bool) -> Result<Mesh> {
         let r = self.radius;
         // Limit the relative change for thin wires at coarse settings.

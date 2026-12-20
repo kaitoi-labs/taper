@@ -352,7 +352,7 @@ pub(super) fn protect(
             };
             let replacement = match local {
                 Some(m) => m,
-                None => tube.compact(quality.radial, wire_sag, false)?,
+                None => tube.constrained(quality.radial, wire_sag, lightweight)?,
             };
             replacement.validate()?;
             placed -= copies[idx] * batch.shapes[idx].faces.len();
