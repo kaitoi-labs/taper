@@ -12,7 +12,7 @@
   <a href="#gallery">Gallery</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="examples">Examples</a> ·
-  <a href=".agents/skills/model-solids/SKILL.md">Agent skill</a> ·
+  <a href="#install-the-agent-skills">Install skills</a> ·
   <a href="docs/guide.md">Guide</a> ·
   <a href="#portable-build">WebAssembly</a>
 </p>
@@ -25,7 +25,19 @@ Turn a description or reference photo into an editable 3D model. Refine dimensio
 
 ## Quick start
 
-With **Node.js 20.11 or newer**, open an empty folder and run these commands to build the keyboard above locally. `--prefix .` keeps the install in this folder even if a parent folder already has a `package.json`.
+### Install the agent skills
+
+With **Node.js 20.11 or newer**, run this once from any folder to install the skills for **all projects**.
+
+```sh
+npx @kaitoi/taper@latest skills install --global
+```
+
+Start a new agent session to load the skills. [See where each agent finds them](#skill-locations).
+
+### Build the keyboard
+
+Run these commands in an empty folder. If you installed the skills globally, skip the second line.
 
 ```sh
 npm install --prefix . @kaitoi/taper
@@ -36,7 +48,7 @@ npx taper deliver synth.taper ./synth-output
 
 Open `synth-output/view.glb` in a 3D viewer or `synth-output/solid.step` in CAD. The same folder contains `print.stl` and `preview.ppm`.
 
-Reload your [coding agent](#install-the-agent-skills) in this folder and try a follow-up edit.
+`--prefix .` keeps the install in this folder even if a parent folder has a `package.json`. Start a new agent session here and try a follow-up edit.
 
 > Make all five knobs 2 mm wider. Keep their centers in place and each bezel 4 mm wider than its knob. Export the result to a new folder called `synth-wide`.
 
@@ -270,9 +282,11 @@ echo "$out"
 
 [Change one dimension](docs/guide.md#change-one-dimension) · [Check the exports](docs/guide.md#check-the-actual-files) · [Use the modeling skill](.agents/skills/model-solids/SKILL.md)
 
-## Install the agent skills
+## Skill locations
 
-Run `skills install` from the project root to install the same skills for each agent.
+The [global install](#install-the-agent-skills) puts the folders below in your home directory. For Kaitoi Code and Desktop, that’s `~/.kaitoi/skills/` on macOS and Linux or `%USERPROFILE%\.kaitoi\skills` on Windows.
+
+For a single project, run the first two [keyboard commands](#build-the-keyboard) from the project root.
 
 | Agent | Project folder |
 | --- | --- |
@@ -280,7 +294,7 @@ Run `skills install` from the project root to install the same skills for each a
 | [Codex](https://learn.chatgpt.com/docs/build-skills) and [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `.agents/skills/` |
 | [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` |
 
-For all projects, run `skills install --global`. It uses the same folders under your home directory, including `~/.kaitoi/skills/` on macOS and Linux or `%USERPROFILE%\.kaitoi\skills` on Windows. Pass a directory instead to install only there. The installer preserves local edits. Start a new agent session to pick up the skills.
+For a custom directory, replace `--global` in the [install command](#install-the-agent-skills) with its path. The installer preserves local edits.
 
 ## Render and inspect
 
