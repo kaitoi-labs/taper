@@ -1,0 +1,446 @@
+// SG 631 Logic. Units from a 500 mm overall height.
+// The front subassembly uses x right, y up and z out from the baffle.
+design TapeDeck
+param drum = 284mm
+param cabinetDepth = 163mm
+finish enamel = surface(17,39,38) |> planes on *
+finish side = surface(27,34,40) |> planes |> coat(18) on #211F1D #171615 #151413
+finish keys = surface(12,30,36) |> planes |> coat(27) on #211F1C #191817 #C62015
+finish stock = surface(48,36,41) |> planes |> texture(brush,xy,40mm) on #FFF8EE #F4DFC7 #D8C9B8
+finish silver = surface(87,23,40) on #C7C1B8 #E3DACE #A39A91 #B09D8C
+finish metal = surface(60,31,40) on #776B60 #473F38 #3A3533 #ADA190
+finish backlight = surface(0,62,30) |> glow(60) on #FFCF83
+finish playing = surface(2,16,46) |> glow(96) on #80FF16
+finish optics = surface(0,3,40) |> glass(99) on #FFF9E0
+finish oxide = surface(29,43,38) on #30221C #3B2C24 #291D18
+finish screen = surface(0,45,40) on #F1E2C0 #100F0D #0D0C0C
+// Carcase with inset vent bank and four rubber runners
+part chassis = box(534mm,cabinetDepth,405mm) |> round(5mm) |> at(0mm,cabinetDepth/2+4mm,12mm) |> color(#211F1D)
+part door = box(530mm,8mm,402mm) |> round(3mm) |> at(0mm,4mm,14mm) |> color(#24211E)
+part rear = box(522mm,7mm,393mm) |> round(2mm) |> at(0mm,cabinetDepth+6mm,18mm) |> color(#171615)
+component Foot(w) {
+  boot = box(w,38mm,10mm) |> round(1.7mm) |> color(#151413)
+  seat = box(w+2mm,39mm,3mm) |> round(0.9mm) |> at(0mm,0mm,10mm) |> color(#473F38)
+}
+instances feet = Foot(32mm) at {lf:(-179mm,23mm,0mm),rf:(179mm,23mm,0mm),lr:(-179mm,144mm,0mm),rr:(179mm,144mm,0mm)}
+part ventbed = box(389mm,141mm,14mm) |> round(1.4mm) |> at(0mm,76mm,416mm) |> color(#0D0C0C)
+component VentBar(w) {
+  upright = box(w,151mm,14mm) |> round(1mm) |> at(0mm,75mm,417mm) |> color(#302F2B)
+  bar = box(w,4mm,32mm) |> round(1.3mm) |> at(0mm,1mm,398mm) |> color(#302F2B)
+  slot = box(4.4mm,2mm,16mm) |> fillet(vertical,0.8mm) |> at(4.2mm,-0.4mm,398mm) |> color(#0D0C0C)
+}
+instances comb = VentBar(4.1mm) at [(-189mm+8.4mm*i,0mm,0mm) for i in range(46)]
+part brow = box(387mm,4mm,3mm) |> round(1mm) |> at(0mm,0mm,412mm) |> color(#302F2B)
+part topL = box(68mm,152mm,14mm) |> round(3mm) |> at(-229mm,80mm,416mm) |> color(#211F1D)
+part topR = box(68mm,152mm,14mm) |> round(3mm) |> at(229mm,80mm,416mm) |> color(#211F1D)
+// Flange relief. Each quadrant has two radiused inner corners and a circular outer edge.
+profile ne = [(26mm,61mm),(61mm,26mm),cubic((65mm,22mm),(71mm,22mm),(75mm,26mm),120um),(110mm,63mm),cubic((112mm,65mm),(113mm,67mm),(111mm,70mm),120um),cubic((101mm,86mm),(86mm,101mm),(70mm,111mm),100um),cubic((67mm,113mm),(65mm,112mm),(63mm,110mm),120um),(26mm,75mm),cubic((22mm,71mm),(22mm,65mm),(26mm,61mm),120um)]
+profile nw = [(-61mm,26mm),(-26mm,61mm),cubic((-22mm,65mm),(-22mm,71mm),(-26mm,75mm),120um),(-63mm,110mm),cubic((-65mm,112mm),(-67mm,113mm),(-70mm,111mm),120um),cubic((-86mm,101mm),(-101mm,86mm),(-111mm,70mm),100um),cubic((-113mm,67mm),(-112mm,65mm),(-110mm,63mm),120um),(-75mm,26mm),cubic((-71mm,22mm),(-65mm,22mm),(-61mm,26mm),120um)]
+profile sw = [(-26mm,-61mm),(-61mm,-26mm),cubic((-65mm,-22mm),(-71mm,-22mm),(-75mm,-26mm),120um),(-110mm,-63mm),cubic((-112mm,-65mm),(-113mm,-67mm),(-111mm,-70mm),120um),cubic((-101mm,-86mm),(-86mm,-101mm),(-70mm,-111mm),100um),cubic((-67mm,-113mm),(-65mm,-112mm),(-63mm,-110mm),120um),(-26mm,-75mm),cubic((-22mm,-71mm),(-22mm,-65mm),(-26mm,-61mm),120um)]
+profile se = [(61mm,-26mm),(26mm,-61mm),cubic((22mm,-65mm),(22mm,-71mm),(26mm,-75mm),120um),(63mm,-110mm),cubic((65mm,-112mm),(67mm,-113mm),(70mm,-111mm),120um),cubic((86mm,-101mm),(101mm,-86mm),(111mm,-70mm),100um),cubic((113mm,-67mm),(112mm,-65mm),(110mm,-63mm),120um),(75mm,-26mm),cubic((71mm,-22mm),(65mm,-22mm),(61mm,-26mm),120um)]
+component Flange(d) {
+  sheet = cylinder(d,1.9mm)
+    |> east = cutPrism(-1mm,3mm,@ne)
+    |> north = cutPrism(-1mm,3mm,@nw)
+    |> west = cutPrism(-1mm,3mm,@sw)
+    |> south = cutPrism(-1mm,3mm,@se)
+    |> socket = cutCylinder(-1mm,3mm,0mm,0mm,82mm)
+    |> keyA = cutCylinder(-1mm,3mm,30mm,30mm,7mm)
+    |> keyB = cutCylinder(-1mm,3mm,-41mm,11mm,7mm)
+    |> keyC = cutCylinder(-1mm,3mm,11mm,-41mm,7mm)
+    |> color(#D8C9B8)
+}
+instances feedPlate = Flange(drum) at {rear:(0mm,0mm,24mm),front:(0mm,0mm,33mm)}
+instances takePlate = Flange(drum) at {rear:(0mm,0mm,24mm),front:(0mm,0mm,33mm)}
+override feedPlate.front.sheet { color #F4DFC7 }
+override takePlate.front.sheet { color #FFF8EE }
+group supplyReel {
+ members feedPlate
+ rotate 0deg 0deg -2deg
+ at -147mm 358mm 0mm
+}
+group takeReel {
+ members takePlate
+ rotate 0deg 0deg 2deg
+ at 147mm 358mm 0mm
+}
+component Hub(ink) {
+  boss = revolve(solid,mm,(41,0),(42.5,1.5),(42.5,5),(38,8),(38,20),(44,21),(44,24)) |> color(#171615)
+  core = cylinder(101mm,7.1mm) |> at(0mm,0mm,25.9mm) |> color(#291D18)
+  axle = cylinder(81.7mm,12mm) |> at(0mm,0mm,24mm) |> color(#151413)
+  rim = revolve(mm,(26,0),(40,0),(41,1.3),(41,4),(40.5,5),(39,5.6),(29,6),(26,5.2)) |> at(0mm,0mm,36mm) |> color(#E3DACE)
+  cup = revolve(mm,(26,0),(39.5,0),(40.5,2),(40.5,10),(41.8,12.5),(41.9,14),(41.5,14.6),(40,14.7),(39.1,14.1),(36,10),(31,6),(26,4.5)) |> at(0mm,0mm,41mm) |> color(ink)
+  well = revolve(mm,(21,0),(26.4,0),(26.4,7),(24,7.8),(22,7.2),(21,5)) |> at(0mm,0mm,36mm) |> color(#211F1D)
+  insert = cylinder(42.5mm,6.5mm) |> round(0.6mm) |> at(0mm,0mm,36mm) |> color(#A08C89)
+  bolt = revolve(solid,mm,(9,0),(9.6,1),(9.6,3.5),(8.9,5),(7.3,5.6)) |> at(0mm,0mm,42.5mm) |> color(#171615)
+  point = revolve(mm,(2.5,0),(4.3,0),(4.3,1.2),(3.9,1.7),(3,1.7),(2.5,1.2)) |> at(0mm,0mm,48.1mm) |> color(#473F38)
+  pointHole = cylinder(4.9mm,0.3mm) |> at(0mm,0mm,48.1mm) |> color(#0D0C0C)
+  spoonA = cylinder(4.2mm,0.4mm) |> at(-5.6mm,2.8mm,47.9mm) |> color(#0D0C0C)
+  spoonB = cylinder(4.2mm,0.4mm) |> at(5.6mm,2.8mm,47.9mm) |> color(#0D0C0C)
+  spoonC = cylinder(4.2mm,0.4mm) |> at(0mm,-6.1mm,47.9mm) |> color(#0D0C0C)
+  bead = revolve(mm,(40.3,0),(41.4,0),(41.6,0.3),(41.3,0.7),(40.7,0.7),(40.3,0.4)) |> at(0mm,0mm,55.5mm) |> color(#E3DACE)
+  groove = revolve(mm,(40.4,0),(41,0),(41,0.85),(40.4,0.85)) |> at(0mm,0mm,42.1mm) |> color(#473F38)
+  sheen = extrude(42.5mm,42.56mm,(-19mm,5mm),(-10mm,3mm),(-10mm,4mm),(-18mm,6mm)) |> color(#C7C1B8)
+  rimLip = revolve(mm,(41,0),(42.6,0),(42.6,0.8),(42,1.1),(41,1.1)) |> at(0mm,0mm,34.9mm) |> color(#473F38)
+  lugBottom = box(5mm,4mm,4mm) |> round(0.75mm) |> at(-29mm,-29mm,34.9mm) |> color(#776B60)
+  lug = box(6mm,4mm,5mm) |> round(0.8mm) |> at(40mm,-10mm,34.9mm) |> color(#776B60)
+}
+instances arbors = Hub(#C7C1B8) at {l:(-147mm,358mm,0mm),r:(147mm,358mm,0mm)}
+component Screw(d) {
+  countersink = cylinder(d+1mm,0.35mm) |> color(#ADA190)
+  head = cylinder(d,0.9mm) |> round(0.27mm) |> at(0mm,0mm,0.35mm) |> color(#E3DACE)
+  blade = box(d*3/5,0.9mm,0.14mm) |> at(0mm,0mm,1.25mm) |> color(#473F38)
+  cross = box(0.9mm,d/2,0.15mm) |> at(0mm,0mm,1.25mm) |> color(#473F38)
+}
+instances anchor = Screw(7.5mm) at {
+ la:(-160mm,407mm,34.9mm),lb:(-183mm,322mm,34.9mm),lc:(-98mm,345mm,34.9mm),
+ ra:(134mm,407mm,34.9mm),rb:(111mm,322mm,34.9mm),rc:(196mm,345mm,34.9mm)}
+// Broad black stamped lettering
+profile u = [(-4.5mm,3.4mm),(-4.5mm,-3.4mm),(-2.2mm,-3.4mm),(1.7mm,-2mm),(1.7mm,-3.4mm),(4.5mm,-3.4mm),(4.5mm,3.4mm),(1.7mm,3.4mm),(1.7mm,0mm),(-1.7mm,-1.4mm),(-1.7mm,3.4mm)]
+profile h = [(-4.4mm,-3.4mm),(-1.7mm,-3.4mm),(-1.7mm,-0.8mm),(1.7mm,-0.8mm),(1.7mm,-3.4mm),(4.4mm,-3.4mm),(4.4mm,3.4mm),(1.7mm,3.4mm),(1.7mm,0.8mm),(-1.7mm,0.8mm),(-1.7mm,3.4mm),(-4.4mm,3.4mm)]
+profile e = [(-4mm,-3.4mm),(4mm,-3.4mm),(4mm,-2.1mm),(-1.1mm,-2.1mm),(-1.1mm,-0.7mm),(2.8mm,-0.7mm),(2.8mm,0.7mm),(-1.1mm,0.7mm),(-1.1mm,2.1mm),(4mm,2.1mm),(4mm,3.4mm),(-4mm,3.4mm)]
+profile r = [(-4.4mm,-3.4mm),(-1.7mm,-3.4mm),(-1.7mm,-0.9mm),(1.8mm,-3.4mm),(4.9mm,-3.4mm),(1.6mm,-0.9mm),cubic((5.8mm,-0.7mm),(5.7mm,3.4mm),(1mm,3.4mm),80um),(-4.4mm,3.4mm)]
+profile eye = [(-1.7mm,0.4mm),(0.4mm,0.4mm),cubic((2.5mm,0.4mm),(2.5mm,2.3mm),(0.4mm,2.3mm),70um),(-1.7mm,2.3mm)]
+label feedBrand = text("UHER",7mm,0.18mm,11.7mm) |> glyph("U",@u) |> glyph("H",@h) |> glyph("E",@e) |> glyph("R",@r,@eye) |> at(-237mm,358mm,34.9mm) |> color(#100F0D)
+label takeBrand = text("UHER",7mm,0.18mm,11.7mm) |> glyph("U",@u) |> glyph("H",@h) |> glyph("E",@e) |> glyph("R",@r,@eye) |> at(57mm,355mm,34.9mm) |> color(#100F0D)
+// Oxide edge and winding striations
+part pack = revolve(mm,(50.5,0),(134,0),(134,6.6),(50.5,6.6)) |> at(-147mm,358mm,26.1mm) |> color(#30221C)
+part wrap = revolve(mm,(50.5,0),(73,0),(73,6.6),(50.5,6.6)) |> at(147mm,358mm,26.1mm) |> color(#241915)
+component Turn(rad,w,ink) {
+  trace = revolve((rad,0mm),(rad+w,0mm),(rad+w,0.15mm),(rad,0.15mm)) |> color(ink)
+}
+instances layerA = Turn(64mm,0.65mm,#3B2C24) at {l:(-147mm,358mm,32.7mm),r:(147mm,358mm,32.7mm)}
+instances layerB = Turn(72mm,1mm,#291D18) at (-147mm,358mm,32.7mm)
+instances layerC = Turn(84mm,0.65mm,#3B2C24) at (-147mm,358mm,32.7mm)
+instances layerD = Turn(91mm,0.8mm,#291D18) at (-147mm,358mm,32.7mm)
+instances layerE = Turn(96mm,0.4mm,#3B2C24) at (-147mm,358mm,32.7mm)
+instances layerF = Turn(104mm,0.8mm,#291D18) at (-147mm,358mm,32.7mm)
+instances layerG = Turn(115mm,1.1mm,#3B2C24) at (-147mm,358mm,32.7mm)
+instances layerH = Turn(122mm,0.6mm,#291D18) at (-147mm,358mm,32.7mm)
+instances layerI = Turn(77mm,0.6mm,#3B2C24) at (-147mm,358mm,32.7mm)
+instances layerJ = Turn(79.3mm,0.5mm,#211F1D) at (-147mm,358mm,32.7mm)
+instances layerK = Turn(86mm,0.35mm,#211F1D) at (-147mm,358mm,32.7mm)
+instances layerL = Turn(97mm,0.45mm,#3B2C24) at (-147mm,358mm,32.7mm)
+instances layerM = Turn(108mm,0.7mm,#3B2C24) at (-147mm,358mm,32.7mm)
+instances layerN = Turn(113mm,1mm,#291D18) at (-147mm,358mm,32.7mm)
+instances layerO = Turn(125mm,1.5mm,#3B2C24) at (-147mm,358mm,32.7mm)
+group reels {
+ members supplyReel takeReel arbors anchor feedBrand takeBrand pack wrap layerA layerB layerC layerD layerE layerF layerG layerH layerI layerJ layerK layerL layerM layerN layerO
+}
+// Tangent spans to the tension rollers, polished edges facing the operator
+profile supply = [(-278mm,326.6mm),(-248.5mm,203.5mm),(-247.5mm,203.8mm),(-277mm,326.8mm)]
+profile returnRun = [(218.5mm,370.9mm),(247.4mm,209.4mm),(249.1mm,209.7mm),(220.2mm,371.2mm)]
+profile bridge = [(-237.8mm,192.5mm),(-117mm,161.3mm),(117mm,161.3mm),(237.8mm,192.5mm),(237.5mm,193.5mm),(116.8mm,162.3mm),(-116.8mm,162.3mm),(-237.5mm,193.5mm)]
+part runL = extrude(26.1mm,32.7mm,@supply) |> color(#30221C)
+part runR = extrude(26.1mm,32.7mm,@returnRun) |> color(#30221C)
+part tape = extrude(26.1mm,32.7mm,@bridge) |> color(#30221C)
+part sheenL = extrude(32.7mm,32.83mm,@supply) |> color(#776B60)
+part sheenR = extrude(32.7mm,32.83mm,@returnRun) |> color(#211712)
+part sheen = extrude(32.7mm,32.83mm,@bridge) |> color(#CDC2AB)
+component Roller(d) {
+  bracket = revolve(solid,mm,(18,0),(20,1.2),(20,5),(19,7),(17.4,8),(17.4,10),(13,11),(13,23),(16,23),(16,25)) |> color(#151413)
+  centre = cylinder(d,8.5mm) |> at(0mm,0mm,25mm) |> color(#776B60)
+  lip = revolve(mm,(13.9,0),(14.8,0),(14.8,6.6),(13.9,6.6)) |> at(0mm,0mm,26.1mm) |> color(#30221C)
+  rim = revolve(solid,mm,(15,0),(16,0.7),(16,3),(15.5,4.5),(14.2,5),(14.2,6),(13,7)) |> at(0mm,0mm,33.5mm) |> color(#100F0D)
+  dial = cylinder(25mm,0.9mm) |> round(0.3mm) |> at(0mm,0mm,40.5mm) |> color(#473F38)
+  core = revolve(solid,mm,(6.1,0),(6.1,0.7),(5.7,1),(4.4,1),(4.4,1.5),(4,1.9)) |> at(0mm,0mm,41.4mm) |> color(#171615)
+}
+instances rollers = Roller(28.1mm) at {l:(-234mm,207mm,0mm),r:(234mm,207mm,0mm)}
+component RollerRib(ink) {
+  rib = box(0.83mm,6.5mm,0.95mm) |> round(0.27mm) |> at(0mm,9.2mm,41.4mm) |> color(ink)
+}
+instances rimLeft = RollerRib(#D9BE91) at ring(z,36)
+instances rimRight = RollerRib(#E3DACE) at ring(z,36)
+group tensionLeft {
+ members rimLeft
+ at -234mm 207mm 0mm
+}
+group tensionRight {
+ members rimRight
+ at 234mm 207mm 0mm
+}
+label tensionL = text("/ III /",3.2mm,0.13mm) |> at(-232mm,181mm,0mm) |> color(#F1E2C0)
+label tensionR = text("/ III /",3.2mm,0.13mm) |> at(231mm,183mm,0mm) |> color(#F1E2C0)
+group transport {
+ members runL runR tape sheenL sheenR sheen rollers tensionLeft tensionRight tensionL tensionR
+}
+// Twin removable head covers and capstan inspection window
+part headBase = box(247mm,91mm,30mm) |> round(3mm) |> at(-1.5mm,163mm,0mm) |> color(#151413)
+part headLip = box(253mm,48mm,9mm) |> round(2.2mm) |> at(-1.5mm,188mm,29mm) |> color(#100F0D)
+part head = box(250.5mm,45.2mm,5mm) |> round(1.8mm) |> at(-1.5mm,188mm,37mm) |> color(#2A2622)
+part headTrim = box(246mm,0.65mm,0.75mm) |> at(-1.5mm,209.2mm,41.5mm) |> color(#776B60)
+part skirt = box(252mm,44mm,14mm) |> round(2.1mm)
+ |> view = cutPrism(-1mm,17mm,(29mm,0mm),(86mm,17mm))
+ |> at(-1.5mm,137mm,29mm) |> color(#282420)
+part blackWell = box(58mm,18mm,1mm) |> at(56mm,145.5mm,30mm) |> color(#0D0C0C)
+part capstan = cylinder(19.5mm,6mm) |> round(0.7mm) |> at(57mm,149mm,31mm) |> color(#836444)
+part capstanFace = cylinder(15mm,0.6mm) |> at(57mm,149mm,37mm) |> color(#211F1D)
+part capstanPin = cylinder(9mm,2mm) |> round(0.6mm) |> at(57mm,149mm,37.6mm) |> color(#B09D8C)
+part pane = box(57.1mm,17.1mm,1.2mm) |> round(0.5mm) |> at(56mm,145.5mm,40mm) |> color(#FFF9E0)
+part shield = box(247mm,6mm,5.3mm) |> round(1mm) |> at(-1.5mm,161.7mm,30mm) |> color(#100F0D)
+part throat = extrude(35mm,39.5mm,(65mm,154mm),(72mm,147mm),(82mm,146mm),(84mm,154mm)) |> color(#211F1D)
+component Fastener(d) {
+  rim = cylinder(d+2mm,1.4mm) |> round(0.45mm) |> color(#100F0D)
+  plug = revolve(solid,mm,(7.4,0),(7.8,0.5),(7.8,4),(7,5),(5.7,5),(5.7,4.7),(1,4.7)) |> at(0mm,0mm,1.4mm) |> color(#C7C1B8)
+  slot = box(9mm,1.5mm,0.18mm) |> at(0mm,0mm,6.1mm) |> color(#776B60)
+  cross = box(1.4mm,6mm,0.2mm) |> at(0mm,0mm,6.1mm) |> color(#E3DACE)
+}
+instances quickL = Fastener(15mm) at (0mm,0mm,0mm)
+instances quickR = Fastener(15mm) at (0mm,0mm,0mm)
+group lockL {
+ members quickL
+ rotate 0deg 0deg -34deg
+ at -122mm 188mm 42mm
+}
+group lockR {
+ members quickR
+ rotate 0deg 0deg -18deg
+ at 119mm 188mm 42mm
+}
+label logo = text("UHER",7mm,0.3mm,11mm) |> glyph("U",@u) |> glyph("H",@h) |> glyph("E",@e) |> glyph("R",@r,@eye) |> at(-83mm,184.5mm,42mm) |> color(#F1E2C0)
+label model = text("SG 631 LOGIC",5.6mm,0.25mm,4.65mm) |> at(-29mm,184mm,42mm) |> color(#F1E2C0)
+component Dot(ink) {
+ pin = cylinder(1.4mm,0.2mm) |> color(ink)
+}
+instances ticks = Dot(#F1E2C0) at {a:(-101mm,169mm,42mm),b:(-74mm,169mm,42mm),c:(-33mm,169mm,42mm),d:(-5mm,169mm,42mm)}
+part sensor = cylinder(4.5mm,0.8mm) |> round(0.35mm) |> at(-19mm,177mm,42mm) |> color(#776B60)
+label drive = text("OMEGA DRIVE",3.8mm,0.16mm,3mm) |> at(62mm,126mm,43mm) |> color(#F1E2C0)
+part omega = revolve(mm,(3,0),(4,0),(4,0.17),(3,0.17)) |> at(40mm,127mm,43mm) |> color(#F1E2C0)
+part line = box(44mm,0.8mm,0.18mm) |> at(58mm,122.65mm,43mm) |> color(#F1E2C0)
+part trimControl = cylinder(12.5mm,2mm) |> round(0.8mm) |> at(-2mm,228mm,0mm) |> color(#100F0D)
+part trimSlot = box(5mm,0.95mm,0.3mm) |> at(-2mm,228mm,2mm) |> color(#ADA190)
+part pitchArc = extrude(0mm,0.14mm,(-11mm,228mm),(-10mm,228mm),cubic((-8mm,237.5mm),(4mm,237.5mm),(6mm,228mm),80um),(7mm,228mm),cubic((5mm,239mm),(-9mm,239mm),(-11mm,228mm),80um)) |> color(#F1E2C0)
+label pitch = text("/ III /",3.2mm,0.12mm,2.65mm) |> at(-2mm,239mm,0mm) |> color(#F1E2C0)
+label pitchRange = text("- 19/9.5 +",2.9mm,0.12mm,2.4mm) |> at(-2mm,219mm,0mm) |> color(#F1E2C0)
+group heads {
+ members headBase headLip head headTrim skirt blackWell capstan capstanFace capstanPin pane shield throat lockL lockR logo model ticks sensor drive omega line trimControl trimSlot pitchArc pitch pitchRange
+}
+// Left dual VU movement
+part meterOuter = box(65mm,42mm,5mm) |> round(1.8mm) |> at(-196mm,132mm,0mm) |> color(#100F0D)
+part meterRim = box(61.5mm,39.5mm,3mm) |> round(1.2mm) |> at(-196mm,132mm,5mm) |> color(#896544)
+part meterRecess = box(58mm,37.6mm,1mm) |> round(0.45mm) |> at(-196mm,132mm,8mm) |> color(#30221C)
+part meterFace = box(54mm,30mm,1.5mm) |> round(0.6mm) |> at(-195mm,132mm,9mm) |> color(#FFCF83)
+part meterGlass = box(58mm,36mm,1mm) |> round(0.4mm) |> at(-196mm,132mm,11mm) |> color(#FFF9E0)
+part glassSeat = box(60mm,38.5mm,2.5mm) |> round(0.65mm) |> aperture = cutPrism(-1mm,4mm,(-28mm,-16mm),(28mm,16mm)) |> at(-196mm,132mm,8.55mm) |> color(#664728)
+component Graduation(ink) {
+ upper = box(0.27mm,1.6mm,0.14mm) |> at(0mm,142mm,10.5mm) |> color(ink)
+ lower = box(0.27mm,1.6mm,0.14mm) |> at(0mm,126mm,10.5mm) |> color(ink)
+ top = box(0.24mm,1.1mm,0.14mm) |> at(0mm,137mm,10.5mm) |> color(ink)
+ bottom = box(0.24mm,1.1mm,0.14mm) |> at(0mm,121mm,10.5mm) |> color(ink)
+}
+instances graduations = Graduation(#473F38) at [(-219mm+1.5mm*i,0mm,0mm) for i in range(25)]
+instances peaks = Graduation(#B92113) at [(-181.5mm+1.5mm*i,0mm,0mm) for i in range(8)]
+component Scale(w) {
+ ruler = box(w,0.37mm,0.16mm) |> at(-201mm,0mm,10.5mm) |> color(#473F38)
+ red = box(12mm,0.45mm,0.16mm) |> at(-177mm,0mm,10.5mm) |> color(#B92113)
+}
+instances scales = Scale(36mm) at {a:(0mm,143mm,0mm),b:(0mm,136mm,0mm),c:(0mm,127mm,0mm),d:(0mm,120mm,0mm)}
+label numeralsL = text("20 10  5  3   0  3 5",1.9mm,0.15mm,2.4mm) |> at(-195mm,139.4mm,10.5mm) |> color(#7B3A1D)
+label numeralsR = text("20 10  5  3   0  3 5",1.9mm,0.15mm,2.4mm) |> at(-195mm,123.4mm,10.5mm) |> color(#7B3A1D)
+label meterBrand = text("UHER",2mm,0.16mm,2.5mm) |> at(-211mm,145mm,10.5mm) |> color(#473F38)
+part needleTop = extrude(10.67mm,10.83mm,(-222mm,135mm),(-187mm,135.9mm),(-187mm,136.38mm),(-222mm,135.55mm)) |> color(#982513)
+part needleBottom = extrude(10.67mm,10.83mm,(-222mm,128.3mm),(-183mm,127.7mm),(-183mm,128.1mm),(-222mm,128.85mm)) |> color(#982513)
+label meterL = text("L",3mm,0.15mm) |> at(-233mm,146mm,0mm) |> color(#F1E2C0)
+label meterR = text("R",3mm,0.15mm) |> at(-233mm,117mm,0mm) |> color(#F1E2C0)
+part limiter = cylinder(8mm,4mm) |> round(1.2mm) |> at(-149mm,132mm,0mm) |> color(#211F1D)
+label limiterName = text("LIMITER",3.2mm,0.15mm,2.55mm) |> at(-149mm,110mm,0mm) |> color(#F1E2C0)
+label switchOn = text("ON",3.2mm,0.15mm) |> at(-133mm,136mm,0mm) |> color(#F1E2C0)
+label switchOff = text("OFF",3.2mm,0.15mm) |> at(-133mm,128mm,0mm) |> color(#F1E2C0)
+group vu {
+ members meterOuter meterRim meterRecess meterFace meterGlass glassSeat graduations peaks scales numeralsL numeralsR meterBrand needleTop needleBottom meterL meterR limiter limiterName switchOn switchOff
+}
+// Mechanical counter with individual wheels
+part counterRim = box(93mm,35mm,4.2mm) |> round(1.6mm) |> at(180mm,134mm,0mm) |> color(#100F0D)
+part counter = box(89mm,31mm,2.7mm) |> round(1mm) |> at(180mm,134mm,4.2mm) |> color(#282522)
+part numeralRim = box(38mm,13mm,1mm) |> round(0.4mm) |> at(168mm,134mm,6.9mm) |> color(#776B60)
+component Wheel(w) {
+  drum = box(w,10.6mm,1.6mm) |> round(0.72mm) |> color(#211F1C)
+}
+instances wheels = Wheel(8.6mm) at [(154.5mm+9mm*i,134mm,7.9mm) for i in range(4)]
+label count = text("0388",5.7mm,0.18mm,9mm) |> at(168mm,134mm,9.5mm) |> color(#F1E2C0)
+part cover = box(37mm,12mm,0.65mm) |> round(0.26mm) |> at(168mm,134mm,9.85mm) |> color(#FFF9E0)
+part surround = box(38mm,13mm,2.05mm) |> fillet(vertical,0.6mm) |> window = cutPrism(-1mm,3mm,(-18mm,-5.35mm),(18mm,5.35mm)) |> at(168mm,134mm,7.9mm) |> color(#776B60)
+part resetSeat = cylinder(14.5mm,1.5mm) |> round(0.6mm) |> at(200mm,134mm,6.9mm) |> color(#100F0D)
+part reset = cylinder(11mm,6.1mm) |> round(1mm) |> at(200mm,134mm,8.4mm) |> color(#211F1C)
+label zero = text("0.0  /",2.9mm,0.16mm) |> at(200mm,113mm,0mm) |> color(#F1E2C0)
+group totalizer {
+ members counterRim counter numeralRim wheels count cover surround resetSeat reset zero
+}
+// The keyboard recess sits below a raised seam
+part inset = box(353mm,88mm,3.5mm) |> round(1.6mm) |> at(49mm,64mm,0mm) |> color(#100F0D)
+part desk = box(349mm,84mm,2.2mm) |> round(1mm) |> at(49mm,64mm,3.5mm) |> color(#211F1D)
+component Key(w,ink) {
+  bed = box(w+2mm,24mm,1.3mm) |> round(0.6mm) |> color(#100F0D)
+  switch = box(w,21.6mm,7.7mm) |> round(1.35mm) |> seat = cutCylinder(3.5mm,9mm,0mm,0mm,17.3mm) |> at(0mm,0mm,1.3mm) |> color(ink)
+  finger = loft((17.5mm,17.5mm,0mm),(17.5mm,17.5mm,3.8mm),(16mm,16mm,3.8mm),(14mm,14mm,3.35mm),(11mm,11mm,2.45mm),(7mm,7mm,1.8mm),(3mm,3mm,1.5mm)) |> at(0mm,0mm,5.15mm) |> color(ink)
+}
+instances record = Key(22mm,#C62015) at (55mm,32mm,5.7mm)
+instances controls = Key(22mm,#211F1C) at {rew:(86mm,32mm,5.7mm),go:(113mm,32mm,5.7mm),wait:(140mm,32mm,5.7mm),ff:(214mm,32mm,5.7mm)}
+profile longPocket = [(cosTurn(18.7mm,i,48),sinTurn(8.6mm,i,48)) for i in range(48)]
+part stopBed = box(46mm,24mm,1.3mm) |> round(0.6mm) |> color(#100F0D)
+part stopKey = box(44mm,21.6mm,7.7mm) |> round(1.35mm) |> seat = cutPrism(3.5mm,9mm,@longPocket) |> at(0mm,0mm,1.3mm) |> color(#211F1C)
+part stopCup = loft((37.9mm,17.5mm,0mm),(37.9mm,17.5mm,3.8mm),(36mm,16mm,3.8mm),(34mm,14mm,3.35mm),(29mm,11mm,2.45mm),(25mm,7mm,1.8mm),(20mm,3mm,1.5mm)) |> at(0mm,0mm,5.15mm) |> color(#211F1C)
+group stop {
+ members stopBed stopKey stopCup
+ at 178mm 32mm 5.7mm
+}
+component Led(ink) {
+  mount = cylinder(5.5mm,1.1mm) |> round(0.45mm) |> color(#100F0D)
+  lens = revolve(solid,mm,(1.8,0),(1.8,0.6),(1.6,1.2),(1.1,1.55),(0.4,1.7)) |> at(0mm,0mm,1.1mm) |> color(ink)
+}
+instances live = Led(#80FF16) at {stop:(159mm,48.5mm,5.7mm),stereo:(-89mm,48.5mm,5.7mm),mon:(-44mm,56mm,5.7mm)}
+instances idle = Led(#09241D) at {a:(78mm,48.5mm,5.7mm),b:(105mm,48.5mm,5.7mm),c:(132mm,48.5mm,5.7mm),d:(206mm,48.5mm,5.7mm),e:(-104mm,48.5mm,5.7mm)}
+instances dark = Led(#510D0A) at {a:(47mm,48.5mm,5.7mm),b:(-44mm,48.5mm,5.7mm),l:(-159mm,141mm,0mm),r:(-159mm,123mm,0mm)}
+label rec = text("AUFN.",3.4mm,0.15mm,2.8mm) |> at(60mm,48.5mm,5.7mm) |> color(#F1E2C0)
+label start = text("START",3.4mm,0.15mm,2.8mm) |> at(118mm,48.5mm,5.7mm) |> color(#F1E2C0)
+label pause = text("PAUSE",3.4mm,0.15mm,2.8mm) |> at(145mm,48.5mm,5.7mm) |> color(#F1E2C0)
+label halt = text("STOP",3.4mm,0.15mm,2.8mm) |> at(170mm,48.5mm,5.7mm) |> color(#F1E2C0)
+component Arrow(ink) {
+  a = extrude(0mm,0.15mm,(-3mm,-1.6mm),(0mm,0mm),(-3mm,1.6mm)) |> color(ink)
+  b = extrude(0mm,0.15mm,(0mm,-1.6mm),(3mm,0mm),(0mm,1.6mm)) |> color(ink)
+}
+instances forward = Arrow(#F1E2C0) at (217mm,48.5mm,5.7mm)
+instances backward = Arrow(#F1E2C0) at (0mm,0mm,0mm)
+group rewind {
+ members backward
+ mirror yes
+ at 89mm 48.5mm 5.7mm
+}
+group switches {
+ members inset desk record controls stop live idle dark rec start pause halt forward rewind
+}
+// Mode and speed selectors
+component Selector(d) {
+  seat = cylinder(d+1.5mm,2mm) |> round(0.85mm) |> color(#100F0D)
+  body = revolve(solid,mm,(15,0),(16.4,0.8),(16.4,9),(15.5,10),(14.8,10.3)) |> at(0mm,0mm,2mm) |> color(#302B26)
+  grip = box(8.1mm,31mm,7.4mm) |> round(2.6mm) |> at(0mm,0mm,11.3mm) |> color(#191817)
+  marker = box(1.3mm,5mm,0.3mm) |> at(0mm,11mm,18.7mm) |> color(#F1E2C0)
+}
+instances mode = Selector(33mm) at (-89mm,71mm,5.7mm)
+instances rate = Selector(33mm) at (0mm,0mm,0mm)
+group speed {
+ members rate
+ rotate 0deg 0deg -31deg
+ at 5mm 71mm 5.7mm
+}
+label stereo = text("STEREO",3.4mm,0.14mm,2.75mm) |> at(-89mm,94.7mm,5.7mm) |> color(#F1E2C0)
+label monoA = text("MONO 2",3.3mm,0.14mm,2.7mm) |> at(-112mm,88mm,5.7mm) |> color(#F1E2C0)
+label monoB = text("MONO 1",3.3mm,0.14mm,2.7mm) |> at(-112mm,80mm,5.7mm) |> color(#F1E2C0)
+label dia = text("DIA",3.3mm,0.14mm,2.7mm) |> at(-72mm,88mm,5.7mm) |> color(#F1E2C0)
+label rates = text("4.7   9.5   19",3.2mm,0.14mm,2.65mm) |> at(4mm,94.7mm,5.7mm) |> color(#F1E2C0)
+label small = text("13-18    27",3.2mm,0.14mm,2.65mm) |> at(-98mm,41mm,5.7mm) |> color(#F1E2C0)
+label after = text("HINTERBAND",3.25mm,0.14mm,2.65mm) |> at(-22mm,56mm,5.7mm) |> color(#F1E2C0)
+label before = text("VORBAND",3.25mm,0.14mm,2.65mm) |> at(-25.5mm,48.5mm,5.7mm) |> color(#F1E2C0)
+label monitor = text("MONITOR",3.25mm,0.14mm,2.65mm) |> at(-25.5mm,32mm,5.7mm) |> color(#F1E2C0)
+component Index(ink) {
+  stroke = box(0.75mm,3.2mm,0.15mm) |> color(ink)
+}
+instances index = Index(#F1E2C0) at {a:(-89mm,90.5mm,5.7mm),b:(5mm,90.5mm,5.7mm),c:(85mm,75mm,5.7mm),d:(201mm,75mm,5.7mm)}
+component Toggle(w) {
+  base = cylinder(w+2mm,1mm) |> round(0.45mm) |> color(#100F0D)
+  grip = cylinder(w,6mm) |> round(1.3mm) |> at(0mm,0mm,1mm) |> color(#211F1C)
+}
+instances buttons = Toggle(9mm) at {a:(-104mm,32mm,5.7mm),b:(-44mm,32mm,5.7mm)}
+part reelIcon = cylinder(8mm,0.3mm) |> at(-89mm,32mm,5.7mm) |> color(#F1E2C0)
+component Spot(d) {
+ hole = cylinder(d,0.13mm) |> at(0mm,2.4mm,0mm) |> color(#100F0D)
+}
+instances spots = Spot(1.8mm) at ring(z,6)
+group reelSpots {
+ members spots
+ at -89mm 32mm 6mm
+}
+group selectors {
+ members mode speed stereo monoA monoB dia rates small after before monitor index buttons reelIcon reelSpots
+}
+// Level controls and under-panel fader 
+component Pot(d) {
+  seat = cylinder(d+2mm,1.8mm) |> round(0.8mm) |> color(#100F0D)
+  knob = cylinder(d,12mm) |> round(1.4mm) |> at(0mm,0mm,1.8mm) |> color(#191817)
+  pointer = box(1.2mm,2.7mm,0.3mm) |> at(0mm,4.7mm,13.8mm) |> color(#F1E2C0)
+}
+instances pots = Pot(13mm) at {
+ micL:(-246mm,63mm,0mm),micR:(-217mm,63mm,0mm),radioL:(-186mm,63mm,0mm),radioR:(-157mm,63mm,0mm),
+ cue:(86mm,66mm,5.7mm),slide:(118mm,66mm,5.7mm),output:(161mm,66mm,5.7mm),bias:(201mm,66mm,5.7mm),phones:(250mm,103mm,0mm)}
+component Numbers(ink) {
+  one = box(1.9mm,0.8mm,0.17mm) |> at(-10mm,-3mm,0mm) |> color(ink)
+  two = box(1.9mm,0.8mm,0.17mm) |> at(-10mm,2mm,0mm) |> color(ink)
+  three = box(1.5mm,1.4mm,0.17mm) |> at(-8mm,6mm,0mm) |> color(ink)
+  four = box(1mm,1.8mm,0.17mm) |> at(-4.5mm,9mm,0mm) |> color(ink)
+  five = box(1mm,1.8mm,0.17mm) |> at(0mm,10.5mm,0mm) |> color(ink)
+  six = box(1mm,1.8mm,0.17mm) |> at(4.5mm,9mm,0mm) |> color(ink)
+  seven = box(1.5mm,1.4mm,0.17mm) |> at(8mm,6mm,0mm) |> color(ink)
+  eight = box(1.9mm,0.8mm,0.17mm) |> at(10mm,2mm,0mm) |> color(ink)
+  nine = box(1.9mm,0.8mm,0.17mm) |> at(10mm,-3mm,0mm) |> color(ink)
+}
+instances division = Numbers(#F1E2C0) at {micL:(-246mm,63mm,0mm),micR:(-217mm,63mm,0mm),radioL:(-186mm,63mm,0mm),radioR:(-157mm,63mm,0mm)}
+label ticksA = text("345",2.65mm,0.13mm,4.8mm) |> at(-246mm,76.7mm,0mm) |> color(#F1E2C0)
+label ticksB = text("345",2.65mm,0.13mm,4.8mm) |> at(-217mm,76.7mm,0mm) |> color(#F1E2C0)
+label ticksC = text("345",2.65mm,0.13mm,4.8mm) |> at(-186mm,76.7mm,0mm) |> color(#F1E2C0)
+label ticksD = text("345",2.65mm,0.13mm,4.8mm) |> at(-157mm,76.7mm,0mm) |> color(#F1E2C0)
+label scaleA = text("1     1",2.95mm,0.14mm,2.7mm) |> at(161mm,74mm,5.7mm) |> color(#F1E2C0)
+label scaleB = text("2       2",2.95mm,0.14mm,2.7mm) |> at(161mm,68mm,5.7mm) |> color(#F1E2C0)
+label scaleC = text("3       3",2.95mm,0.14mm,2.7mm) |> at(161mm,62mm,5.7mm) |> color(#F1E2C0)
+label scaleD = text("4     4",2.95mm,0.14mm,2.7mm) |> at(161mm,57.5mm,5.7mm) |> color(#F1E2C0)
+part speedLow = extrude(5.7mm,5.86mm,(-8mm,91mm),(-4mm,86mm),(-3.3mm,86.5mm),(-7.3mm,91.5mm)) |> color(#F1E2C0)
+part speedHigh = extrude(5.7mm,5.86mm,(13mm,86mm),(13.7mm,85.5mm),(17.7mm,91mm),(17mm,91.5mm)) |> color(#F1E2C0)
+part biasHigh = extrude(5.7mm,5.86mm,(204mm,73.5mm),(204.7mm,73mm),(207.7mm,77mm),(207mm,77.5mm)) |> color(#F1E2C0)
+part cueHigh = extrude(5.7mm,5.86mm,(90mm,73.5mm),(90.7mm,73mm),(93.7mm,77mm),(93mm,77.5mm)) |> color(#F1E2C0)
+group fineScales {
+ members ticksA ticksB ticksC ticksD scaleA scaleB scaleC scaleD speedLow speedHigh biasHigh cueHigh
+}
+label mics = text("L    MIC    R",3.45mm,0.14mm,2.65mm) |> at(-231mm,87mm,0mm) |> color(#F1E2C0)
+label radios = text("L   RADIO   R",3.45mm,0.14mm,2.65mm) |> at(-171mm,87mm,0mm) |> color(#F1E2C0)
+label cueing = text("CUEING",3.4mm,0.14mm,2.8mm) |> at(86mm,89mm,5.7mm) |> color(#F1E2C0)
+label diaB = text("DIA",3.4mm,0.14mm,2.8mm) |> at(118mm,89mm,5.7mm) |> color(#F1E2C0)
+label level = text("AUSGANGSPEGEL",3.4mm,0.14mm,2.8mm) |> at(161mm,89mm,5.7mm) |> color(#F1E2C0)
+label type = text("BANDSORTE",3.4mm,0.14mm,2.8mm) |> at(201mm,89mm,5.7mm) |> color(#F1E2C0)
+label fe = text("Fe Cr  Fe",3.2mm,0.14mm,2.55mm) |> style(panel) |> at(201mm,80mm,5.7mm) |> color(#F1E2C0)
+label balance = text("- 0 +",3mm,0.14mm,3.8mm) |> at(161mm,80mm,5.7mm) |> color(#F1E2C0)
+label off = text("0",3.25mm,0.14mm) |> at(86mm,79.5mm,5.7mm) |> color(#F1E2C0)
+part faderRim = box(121mm,23mm,3mm) |> round(1.4mm) |> at(-195mm,31.5mm,0mm) |> color(#151413)
+part faderSlot = box(116mm,18mm,1.5mm) |> round(0.65mm) |> at(-195mm,31.5mm,3mm) |> color(#0D0C0C)
+part faderBar = box(104mm,3.4mm,1.6mm) |> round(0.6mm) |> at(-195mm,31.5mm,4.5mm) |> color(#211F1D)
+part fader = box(30mm,18mm,10mm) |> round(1.5mm) |> at(-195mm,31.5mm,6.1mm) |> color(#211F1C)
+component Ridge(ink) {
+ rib = box(3mm,17mm,2.6mm) |> round(1.15mm) |> color(ink)
+}
+instances ribs = Ridge(#171615) at [(-198mm+3.2mm*i,31.5mm,15.3mm) for i in range(3)]
+part leftScale = extrude(0mm,0.16mm,(-238mm,47mm),(-200mm,48mm),(-238mm,50mm)) |> color(#F1E2C0)
+part rightScale = extrude(0mm,0.16mm,(-189mm,48mm),(-151mm,47mm),(-151mm,50mm)) |> color(#F1E2C0)
+label mic = text("MIC",3.3mm,0.15mm,2.6mm) |> at(-250mm,48mm,0mm) |> color(#F1E2C0)
+label zeroMark = text("0",3.3mm,0.15mm) |> at(-195mm,48mm,0mm) |> color(#F1E2C0)
+label radio = text("RADIO",3.3mm,0.15mm,2.6mm) |> at(-141mm,48mm,0mm) |> color(#F1E2C0)
+group levels {
+ members pots division fineScales mics radios cueing diaB level type fe balance off faderRim faderSlot faderBar fader ribs leftScale rightScale mic zeroMark radio
+}
+// DIN connectors 
+component DIN(d) {
+ rim = revolve(mm,(6.8,0),(9.5,0),(9.5,2),(8.6,3),(7,3),(6.8,2.5)) |> color(#100F0D)
+ phenolic = cylinder(d,2.5mm)
+  |> a = cutCylinder(-1mm,3mm,-4.5mm,0mm,2mm)
+  |> b = cutCylinder(-1mm,3mm,-3.2mm,3.2mm,2mm)
+  |> c = cutCylinder(-1mm,3mm,0mm,4.5mm,2mm)
+  |> e = cutCylinder(-1mm,3mm,3.2mm,3.2mm,2mm)
+  |> f = cutCylinder(-1mm,3mm,4.5mm,0mm,2mm)
+  |> notch = cutCylinder(-1mm,3mm,0mm,-4.5mm,2.9mm)
+  |> color(#3A3533)
+}
+instances port = DIN(13.6mm) at {line:(-241mm,132mm,0mm),top:(248mm,80mm,0mm),bottom:(248mm,32mm,0mm)}
+part headphone = cylinder(17mm,3mm) |> round(1mm) |> at(248mm,56mm,0mm) |> color(#100F0D)
+part socket = revolve(mm,(3.4,0),(4.8,0),(4.8,2),(4.3,2.5),(3.4,2.5)) |> at(248mm,56mm,3mm) |> color(#BEA068)
+instances power = Toggle(11mm) at (249mm,135mm,0mm)
+label onOff = text("ON/OFF",3.4mm,0.16mm,2.8mm) |> at(249mm,147mm,0mm) |> color(#F1E2C0)
+part louder = extrude(0mm,0.16mm,(243mm,116mm),(254mm,116mm),(254mm,119mm)) |> color(#F1E2C0)
+component Symbol(ink) {
+ ring = revolve(mm,(1.9,0),(2.45,0),(2.45,0.18),(1.9,0.18)) |> color(ink)
+ bar = box(1mm,2.5mm,0.19mm) |> at(0mm,-1.7mm,0mm) |> color(ink)
+}
+instances symbols = Symbol(#F1E2C0) at {a:(231mm,104mm,0mm),b:(231mm,80mm,0mm),c:(231mm,56mm,0mm),d:(231mm,32mm,0mm),e:(-256mm,132mm,0mm)}
+group sockets {
+ members port headphone socket power onOff louder symbols
+}
+group panel {
+ members reels transport heads vu totalizer switches selectors levels sockets
+ rotate 90deg 0deg 0deg
+}

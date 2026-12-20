@@ -5,6 +5,22 @@ description: Author, revise, optimize and verify parametric solid scripts, parts
 
 # Model parametric solids
 
+## Match the reference as you work
+
+For photo builds, inspect the original and the **current export side by side** at the same angle, framing and scale. Do this after the first recognizable shape, after each significant revision and before delivery. Keep the camera fixed between revisions.
+
+Check silhouette, proportions and gaps first. Then check the placement and depth of parts, visible counts, markings, materials and highlights. Zoom in on distinctive details. Identify the largest visible mismatch, correct the script, export again and compare the same crop. Confirm the fix and check for regressions from another angle. Repeat while a clear mismatch is fixable. Report unresolved differences and inferred dimensions honestly. If you cannot inspect images, say so.
+
+## Show the build as it takes shape
+
+For multi-step builds, share one local report link early and update it as you work. Use [report.mjs](scripts/report.mjs) relative to this skill with Node.js 20.11 or newer. Keep the report in the project. Skip this for quick edits, a user opt-out or a restricted deliverable list.
+
+1. Run `node scripts/report.mjs start REPORT --title "…" --photo PHOTO` and link `REPORT/index.html`. Omit missing inputs. Include `--model` only when known. Use `--portrait` for tall objects.
+2. Show a draft inline as soon as the shape is recognizable and again after meaningful changes. Save separate captures. Run `node scripts/report.mjs update REPORT --preview preview.ppm --script SOURCE --capture VIEW --note "…"` at each checkpoint. The native preview can be the capture. Say what changed, what the comparison showed and what needs fixing. Keep going unless the user requested a pause.
+3. Update with the final native preview and `--script SOURCE --glb GLB --step STEP` **before** starting [Blender](references/preview.md). If available, render the unchanged GLB with Cycles. Run `node scripts/report.mjs finish REPORT` with `--cycles PNG` only on success. Otherwise keep the native preview. Include `--obj OBJ --wire PNG` for a real OBJ wireframe and `--cad PNG` for actual STEP edges when available. Note limitations in `--summary`.
+
+Use the same revision throughout the final views. Share the source, GLB and STEP directly for preview along with the report and reference comparison. If the helper cannot run, still share the images and files. Never wait on a render to show progress.
+
 ## Choose the construction from the photographs
 
 Compare the silhouette, openings and ground contact in both views before detailing. Mark a feature visible in only one view. Measure the largest opening and the depth of a return or recess against the same fixed landmark. Keep the object upright and move the camera. A crop gives local proportions only. For uncertain depth, compare [two side profiles](references/shapes.md#choose-a-hidden-profile).

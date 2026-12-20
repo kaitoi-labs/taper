@@ -1,0 +1,727 @@
+// Cordless Panasonic drill and slide battery. World X follows the spindle.
+// The local frame of the motor pivots at the grip. The battery stays level.
+design DualVoltage
+param headAxis = 191.53mm
+param shoe = 49mm
+param deckRise = 5.2mm
+length powerX = -9mm
+length enamel = 35.17mm
+
+// Injection moulded battery pack, two interlocking shells with a shadow seam
+profile packPlan = rounded(0mm,0mm,113mm,70mm,10.5mm,40um)
+part shoeBottom = loft((103mm,59mm,0mm),(105.2mm,61.4mm,0.56mm),(106mm,62mm,1.45mm),(106mm,62mm,2.24mm))
+ |> outline(@packPlan) |> at(powerX,0mm,0mm) |> color(#252427)
+part negative = loft((105mm,62mm,2.24mm),(108mm,65mm,2.56mm),(110.6mm,67.6mm,3.38mm),(112.18mm,69.18mm,4.64mm),(112.9mm,69.9mm,6.13mm),(113mm,70mm,7.52mm),(113mm,70mm,13.25mm),(112.76mm,69.76mm,13.4mm))
+ |> outline(@packPlan) |> at(powerX,0mm,0mm) |> color(#2A2B2F)
+part cellSeal = loft((112.5mm,69.55mm,13.4mm),(112.5mm,69.55mm,13.74mm))
+ |> outline(@packPlan) |> at(powerX,0mm,0mm) |> color(#101116)
+part positive = loft((112.76mm,69.76mm,13.74mm),(113mm,70mm,13.91mm),(113mm,70mm,19.92mm),(112.82mm,69.82mm,21.72mm),(112.17mm,69.17mm,23.49mm),(110.6mm,67.74mm,24.98mm),(108.22mm,65.45mm,25.92mm),(105mm,62mm,26.24mm))
+ |> outline(@packPlan) |> at(powerX,0mm,0mm) |> color(#323338)
+
+// Battery markings in a common tangent plane, including the narrow red keyline.
+profile batteryLip = rounded(0mm,0mm,84mm,13.5mm,6.65mm,30um)
+profile stripe = rounded(0mm,0mm,83mm,12.91mm,6.32mm,30um)
+profile batteryFace = rounded(0mm,0mm,81.48mm,11.36mm,5.58mm,30um)
+component BatterySticker(ink) {
+ edging = extrude(34.93mm,35.07mm,@batteryLip) |> color(#16171C)
+ stripeLine = extrude(35.07mm,35.13mm,@stripe) |> color(#F13723)
+ field = extrude(35.13mm,enamel,@batteryFace) |> color(ink)
+}
+instances nameplate = BatterySticker(#29292C) at (0mm,0mm,0mm)
+profile cellLogo = [(-3.43mm,-3.12mm),(-1.03mm,-3.12mm),(-0.29mm,-0.28mm),(1.95mm,-0.28mm),
+ cubic((5.42mm,-0.28mm),(6.29mm,3.36mm),(2.71mm,3.36mm),30um),(-1.76mm,3.36mm)]
+profile cellEye = [(-0.03mm,0.69mm),(0.96mm,0.69mm),(2.48mm,2.3mm),(0.47mm,2.3mm)]
+part redP = extrude(enamel,enamel+0.064mm,@cellLogo) |> eye = cutPrism(35.1mm,35.34mm,@cellEye) |> at(-34.93mm,0.29mm,0mm) |> color(#F43A24)
+profile ascender = [(-0.32mm,-1.4mm),(0.33mm,-1.4mm),(0.33mm,0.57mm),(-0.32mm,0.57mm)]
+profile pointMark = [(-0.32mm,0.84mm),(0.33mm,0.84mm),(0.33mm,1.41mm),(-0.32mm,1.41mm)]
+profile cellO = [(cosTurn(1.04mm,i,24),-0.42mm+sinTurn(1.04mm,i,24)) for i in range(24)]
+profile cellOpen = [(cosTurn(0.44mm,i,16),-0.42mm+sinTurn(0.54mm,i,16)) for i in range(16)]
+profile cellN = [(-1.05mm,-1.4mm),(-0.43mm,-1.4mm),(-0.43mm,-0.27mm),cubic((-0.43mm,0.21mm),(0.45mm,0.21mm),(0.45mm,-0.27mm),20um),
+ (0.45mm,-1.4mm),(1.06mm,-1.4mm),(1.06mm,-0.11mm),cubic((1.06mm,0.79mm),(0.14mm,0.82mm),(-0.43mm,0.4mm),20um),(-0.43mm,0.56mm),(-1.05mm,0.56mm)]
+label chemistry = text("Li-ion",2.8mm,0.07mm,2.2mm) |> glyph("i",@ascender) |> glyph("i",@pointMark) |> glyph("o",@cellO,@cellOpen) |> glyph("n",@cellN) |> at(-23.89mm,-1.49mm,enamel) |> color(#F4F2E8)
+profile numberOne = [(-1.44mm,-3.47mm),(0.67mm,-3.47mm),(2.32mm,3.47mm),(0.49mm,3.47mm),
+ cubic((0.04mm,2.48mm),(-0.61mm,2.18mm),(-1.86mm,2.01mm),30um),(-2.17mm,0.82mm),(-0.43mm,0.95mm)]
+profile eightBody = [(2.18mm,0.07mm),cubic((4.75mm,1.93mm),(2.58mm,3.59mm),(0.76mm,3.59mm),34um),
+ cubic((-2.16mm,3.59mm),(-3.13mm,1.1mm),(-1.5mm,0.07mm),34um),
+ cubic((-4.81mm,-1.26mm),(-3.38mm,-3.59mm),(-0.71mm,-3.59mm),34um),
+ cubic((2.76mm,-3.59mm),(3.99mm,-1.04mm),(2.18mm,0.07mm),34um)]
+profile eightTop = [(cosTurn(1.04mm,i,18)+0.51mm,sinTurn(0.82mm,i,18)+1.69mm) for i in range(18)]
+profile eightBottom = [(cosTurn(1.21mm,i,18)-0.31mm,sinTurn(0.96mm,i,18)-1.42mm) for i in range(18)]
+profile vMark = [(-1.2mm,-3.47mm),(0.45mm,-3.47mm),(3.06mm,0.76mm),(1.56mm,0.76mm),(-0.16mm,-2.01mm),(-0.74mm,0.76mm),(-2.38mm,0.76mm)]
+label voltage = text("18v",6.82mm,0.075mm,6.33mm) |> glyph("1",@numberOne) |> glyph("8",@eightBody,@eightTop,@eightBottom) |> glyph("v",@vMark) |> at(-8.24mm,0mm,enamel) |> color(#F4F2E8)
+profile zeroBig = [(cosTurn(3.09mm,i,30)+sinTurn(0.7mm,i,30),sinTurn(3.54mm,i,30)) for i in range(30)]
+profile zeroEye = [(cosTurn(1.21mm,i,22)+sinTurn(0.51mm,i,22),sinTurn(2.21mm,i,22)) for i in range(22)]
+profile three = [(-3.25mm,-1.17mm),cubic((-3.53mm,-4.43mm),(2.95mm,-4.73mm),(2.95mm,-1.46mm),30um),
+ cubic((2.95mm,-0.76mm),(2.56mm,-0.27mm),(1.97mm,-0.04mm),30um),
+ cubic((4.82mm,1.84mm),(2.58mm,3.62mm),(0.84mm,3.62mm),30um),
+ cubic((-0.97mm,3.62mm),(-2.02mm,2.94mm),(-2.48mm,1.34mm),30um),(-0.7mm,1.34mm),
+ cubic((-0.07mm,2.8mm),(1.52mm,2.43mm),(1.26mm,1.43mm),30um),
+ cubic((1.16mm,0.93mm),(0.53mm,0.66mm),(-0.49mm,0.66mm),30um),(-0.76mm,-0.55mm),
+ cubic((0.21mm,-0.55mm),(1.03mm,-0.58mm),(0.96mm,-1.44mm),30um),
+ cubic((0.85mm,-2.59mm),(-1.44mm,-2.72mm),(-1.35mm,-1.17mm),30um)]
+label capacity = text("3",6.82mm,0.075mm) |> glyph("3",@three) |> at(3.75mm,0mm,enamel) |> color(#F4F2E8)
+part decimal = extrude(enamel,enamel+0.075mm,(6.97mm,-3.43mm),(8.7mm,-3.43mm),(9.07mm,-1.94mm),(7.33mm,-1.94mm)) |> color(#F4F2E8)
+label tenths = text("0",6.82mm,0.075mm) |> glyph("0",@zeroBig,@zeroEye) |> at(12.94mm,0mm,enamel) |> color(#F4F2E8)
+profile amps = [(-3.34mm,-2mm),(-1.6mm,-2mm),(-1.06mm,-1.24mm),(1.1mm,-1.24mm),(1.32mm,-2mm),(2.98mm,-2mm),(1.61mm,2mm),(-0.15mm,2mm)]
+profile ampEye = [(-0.45mm,-0.47mm),(0.97mm,-0.47mm),(0.63mm,0.96mm)]
+profile hours = [(-2.46mm,-2mm),(-1.07mm,-2mm),(-0.7mm,-0.57mm),cubic((-0.51mm,0.08mm),(0.84mm,0.19mm),(0.67mm,-0.56mm),20um),
+ (0.34mm,-2mm),(1.68mm,-2mm),(2.09mm,-0.14mm),cubic((2.44mm,1.07mm),(0.91mm,1.28mm),(-0.49mm,0.63mm),25um),(-0.11mm,2mm),(-1.56mm,2mm)]
+label units = text("Ah",4mm,0.075mm,5.95mm) |> glyph("A",@amps,@ampEye) |> glyph("h",@hours) |> at(22.23mm,-1.42mm,enamel) |> color(#F4F2E8)
+group ampHours {
+ members capacity decimal tenths units
+ at 1.72mm 0mm 0mm
+}
+group rating {
+ members voltage
+ at 0.91mm 0mm 0mm
+}
+group batteryGraphics {
+ members nameplate redP chemistry rating ampHours
+ at -16.29mm 0mm 13.55mm
+ rotate 90deg 0deg 0deg
+}
+instances backLabel = BatterySticker(#29292C) at (0mm,0mm,0mm)
+label otherCell = text("18V 3.0Ah",5.52mm,0.06mm,5.66mm) |> glyph("h",@hours) |> at(6.3mm,0mm,enamel) |> color(#F4F2E8)
+label otherChemistry = text("Li-ion",2.8mm,0.07mm,2.2mm) |> glyph("i",@ascender) |> glyph("i",@pointMark) |> glyph("o",@cellO,@cellOpen) |> glyph("n",@cellN) |> at(-26mm,-0.4mm,enamel) |> color(#F4F2E8)
+group backBattery {
+ members backLabel otherCell otherChemistry
+ at -12mm 0mm 13.55mm
+ rotate 90deg 0deg 180deg
+}
+
+// Slide tracks leave a real open notch on each flank, between the label and clip.
+part tongue = box(97mm,47mm,8mm) |> round(2mm) |> at(-8mm,0mm,26.24mm) |> color(#17181C)
+component Track(ink) {
+ guide = box(90mm,4.8mm,4.76mm) |> round(0.81mm) |> color(ink)
+ step = box(93mm,6.4mm,1.4mm) |> round(0.45mm) |> at(0mm,0mm,4.76mm) |> color(#28292D)
+}
+instances rails = Track(#202024) at {a:(-6mm,-25mm,26.24mm),b:(-6mm,25mm,26.24mm)}
+profile soleBlock = [(-62mm,35.3mm),(-55.8mm,28.12mm),(-49mm,26.15mm),(-12.7mm,26.15mm),(-11.63mm,33.02mm),(-10.39mm,34.16mm),(1.8mm,34.16mm),(1.8mm,39.29mm),(-62mm,39.29mm)]
+part bridge = extrude(-35.07mm,35.07mm,@soleBlock) |> roll(0.9mm,45um) |> color(#38383A)
+profile sideBadge = rounded(-28.01mm,30.87mm,35.82mm,7.36mm,0.77mm,30um)
+profile whiteBlock = [(-45.45mm,27.56mm),(-25.09mm,27.56mm),(-22.69mm,34.15mm),(-45.45mm,34.15mm)]
+profile redBlock = [(-24.74mm,27.56mm),(-10.57mm,27.56mm),(-10.57mm,34.15mm),(-22.32mm,34.15mm)]
+component Safe(ink) {
+ frame = extrude(33.26mm,33.4mm,@sideBadge) |> color(#17181B)
+ white = extrude(33.4mm,33.44mm,@whiteBlock) |> color(#EFEFEA)
+ plate = extrude(33.4mm,33.44mm,@redBlock) |> color(ink)
+}
+instances safety = Safe(#878480) at (0mm,0mm,0mm)
+part ipStem = extrude(33.44mm,33.5mm,(-24.33mm,27.84mm),(-21.13mm,27.84mm),(-18.95mm,33.91mm),(-22.15mm,33.91mm)) |> color(#ED3821)
+part ipP = extrude(33.44mm,33.5mm,@cellLogo) |> eye = cutPrism(33mm,34mm,@cellEye) |> at(-16.43mm,30.76mm,0mm) |> color(#ED3821)
+profile stencilT = [(-0.82mm,-1.17mm),(0.25mm,-1.17mm),(0.83mm,0.73mm),(1.83mm,0.73mm),(1.97mm,1.17mm),(-1.18mm,1.17mm),(-1.32mm,0.73mm),(-0.27mm,0.73mm)]
+profile stencilO = [(-1.17mm,-1.17mm),(0.42mm,-1.17mm),(1.12mm,-0.78mm),(1.62mm,0.81mm),(1.28mm,1.17mm),(-0.51mm,1.17mm),(-1.2mm,0.77mm),(-1.67mm,-0.77mm)]
+profile stencilEye = [(-0.62mm,-0.71mm),(0.19mm,-0.71mm),(0.63mm,0.71mm),(-0.18mm,0.71mm)]
+profile stencilU = [(-1.18mm,-1.17mm),(0.49mm,-1.17mm),(1.16mm,-0.77mm),(1.72mm,1.17mm),(0.76mm,1.17mm),(0.16mm,-0.66mm),(-0.63mm,-0.66mm),(-0.06mm,1.17mm),(-1.12mm,1.17mm),(-1.69mm,-0.78mm)]
+profile stencilG = [(-1.28mm,-1.17mm),(0.44mm,-1.17mm),(1.09mm,-0.79mm),(1.38mm,0.17mm),(-0.01mm,0.17mm),(-0.15mm,-0.27mm),(0.33mm,-0.27mm),(0.2mm,-0.72mm),(-0.64mm,-0.72mm),(-0.21mm,0.73mm),(0.6mm,0.73mm),(0.52mm,0.46mm),(1.55mm,0.46mm),(1.65mm,0.83mm),(1.19mm,1.17mm),(-0.57mm,1.17mm),(-1.21mm,0.77mm),(-1.69mm,-0.76mm)]
+profile stencilH = [(-1.74mm,-1.17mm),(-0.73mm,-1.17mm),(-0.44mm,-0.21mm),(0.41mm,-0.21mm),(0.13mm,-1.17mm),(1.17mm,-1.17mm),(1.86mm,1.17mm),(0.81mm,1.17mm),(0.55mm,0.26mm),(-0.3mm,0.26mm),(-0.03mm,1.17mm),(-1.04mm,1.17mm)]
+profile stencilL = [(-1.62mm,-1.17mm),(1.13mm,-1.17mm),(1.27mm,-0.69mm),(-0.46mm,-0.69mm),(0.1mm,1.17mm),(-0.93mm,1.17mm)]
+label tough = text("TOUGH",2.64mm,0.06mm,3.77mm) |> glyph("T",@stencilT) |> glyph("O",@stencilO,@stencilEye) |> glyph("U",@stencilU) |> glyph("G",@stencilG) |> glyph("H",@stencilH) |> at(-35.07mm,32.37mm,33.44mm) |> color(#222329)
+label tools = text("TOOL",2.64mm,0.06mm,3.77mm) |> glyph("T",@stencilT) |> glyph("O",@stencilO,@stencilEye) |> glyph("L",@stencilL) |> at(-33.47mm,29.31mm,33.44mm) |> color(#222329)
+part tab = box(7.5mm,1.23mm,0.53mm) |> round(0.23mm) |> at(-42.3mm,35.75mm,33.26mm) |> color(#242529)
+part tabLip = box(5.42mm,0.58mm,0.24mm) |> at(-42.3mm,35.91mm,33.79mm) |> color(#57585B)
+group safetyPlate {
+ members safety ipStem ipP tough tools tab tabLip
+ at -3.8mm 1.39mm 1.81mm
+}
+group frontShoe {
+ members bridge safetyPlate
+ rotate 90deg 0deg 0deg
+}
+profile rearBridge = rounded(24mm,0mm,41mm,55.8mm,5.8mm,70um)
+part rearSupport = extrude(26.24mm,36.45mm,@rearBridge) |> roll(1.2mm,50um) |> color(#2C2C2F)
+part shoeSeal = extrude(26.14mm,27.57mm,@rearBridge) |> color(#141519)
+
+// Angular battery dock. Shoulder relief beside the belt-hook anchor.
+profile dockBase = [(-58mm,-34.1mm),(-0.6mm,-34.1mm),(10.8mm,-28.18mm),(35.4mm,-28.18mm),(41.48mm,-26.44mm),
+ (45.6mm,-22.8mm),(47.42mm,-16mm),(47.42mm,16mm),(45.6mm,22.8mm),(41.48mm,26.44mm),(35.4mm,28.18mm),
+ (10.8mm,28.18mm),(-0.6mm,34.1mm),(-58mm,34.1mm),(-62.1mm,32.33mm),(-65.24mm,28mm),(-66.07mm,21mm),
+ (-66.07mm,-21mm),(-65.24mm,-28mm),(-62.1mm,-32.33mm)]
+profile dockBelt = [(-58mm,-34.8mm),(-0.6mm,-34.8mm),(10.8mm,-28.65mm),(35.4mm,-28.65mm),(41.9mm,-26.93mm),
+ (46.18mm,-22.8mm),(48.07mm,-16mm),(48.07mm,16mm),(46.18mm,22.8mm),(41.9mm,26.93mm),(35.4mm,28.65mm),
+ (10.8mm,28.65mm),(-0.6mm,34.8mm),(-58mm,34.8mm),(-62.77mm,32.83mm),(-65.84mm,28mm),(-66.66mm,21mm),
+ (-66.66mm,-21mm),(-65.84mm,-28mm),(-62.77mm,-32.83mm)]
+profile dockSlope = [(-55mm,-31.52mm),(-2.1mm,-31.52mm),(11.1mm,-26.3mm),(30.26mm,-25.3mm),(36.9mm,-23.3mm),
+ (41.24mm,-19mm),(43.1mm,-13mm),(43.1mm,13mm),(41.24mm,19mm),(36.9mm,23.3mm),(30.26mm,25.3mm),
+ (11.1mm,26.3mm),(-2.1mm,31.52mm),(-55mm,31.52mm),(-59.1mm,29.86mm),(-61.9mm,26.65mm),(-63.3mm,19mm),
+ (-63.3mm,-19mm),(-61.9mm,-26.65mm),(-59.1mm,-29.86mm)]
+profile dockPlateau = [(-51mm,-26.1mm),(-3.4mm,-26.1mm),(9.6mm,-22.36mm),(23mm,-21.4mm),(29mm,-19.3mm),
+ (32mm,-16.1mm),(33.6mm,-10mm),(33.6mm,10mm),(32mm,16.1mm),(29mm,19.3mm),(23mm,21.4mm),
+ (9.6mm,22.36mm),(-3.4mm,26.1mm),(-51mm,26.1mm),(-54.38mm,24.8mm),(-56.91mm,21.56mm),(-57.53mm,16.2mm),
+ (-57.53mm,-16.2mm),(-56.91mm,-21.56mm),(-54.38mm,-24.8mm)]
+part dock = loft((32.6mm,@dockBase),(33.41mm,@dockBelt),(41.68mm,@dockBelt),(46.84mm,@dockSlope),(48.14mm+deckRise,@dockPlateau)) |> color(#414144)
+// Battery catch recessed under the chamfered leading edge.
+part releaseSeat = box(9.46mm,27.62mm,9.18mm) |> round(1.78mm) |> at(-61.48mm,0mm,29.68mm) |> color(#17181D)
+part releaseKey = box(3.56mm,24.64mm,7.28mm) |> round(1.36mm) |> at(-65.47mm,0mm,30.54mm) |> color(#303136)
+component Knurl(ink) {
+ tooth = box(0.9mm,20.27mm,0.74mm) |> round(0.29mm) |> color(ink)
+}
+instances catchRibs = Knurl(#39393D) at [(-67.27mm,0mm,31.85mm+1.62mm*i) for i in range(3)]
+part slideStop = box(10.82mm,50.71mm,5.91mm) |> round(1.12mm) |> at(-55.12mm,0mm,26.24mm) |> color(#202126)
+
+profile boardSeat = rounded(-38mm,0mm,27.64mm,38.6mm,3.26mm,46um)
+profile boardSurface = rounded(-38mm,0mm,27.1mm,38.06mm,2.99mm,46um)
+part deck = extrude(48.14mm,shoe,@dockPlateau) |> cavity = cutPrism(48.03mm,shoe+0.1mm,@boardSeat) |> color(#414144)
+part socket = extrude(48.14mm,48.43mm,@boardSeat) |> color(#111216)
+profile dashboardF = [(-60mm,0mm),(0mm,0mm)]
+profile dashboardB = [(-60mm,5.403mm),(0mm,5.403mm)]
+profile podium = rounded(-38mm,0mm,30.21mm,41.92mm,4.39mm,48um)
+part bezel = extrude(48.68mm,49.18mm,@podium) |> skin((-22mm,@dashboardF),(22mm,@dashboardB)) |> datum(48.68mm)
+ |> seat = cutPrism(48.54mm,50.15mm,@boardSeat) |> color(#303136)
+part dashboard = extrude(48.43mm,49.04mm,@boardSurface) |> skin((-22mm,@dashboardF),(22mm,@dashboardB)) |> datum(48.43mm) |> color(#26272C)
+profile caseRail = rounded(0mm,0mm,34.5mm,45mm,6.23mm,61um)
+part raisedLip = loft((40.49mm,52.73mm,0mm),(38.73mm,51.35mm,2.33mm),(35.82mm,48.39mm,4.04mm),
+ (33.62mm,45.7mm,5.59mm),(32.52mm,44.2mm,5.92mm),(31.14mm,42.96mm,6mm)) |> outline(@caseRail) |> color(#414144)
+group fairing {
+ members raisedLip
+ rotate 7deg 0deg 0deg
+ at -38mm 0.73mm 45.53mm
+}
+
+// Electronic torque selector, viewed from the chuck
+profile ctl = rounded(0mm,0mm,8.22mm,8.79mm,1.84mm,40um)
+profile ctlInset = rounded(0mm,0mm,7.66mm,8.23mm,1.56mm,40um)
+component Function(ink) {
+ rim = extrude(0mm,0.09mm,@ctl) |> color(#B4B4B2)
+ button = extrude(0.09mm,0.21mm,@ctlInset) |> color(ink)
+}
+instances controlPad = Function(#23242A) at {mode:(-13.23mm,-7.56mm,0mm),save:(13.23mm,-7.56mm,0mm)}
+label modeText = text("MODE",1.72mm,0.044mm,1.55mm) |> style(dial) |> at(-13.23mm,-7.56mm,0.21mm) |> color(#DADBDD)
+label saveText = text("SET",2.12mm,0.044mm,1.77mm) |> style(dial) |> at(13.23mm,-7.56mm,0.21mm) |> color(#EAEAE7)
+label guidance = text("TORQUE / RPM",1.64mm,0.04mm,1.32mm) |> style(dial) |> at(0mm,10.91mm,0mm) |> color(#EAEAE7)
+label drillMode = text("DOWN",1.36mm,0.04mm,1.12mm) |> style(dial) |> at(-4.63mm,-3.44mm,0mm) |> color(#CCCBC9)
+label spinMode = text("UP",1.36mm,0.04mm,1.12mm) |> style(dial) |> at(-5mm,-6.76mm,0mm) |> color(#CCCBC9)
+label tap = text("TAP",1.36mm,0.04mm,1.12mm) |> style(dial) |> at(-4.72mm,-10.01mm,0mm) |> color(#CCCBC9)
+part lcdScreen = box(16.05mm,7.28mm,0.08mm) |> at(0mm,4.9mm,0mm) |> color(#1A1D23)
+label blank = text("888",5.39mm,0.037mm,4.86mm) |> style(dial) |> at(0mm,4.9mm,0.08mm) |> color(#3D4145)
+profile increase = [(0mm,-3.19mm),(6.14mm,0mm),(0mm,3.19mm)]
+profile increaseInner = [(0.28mm,-2.67mm),(5.41mm,0mm),(0.28mm,2.67mm)]
+component Arrow(ink) {
+ rim = extrude(0mm,0.1mm,@increase) |> round(0.54mm) |> color(#D4D4D0)
+ face = extrude(0.1mm,0.19mm,@increaseInner) |> round(0.4mm) |> color(ink)
+}
+instances plusArrow = Arrow(#15161A) at (10.8mm,4.93mm,0mm)
+instances minusArrow = Arrow(#15161A) at (10.8mm,0mm,0mm)
+group reverseArrow {
+ members minusArrow
+ rotate 0deg 0deg 180deg
+ at 0mm 4.93mm 0mm
+}
+label plus = text("+",1.93mm,0.043mm) |> at(12.92mm,4.92mm,0.19mm) |> color(#EBEAEA)
+label minus = text("-",1.93mm,0.043mm) |> at(-12.92mm,4.92mm,0.19mm) |> color(#EBEAEA)
+part drillIcon = extrude(0mm,0.055mm,(-0.58mm,-3mm),(2.12mm,-3mm),(2.12mm,-7.12mm),(4mm,-7.12mm),(4mm,-2.79mm),(5.45mm,-2.79mm),(5.45mm,-0.5mm),(-0.58mm,-0.5mm)) |> color(#D4D4D1)
+part endIcon = box(5mm,1.44mm,0.055mm) |> at(3.06mm,-8mm,0mm) |> color(#D4D4D1)
+part jawIcon = box(1.32mm,1.45mm,0.055mm) |> at(-1.49mm,-1.67mm,0mm) |> color(#D4D4D1)
+part bitIcon = box(1.9mm,0.54mm,0.055mm) |> at(-3.1mm,-1.67mm,0mm) |> color(#D4D4D1)
+group electronics {
+ members controlPad modeText saveText guidance drillMode spinMode tap lcdScreen blank plusArrow reverseArrow plus minus drillIcon endIcon jawIcon bitIcon
+ at -38mm 0mm 51.743mm
+ rotate 0deg -7deg 90deg
+}
+group instrumentCluster {
+ members deck socket bezel dashboard electronics fairing
+ at 0mm 0mm deckRise
+}
+
+// Clip. A continuous round-ended U, two short return webs and swept lower bends.
+profile bow = [(-8.98mm,0mm),(-2.84mm,0mm),(-2.84mm,29.68mm),
+ cubic((-2.84mm,33.53mm),(2.84mm,33.53mm),(2.84mm,29.68mm),40um),
+ (2.84mm,0mm),(8.98mm,0mm),(8.98mm,32.07mm),
+ cubic((8.98mm,43.68mm),(-8.98mm,43.68mm),(-8.98mm,32.07mm),46um)]
+part clipFace = extrude(0mm,1.34mm,@bow) |> roll(0.53mm,30um) |> color(#E8E6DF)
+profile rearBow = [(-8.98mm,0mm),(-2.84mm,0mm),(-2.84mm,25.62mm),
+ cubic((-2.84mm,29.22mm),(2.84mm,29.22mm),(2.84mm,25.62mm),44um),
+ (2.84mm,0mm),(8.98mm,0mm),(8.98mm,34.24mm),(8.42mm,34.87mm),(-8.42mm,34.87mm),(-8.98mm,34.24mm)]
+part clipWeb = extrude(-8.38mm,-7.04mm,@rearBow) |> roll(0.31mm,28um) |> color(#BEB3A2)
+profile returnCurve = [(-1.34mm,0mm),cubic((-1.34mm,-6.54mm),(8.38mm,-6.54mm),(8.38mm,0mm),42um),
+ (7.04mm,0mm),cubic((7.04mm,-4.73mm),(0mm,-4.73mm),(0mm,0mm),42um)]
+component Bend(ink) {
+ fold = extrude(0mm,6.14mm,@returnCurve) |> roll(0.16mm,28um) |> color(ink)
+}
+instances turns = Bend(#D7CEBC) at {left:(0mm,0mm,-8.98mm),right:(0mm,0mm,2.84mm)}
+group folds {
+ members turns
+ rotate 0deg 90deg 0deg
+}
+part tabMount = box(16.46mm,6.59mm,8.36mm) |> round(0.8mm) |> at(0mm,31.64mm,-16.66mm) |> color(#26262A)
+part bolster = box(17.72mm,5.67mm,2.3mm) |> round(0.89mm) |> at(0mm,32.26mm,-9.15mm) |> color(#A8A192)
+part rivet = cylinder(4.7mm,0.92mm) |> round(0.32mm) |> at(0mm,31.02mm,-7.04mm) |> color(#75716D)
+group beltClip {
+ members clipFace clipWeb folds tabMount bolster rivet
+ at 19.42mm -44mm 8.65mm
+ rotate 90deg -19deg 0deg
+}
+
+// Handgrip. Rounded sections are narrower under the trigger and swell at the palm.
+// The fore and rear tread channels are cut right through the sleeve.
+profile root = [(-15.3mm,0mm),(-14.54mm,-8.73mm),(-12.67mm,-14.4mm),(-9.22mm,-17.34mm),(-4.21mm,-18.27mm),(11.6mm,-18.27mm),
+ (18.38mm,-17.4mm),(23.67mm,-14.65mm),(27.1mm,-10.2mm),(29mm,-5mm),(29.44mm,0mm),
+ (29mm,5mm),(27.1mm,10.2mm),(23.67mm,14.65mm),(18.38mm,17.4mm),(11.6mm,18.27mm),
+ (-4.21mm,18.27mm),(-9.22mm,17.34mm),(-12.67mm,14.4mm),(-14.54mm,8.73mm)]
+profile low = [(-14.89mm,0mm),(-13.45mm,-7.08mm),(-10.94mm,-11.8mm),(-6.67mm,-14.77mm),(-1.02mm,-15.91mm),(12.51mm,-15.91mm),
+ (18.82mm,-14.54mm),(22.92mm,-11.92mm),(25.7mm,-8.19mm),(27.05mm,-4.26mm),(27.41mm,0mm),
+ (27.05mm,4.26mm),(25.7mm,8.19mm),(22.92mm,11.92mm),(18.82mm,14.54mm),(12.51mm,15.91mm),
+ (-1.02mm,15.91mm),(-6.67mm,14.77mm),(-10.94mm,11.8mm),(-13.45mm,7.08mm)]
+profile belly = [(-15.79mm,0mm),(-14.91mm,-7.2mm),(-12.81mm,-12.4mm),(-8.63mm,-15.28mm),(-3.86mm,-16.4mm),(10.87mm,-16.4mm),
+ (17.16mm,-15.6mm),(21.98mm,-13.03mm),(24.89mm,-9.3mm),(26.57mm,-4.94mm),(27.09mm,0mm),
+ (26.57mm,4.94mm),(24.89mm,9.3mm),(21.98mm,13.03mm),(17.16mm,15.6mm),(10.87mm,16.4mm),
+ (-3.86mm,16.4mm),(-8.63mm,15.28mm),(-12.81mm,12.4mm),(-14.91mm,7.2mm)]
+profile upper = [(-17.18mm,0mm),(-16.28mm,-7.28mm),(-14.31mm,-12.38mm),(-10.6mm,-15.16mm),(-6.23mm,-16.23mm),(8.14mm,-16.23mm),
+ (14.08mm,-15.16mm),(18.72mm,-12.16mm),(21.62mm,-8.83mm),(23.36mm,-4.22mm),(23.9mm,0mm),
+ (23.36mm,4.22mm),(21.62mm,8.83mm),(18.72mm,12.16mm),(14.08mm,15.16mm),(8.14mm,16.23mm),
+ (-6.23mm,16.23mm),(-10.6mm,15.16mm),(-14.31mm,12.38mm),(-16.28mm,7.28mm)]
+profile web = [(-25.2mm,0mm),(-24.8mm,-6.97mm),(-23.92mm,-12.14mm),(-20.89mm,-15.6mm),(-15.1mm,-16.83mm),(4.3mm,-16.83mm),
+ (11.22mm,-15.86mm),(16.8mm,-13.51mm),(20.1mm,-9.52mm),(22.46mm,-5.16mm),(23.16mm,0mm),
+ (22.46mm,5.16mm),(20.1mm,9.52mm),(16.8mm,13.51mm),(11.22mm,15.86mm),(4.3mm,16.83mm),
+ (-15.1mm,16.83mm),(-20.89mm,15.6mm),(-23.92mm,12.14mm),(-24.8mm,6.97mm)]
+profile neck = [(-28.46mm,0mm),(-28.35mm,-9.52mm),(-27.8mm,-14.5mm),(-25.96mm,-17.2mm),(-21.13mm,-18.22mm),(5.68mm,-18.22mm),
+ (12.15mm,-17.54mm),(17.2mm,-15.13mm),(20.96mm,-10.82mm),(22.76mm,-5.81mm),(23.41mm,0mm),
+ (22.76mm,5.81mm),(20.96mm,10.82mm),(17.2mm,15.13mm),(12.15mm,17.54mm),(5.68mm,18.22mm),
+ (-21.13mm,18.22mm),(-25.96mm,17.2mm),(-27.8mm,14.5mm),(-28.35mm,9.52mm)]
+profile heel = [(-36.9mm,0mm),(-36.76mm,-10.81mm),(-36.1mm,-15.46mm),(-34.03mm,-18.7mm),(-30.12mm,-19.8mm),(17.11mm,-19.8mm),
+ (25.52mm,-19.05mm),(31.12mm,-16.33mm),(34.19mm,-12.1mm),(35.4mm,-6mm),(35.66mm,0mm),
+ (35.4mm,6mm),(34.19mm,12.1mm),(31.12mm,16.33mm),(25.52mm,19.05mm),(17.11mm,19.8mm),
+ (-30.12mm,19.8mm),(-34.03mm,18.7mm),(-36.1mm,15.46mm),(-36.76mm,10.81mm)]
+profile saddle = [(-40.24mm,0mm),(-40.04mm,-12.36mm),(-39.22mm,-17.01mm),(-37.02mm,-19.32mm),(-33.46mm,-20.76mm),(27.35mm,-20.76mm),
+ (34.67mm,-19.94mm),(38.82mm,-17.36mm),(40.35mm,-13.7mm),(40.88mm,-7.4mm),(41.11mm,0mm),
+ (40.88mm,7.4mm),(40.35mm,13.7mm),(38.82mm,17.36mm),(34.67mm,19.94mm),(27.35mm,20.76mm),
+ (-33.46mm,20.76mm),(-37.02mm,19.32mm),(-39.22mm,17.01mm),(-40.04mm,12.36mm)]
+profile tractionA = [(5.8mm,53.6mm),(10mm,53.6mm),(13.4mm,56mm),(21.5mm,56.38mm),(21.5mm,58mm),(13mm,58mm),(9.65mm,55.42mm),(5.8mm,55.22mm)]
+profile tractionB = [(13mm,59mm),(21.5mm,59mm),(21.5mm,60.58mm),(13.4mm,60.97mm),(10mm,63.34mm),(5.8mm,63.34mm),(5.8mm,61.76mm),(9.65mm,61.56mm)]
+profile tractionC = [(5.43mm,64.1mm),(9.63mm,64.1mm),(13.04mm,66.5mm),(22mm,66.88mm),(22mm,68.52mm),(12.63mm,68.52mm),(9.28mm,65.92mm),(5.43mm,65.72mm)]
+profile tractionD = [(12.61mm,69.5mm),(22mm,69.5mm),(22mm,71.08mm),(12.95mm,71.47mm),(9.55mm,73.84mm),(5.35mm,73.84mm),(5.35mm,72.26mm),(9.2mm,72.06mm)]
+profile tractionE = [(4.91mm,74.6mm),(9.11mm,74.6mm),(12.51mm,77mm),(22mm,77.38mm),(22mm,79mm),(12.11mm,79mm),(8.76mm,76.42mm),(4.91mm,76.22mm)]
+profile tractionF = [(11.69mm,80mm),(21.8mm,80mm),(21.8mm,81.58mm),(12.09mm,81.97mm),(8.69mm,84.34mm),(4.49mm,84.34mm),(4.49mm,82.76mm),(8.34mm,82.56mm)]
+profile tractionG = [(3.88mm,85.1mm),(8.08mm,85.1mm),(11.48mm,87.5mm),(21.4mm,87.88mm),(21.4mm,89.5mm),(11.08mm,89.5mm),(7.73mm,86.92mm),(3.88mm,86.72mm)]
+profile tractionH = [(10.72mm,90.5mm),(21.1mm,90.5mm),(21.1mm,92.08mm),(11.12mm,92.47mm),(7.72mm,94.84mm),(3.52mm,94.84mm),(3.52mm,93.26mm),(7.37mm,93.06mm)]
+profile tractionI = [(2.85mm,95.6mm),(7.05mm,95.6mm),(10.45mm,98mm),(20.4mm,98.38mm),(20.4mm,100mm),(10.05mm,100mm),(6.7mm,97.42mm),(2.85mm,97.22mm)]
+profile tractionJ = [(9.53mm,101mm),(19.8mm,101mm),(19.8mm,102.58mm),(9.93mm,102.97mm),(6.53mm,105.34mm),(2.33mm,105.34mm),(2.33mm,103.76mm),(6.18mm,103.56mm)]
+profile forwardA = [(-3.19mm,55.24mm),(0.81mm,55.24mm),(0.71mm,56.96mm),(-2.82mm,57.21mm),(-6.87mm,60.36mm),(-10.01mm,60.36mm),(-9.93mm,58.68mm),(-7.39mm,58.36mm)]
+profile forwardB = [(-10.33mm,63.09mm),(-7.42mm,63.09mm),(-3.37mm,66.24mm),(0.08mm,66.49mm),(0.18mm,68.21mm),(-3.74mm,68.21mm),(-7.94mm,65.09mm),(-10.29mm,64.77mm)]
+profile forwardC = [(-4.47mm,70.94mm),(-0.52mm,70.94mm),(-0.62mm,72.66mm),(-4.1mm,72.91mm),(-8.15mm,76.06mm),(-11.03mm,76.06mm),(-10.99mm,74.38mm),(-8.67mm,74.06mm)]
+profile forwardD = [(-11.76mm,78.79mm),(-8.9mm,78.79mm),(-4.85mm,81.94mm),(-1.37mm,82.19mm),(-1.27mm,83.91mm),(-5.22mm,83.91mm),(-9.42mm,80.79mm),(-11.66mm,80.47mm)]
+profile forwardE = [(-6.36mm,86.64mm),(-2.41mm,86.64mm),(-2.51mm,88.36mm),(-5.99mm,88.61mm),(-10.04mm,91.76mm),(-12.92mm,91.76mm),(-12.85mm,90.08mm),(-10.56mm,89.76mm)]
+profile forwardF = [(-13.39mm,94.49mm),(-11.54mm,94.49mm),(-7.49mm,97.64mm),(-4.01mm,97.89mm),(-3.91mm,99.61mm),(-7.86mm,99.61mm),(-12.06mm,96.49mm),(-13.28mm,96.17mm)]
+part handle = loft((47.72mm,@root),(57.2mm,@low),(79.3mm,@belly),(102.3mm,@upper),(116.21mm,@web),(131.24mm,@neck),(143.12mm,@heel),(151.84mm,@saddle),(165.83mm,@saddle))
+ |> fair(yes) |> pierce(0deg,@tractionA,@tractionB,@tractionC,@tractionD,@tractionE,@tractionF,@tractionG,@tractionH,@tractionI,@tractionJ,@forwardA,@forwardB,@forwardC,@forwardD,@forwardE,@forwardF) |> color(#38383B)
+// The rubber substrate follows the inner contour beneath each cut.
+profile insertLow = [(-13.39mm,0mm),(-12.08mm,-6.93mm),(-9.81mm,-11.04mm),(-6.19mm,-13.58mm),(-0.87mm,-14.76mm),
+ (12.41mm,-14.76mm),(18.28mm,-13.39mm),(22.19mm,-10.77mm),(24.48mm,-7.6mm),(25.66mm,-3.78mm),(26.16mm,0mm),
+ (25.66mm,3.78mm),(24.48mm,7.6mm),(22.19mm,10.77mm),(18.28mm,13.39mm),(12.41mm,14.76mm),
+ (-0.87mm,14.76mm),(-6.19mm,13.58mm),(-9.81mm,11.04mm),(-12.08mm,6.93mm)]
+profile insertBelly = [(-14.49mm,0mm),(-13.66mm,-7.1mm),(-11.51mm,-11.68mm),(-8.26mm,-14.11mm),(-3.82mm,-15.19mm),(10.65mm,-15.19mm),
+ (16.91mm,-14.24mm),(21.33mm,-11.95mm),(23.77mm,-8.65mm),(25.29mm,-4.61mm),(25.67mm,0mm),
+ (25.29mm,4.61mm),(23.77mm,8.65mm),(21.33mm,11.95mm),(16.91mm,14.24mm),(10.65mm,15.19mm),
+ (-3.82mm,15.19mm),(-8.26mm,14.11mm),(-11.51mm,11.68mm),(-13.66mm,7.1mm)]
+profile insertHigh = [(-15.86mm,0mm),(-14.95mm,-7.04mm),(-13.18mm,-11.48mm),(-10.18mm,-13.99mm),(-6.11mm,-15mm),(7.95mm,-15mm),
+ (13.74mm,-13.97mm),(17.69mm,-11.27mm),(20.45mm,-8.22mm),(22.15mm,-3.85mm),(22.55mm,0mm),
+ (22.15mm,3.85mm),(20.45mm,8.22mm),(17.69mm,11.27mm),(13.74mm,13.97mm),(7.95mm,15mm),
+ (-6.11mm,15mm),(-10.18mm,13.99mm),(-13.18mm,11.48mm),(-14.95mm,7.04mm)]
+part liner = loft((51.3mm,@insertLow),(59.37mm,@insertLow),(79.3mm,@insertBelly),(102.3mm,@insertHigh),(107.8mm,@insertHigh)) |> fair(yes) |> color(#202125)
+profile flange = rounded(0mm,0mm,47.7mm,38.43mm,10.02mm,55um)
+part shoeCollar = loft((47.7mm,38.43mm,53.87mm),(47.4mm,38.03mm,54.55mm),(45.7mm,36.05mm,55.19mm),
+ (43.77mm,33.56mm,55.94mm)) |> outline(@flange) |> at(6.34mm,0mm,0mm) |> color(#303137)
+
+// Moulded splice between the thumb saddle and the foregrip
+profile ribPath = [(0.16mm,52.4mm),(5.47mm,52.4mm),(0.75mm,100.31mm),(-9.04mm,110.83mm),(-10.12mm,121.79mm),(-14.67mm,123.98mm),(-13.54mm,109.06mm),(-3.82mm,98.54mm)]
+part ribSpine = extrude(-17.16mm,17.16mm,@ribPath) |> roll(0.75mm,55um) |> color(#202124)
+profile spineFacet = [(1.16mm,53.76mm),(4.27mm,53.76mm),(-0.42mm,99.77mm),(-10.21mm,110.1mm),(-11.3mm,122.21mm),(-13.56mm,123.02mm),(-12.49mm,109.58mm),(-2.67mm,99.08mm)]
+part insetRib = extrude(17.16mm,17.38mm,@spineFacet) |> color(#47474B)
+part footStamp = cylinder(1.77mm,0.22mm) |> round(0.08mm) |> at(1.91mm,60.14mm,17.38mm) |> color(#27282C)
+part footStampEye = cylinder(0.69mm,0.08mm) |> at(1.91mm,60.14mm,17.6mm) |> color(#0D0E12)
+part thumbStamp = cylinder(1.78mm,1.07mm) |> round(0.16mm) |> at(1.77mm,114.22mm,15.9mm) |> color(#212227)
+profile band0 = [(-40mm,0mm),(40mm,0mm)]
+profile band1 = [(-40mm,0.59mm),(40mm,0.59mm)]
+profile band2 = [(-40mm,5.09mm),(40mm,5.09mm)]
+profile upperSpine = [(-13.6mm,110.12mm),(-9mm,110.86mm),(-10.78mm,128.02mm),(3.62mm,139.58mm),(27.34mm,142.08mm),
+ (32.48mm,145.97mm),(2.06mm,143.72mm),(-15.49mm,129.68mm)]
+profile softFacet = [(-9.87mm,112.62mm),(-9.04mm,112.69mm),(-10.74mm,127.88mm),(3.62mm,139.52mm),(27.12mm,142.04mm),
+ (29.1mm,143.43mm),(3.21mm,140.77mm),(-12.27mm,128.55mm)]
+profile approach = [(-20mm,0mm),(-10mm,15mm),(0mm,11mm)]
+profile departure = [(-20mm,8mm),(-10mm,11mm),(0mm,11mm)]
+profile foreCap = [(-16.91mm,107.04mm),(-11.64mm,106.54mm),(-4.68mm,100.13mm),(-4.75mm,104.32mm),(-11.27mm,110.65mm),(-16.94mm,110.92mm)]
+profile foreFace = [(-15.87mm,107.41mm),(-11.16mm,107.03mm),(-5.37mm,101.83mm),(-5.53mm,103.16mm),(-10.94mm,108.41mm),(-15.87mm,108.74mm)]
+component PalmTrim(ink) {
+ ridge = extrude(13.42mm,17.31mm,@upperSpine) |> skin((110mm,@band0),(130mm,@band1),(150mm,@band2)) |> color(ink)
+ returnEdge = extrude(17.21mm,17.63mm,@softFacet) |> skin((110mm,@band0),(130mm,@band1),(150mm,@band2)) |> color(#4E4E53)
+ pad = extrude(3.22mm,6.14mm,@foreCap) |> skin((90mm,@approach),(116mm,@departure)) |> color(#24252A)
+ frontFacet = extrude(6.06mm,6.4mm,@foreFace) |> skin((90mm,@approach),(116mm,@departure)) |> color(#4B4B4F)
+}
+instances thumb = PalmTrim(#1E1F22) at (0mm,0mm,0mm)
+instances farThumb = PalmTrim(#1E1F22) at (0mm,0mm,0mm)
+group mirroredPalm {
+ members farThumb
+ rotate 0deg 180deg 0deg
+ mirror yes
+}
+
+// Trigger, rail, lock and reverse button
+profile triggerWell = [(-29.9mm,115.66mm),(-23.29mm,115.66mm),(-21.65mm,141.04mm),(-39.44mm,143.8mm),(-40.73mm,140.77mm),(-38.33mm,138.19mm),
+ cubic((-30.37mm,134.25mm),(-29.08mm,127.51mm),(-29.9mm,115.66mm),65um)]
+part triggerSeat = extrude(-14.67mm,14.67mm,@triggerWell) |> roll(0.81mm,50um) |> color(#15161A)
+profile paddle = [(-44.91mm,117.03mm),(-29.61mm,116.98mm),cubic((-28.42mm,126.88mm),(-29.65mm,135.37mm),(-38.8mm,138.62mm),60um),
+ (-43.47mm,139.35mm),cubic((-42.21mm,135.31mm),(-40.01mm,128.51mm),(-44.33mm,122.65mm),50um),
+ cubic((-45.81mm,120.6mm),(-46.22mm,118.24mm),(-44.91mm,117.03mm),36um)]
+part trigger = extrude(-13.16mm,13.16mm,@paddle) |> roll(0.83mm,47um) |> color(#292A2D)
+part triggerShelf = extrude(-14.62mm,14.62mm,(-45.72mm,139.45mm),(-36.68mm,139.05mm),(-35.62mm,154.16mm),(-45.72mm,152.68mm)) |> roll(1.19mm,40um) |> color(#303136)
+profile hole = rounded(-17.1mm,137.88mm,16.37mm,8.97mm,3.74mm,33um)
+profile rockerOut = rounded(-17.1mm,137.88mm,14.56mm,7.48mm,3.2mm,33um)
+part rockerGasket = extrude(-22.15mm,22.15mm,@hole) |> roll(0.58mm,30um) |> color(#111217)
+part rocker = extrude(-24.75mm,28.54mm,@rockerOut) |> roll(1.49mm,35um) |> color(#BDC0BF)
+part arrow = extrude(28.54mm,28.63mm,(-19.23mm,136.13mm),(-15.05mm,137.88mm),(-19.23mm,139.63mm)) |> color(#727578)
+part arrowField = extrude(28.63mm,28.71mm,(-18.86mm,136.61mm),(-15.86mm,137.88mm),(-18.86mm,139.15mm)) |> color(#D1D4D4)
+group triggerGroup {
+ members triggerSeat trigger triggerShelf
+ at -0.61mm 10.35mm 0mm
+}
+group reversing {
+ members rockerGasket rocker arrow arrowField
+ at -4.97mm 11.23mm 0mm
+}
+group handleTrim {
+ members ribSpine insetRib footStamp footStampEye thumbStamp thumb mirroredPalm triggerGroup reversing
+ rotate 90deg 0deg 0deg
+}
+
+// Gear and motor casting in the spindle frame. Consecutive stations
+// travel from the lower skirt to the flattened top along local Z.
+profile apron = [(-36.3mm,0mm),(-36.15mm,-12.25mm),(-35.33mm,-16.08mm),(-33.42mm,-18.7mm),(-29.3mm,-19.82mm),
+ (32.2mm,-19.82mm),(37.23mm,-18.8mm),(39.8mm,-16.6mm),(40.82mm,-12mm),(41mm,0mm),
+ (40.82mm,12mm),(39.8mm,16.6mm),(37.23mm,18.8mm),(32.2mm,19.82mm),
+ (-29.3mm,19.82mm),(-33.42mm,18.7mm),(-35.33mm,16.08mm),(-36.15mm,12.25mm)]
+profile ledge = [(-40.67mm,0mm),(-40.58mm,-13.82mm),(-39.94mm,-18.25mm),(-37.54mm,-21.7mm),(-33.54mm,-22.97mm),
+ (36.51mm,-22.97mm),(40.72mm,-22.09mm),(42.67mm,-19.74mm),(43.61mm,-13.4mm),(43.77mm,0mm),
+ (43.61mm,13.4mm),(42.67mm,19.74mm),(40.72mm,22.09mm),(36.51mm,22.97mm),
+ (-33.54mm,22.97mm),(-37.54mm,21.7mm),(-39.94mm,18.25mm),(-40.58mm,13.82mm)]
+profile trough = [(-45.1mm,0mm),(-44.54mm,-14.89mm),(-43.54mm,-20.56mm),(-41.3mm,-23.28mm),(-37.46mm,-24.21mm),
+ (37.88mm,-24.21mm),(41.48mm,-23.59mm),(43.91mm,-21.03mm),(44.86mm,-13.46mm),(45.1mm,0mm),
+ (44.86mm,13.46mm),(43.91mm,21.03mm),(41.48mm,23.59mm),(37.88mm,24.21mm),
+ (-37.46mm,24.21mm),(-41.3mm,23.28mm),(-43.54mm,20.56mm),(-44.54mm,14.89mm)]
+profile lower = [(-47.5mm,0mm),(-47.34mm,-17.8mm),(-46.18mm,-21.9mm),(-43.78mm,-24.29mm),(-39.28mm,-25.54mm),
+ (38.39mm,-25.54mm),(42.08mm,-24.68mm),(44.42mm,-21.71mm),(45.56mm,-15.67mm),(45.84mm,0mm),
+ (45.56mm,15.67mm),(44.42mm,21.71mm),(42.08mm,24.68mm),(38.39mm,25.54mm),
+ (-39.28mm,25.54mm),(-43.78mm,24.29mm),(-46.18mm,21.9mm),(-47.34mm,17.8mm)]
+profile motor = [(-48.1mm,0mm),(-47.98mm,-18.65mm),(-47.03mm,-22.68mm),(-44.26mm,-25.52mm),(-39.72mm,-26.4mm),
+ (38.71mm,-26.4mm),(42.41mm,-25.49mm),(44.85mm,-22.7mm),(45.88mm,-16.7mm),(46.12mm,0mm),
+ (45.88mm,16.7mm),(44.85mm,22.7mm),(42.41mm,25.49mm),(38.71mm,26.4mm),
+ (-39.72mm,26.4mm),(-44.26mm,25.52mm),(-47.03mm,22.68mm),(-47.98mm,18.65mm)]
+profile topEdge = [(-47.67mm,0mm),(-47.45mm,-17.56mm),(-46.32mm,-21.14mm),(-43.89mm,-23.35mm),(-39.91mm,-24.35mm),
+ (38.52mm,-24.35mm),(42.26mm,-23.5mm),(44.34mm,-20.9mm),(45.58mm,-15.56mm),(45.92mm,0mm),
+ (45.58mm,15.56mm),(44.34mm,20.9mm),(42.26mm,23.5mm),(38.52mm,24.35mm),
+ (-39.91mm,24.35mm),(-43.89mm,23.35mm),(-46.32mm,21.14mm),(-47.45mm,17.56mm)]
+profile bevel = [(-45.54mm,0mm),(-45.08mm,-12.79mm),(-43.99mm,-17.19mm),(-41.8mm,-19.14mm),(-38.07mm,-20.12mm),
+ (37.3mm,-20.12mm),(40.94mm,-19.19mm),(43.44mm,-17.09mm),(44.67mm,-12.45mm),(44.9mm,0mm),
+ (44.67mm,12.45mm),(43.44mm,17.09mm),(40.94mm,19.19mm),(37.3mm,20.12mm),
+ (-38.07mm,20.12mm),(-41.8mm,19.14mm),(-43.99mm,17.19mm),(-45.08mm,12.79mm)]
+profile chamfer = [(-40.98mm,0mm),(-40.43mm,-8.84mm),(-39.28mm,-12.17mm),(-37.12mm,-14.32mm),(-34.45mm,-15.27mm),
+ (35.17mm,-15.27mm),(38.16mm,-14.37mm),(40.83mm,-12.18mm),(42.44mm,-8.38mm),(42.97mm,0mm),
+ (42.44mm,8.38mm),(40.83mm,12.18mm),(38.16mm,14.37mm),(35.17mm,15.27mm),
+ (-34.45mm,15.27mm),(-37.12mm,14.32mm),(-39.28mm,12.17mm),(-40.43mm,8.84mm)]
+profile crest = [(-36.1mm,0mm),(-35.68mm,-6.32mm),(-34.7mm,-8.5mm),(-33.17mm,-10.19mm),(-30.38mm,-10.96mm),
+ (34.32mm,-10.96mm),(37.24mm,-10.31mm),(38.87mm,-8.44mm),(39.87mm,-6.08mm),(40.24mm,0mm),
+ (39.87mm,6.08mm),(38.87mm,8.44mm),(37.24mm,10.31mm),(34.32mm,10.96mm),
+ (-30.38mm,10.96mm),(-33.17mm,10.19mm),(-34.7mm,8.5mm),(-35.68mm,6.32mm)]
+
+// Five real pairs of cooling ports; the longitudinal spacers stay behind the lips.
+profile aPort = [(-8.01mm,11.63mm),(-0.39mm,11.63mm),(0.01mm,12.02mm),(1.72mm,22.24mm),(1.31mm,22.68mm),(-5.94mm,22.68mm),(-6.43mm,22.32mm),(-8.36mm,12.14mm)]
+profile bPort = [(20.24mm,4.78mm),(30.48mm,4.78mm),(38.75mm,10.84mm),(39mm,18.76mm),(38.6mm,19.14mm),(30.94mm,19.14mm),(29.92mm,18.64mm),(18.81mm,6.6mm)]
+profile cPort = [(30.56mm,-19.97mm),(32.72mm,-19.97mm),(33.16mm,-10.27mm),(30.35mm,-7.84mm),(20.5mm,-7.84mm),(18.38mm,-10.2mm)]
+profile ePort = rounded(-9.65mm,-21.79mm,8.07mm,11.57mm,0.76mm,35um)
+profile dPort = [(25.89mm,-36.48mm),(36.15mm,-36.48mm),(36.43mm,-36.01mm),(36.42mm,-29.41mm),(24.44mm,-22.41mm),(19.65mm,-22.41mm),(19.22mm,-23.21mm),(24.87mm,-35.81mm)]
+part motorBody = loft((-43mm,@apron),(-38.47mm,@ledge),(-29.1mm,@trough),(-15.04mm,@lower),(-9.34mm,@motor),(8.14mm,@motor),(17.9mm,@topEdge),(25.28mm,@bevel),(30.06mm,@chamfer),(32.94mm,@crest))
+ |> pierce(0deg,@aPort,@bPort,@cPort,@dPort,@ePort) |> color(#45464A)
+part fanLiner = box(59mm,27mm,62mm) |> round(2mm) |> at(11mm,0mm,-37.52mm) |> color(#0C0E13)
+component Fin(w,depth) {
+ slat = box(w,depth+0.29mm,0.94mm) |> round(0.26mm) |> color(#68696C)
+}
+instances aLow = Fin(9.24mm,50.64mm) at (-4.18mm,0mm,13.48mm)
+instances aMid = Fin(9.24mm,49.39mm) at (-3.73mm,0mm,15.84mm)
+instances aHigh = Fin(9.24mm,48.1mm) at (-3.29mm,0mm,18.2mm)
+instances aLast = Fin(9.24mm,45.29mm) at (-2.82mm,0mm,20.55mm)
+part aPost = box(1.05mm,40mm,12.3mm) |> at(-3.7mm,0mm,11.07mm) |> color(#333438)
+instances bLow = Fin(14.13mm,51.97mm) at (25.94mm,0mm,6.57mm)
+instances bSecond = Fin(16.21mm,51.61mm) at (28.56mm,0mm,8.93mm)
+instances bThird = Fin(17.74mm,50.83mm) at (31.04mm,0mm,11.29mm)
+instances bFourth = Fin(15.51mm,49.69mm) at (32.12mm,0mm,13.65mm)
+instances bFifth = Fin(13.24mm,48.64mm) at (33.41mm,0mm,16.01mm)
+instances bSixth = Fin(11.41mm,47.27mm) at (34.78mm,0mm,18.37mm)
+part bPost = box(1.24mm,41.8mm,16.7mm) |> at(30.27mm,0mm,4.16mm) |> color(#393A3C)
+instances cHigh = Fin(14.79mm,51.74mm) at (25.94mm,0mm,-9.79mm)
+instances cSecond = Fin(13.95mm,51.31mm) at (27.48mm,0mm,-12.01mm)
+instances cThird = Fin(11.43mm,50.56mm) at (28.85mm,0mm,-14.23mm)
+instances cFourth = Fin(8.4mm,49.96mm) at (30.41mm,0mm,-16.45mm)
+instances cLow = Fin(5.41mm,49.47mm) at (31.87mm,0mm,-18.67mm)
+part cPost = box(1.09mm,43.77mm,14.44mm) |> at(26.65mm,0mm,-20.63mm) |> color(#303135)
+instances dFirst = Fin(9mm,48.2mm) at (23.74mm,0mm,-24.39mm)
+instances dSecond = Fin(12.56mm,47.66mm) at (26.23mm,0mm,-26.61mm)
+instances dThird = Fin(15.59mm,47.1mm) at (29mm,0mm,-28.83mm)
+instances dFourth = Fin(14.92mm,46.51mm) at (29.87mm,0mm,-31.05mm)
+instances dFifth = Fin(13.98mm,45.96mm) at (30.46mm,0mm,-33.27mm)
+instances dLast = Fin(12.99mm,45.4mm) at (31.02mm,0mm,-35.49mm)
+part dPost = box(1.12mm,42.24mm,15.68mm) |> at(28.27mm,0mm,-37.2mm) |> color(#313336)
+instances eHigh = Fin(9.31mm,49.91mm) at (-9.65mm,0mm,-17.83mm)
+instances eSecond = Fin(9.31mm,49.42mm) at (-9.65mm,0mm,-19.81mm)
+instances eThird = Fin(9.31mm,49mm) at (-9.65mm,0mm,-21.79mm)
+instances eFourth = Fin(9.31mm,48.64mm) at (-9.65mm,0mm,-23.77mm)
+instances eLast = Fin(9.31mm,48.25mm) at (-9.65mm,0mm,-25.75mm)
+part ePost = box(1.02mm,41.22mm,13.91mm) |> at(-9.65mm,0mm,-28.67mm) |> color(#383A3E)
+group cooling {
+ members motorBody fanLiner aLow aMid aHigh aLast aPost bLow bSecond bThird bFourth bFifth bSixth bPost cHigh cSecond cThird cFourth cLow cPost dFirst dSecond dThird dFourth dFifth dLast dPost eHigh eSecond eThird eFourth eLast ePost
+}
+
+// Top slide and lens. A common deck with one cut exposes the stepped brown-black rails.
+profile slidePlate = rounded(2.1mm,0mm,71.4mm,20mm,4.3mm,40um)
+profile well = rounded(-4.46mm,0mm,43.1mm,14.84mm,2.14mm,30um)
+part gearboxDeck = extrude(32.75mm,34.18mm,@slidePlate) |> recess = cutPrism(32.92mm,35mm,@well) |> color(#46474A)
+part speedSocket = extrude(32.93mm,33.37mm,@well) |> color(#141417)
+part speedBar = box(38mm,11.66mm,1.69mm) |> round(0.72mm) |> at(-4.46mm,0mm,33.37mm) |> color(#797C80)
+profile thumbRest = rounded(0mm,0mm,15.44mm,8.31mm,1.72mm,40um)
+part speedKey = box(21.8mm,13.19mm,5.06mm) |> round(1.92mm) |> well = cutPrism(3.76mm,5.6mm,@thumbRest) |> at(-4.5mm,0mm,33.94mm) |> color(#BFC2C5)
+part slideLeft = box(37.2mm,0.87mm,0.43mm) |> round(0.19mm) |> at(-4.46mm,-6.43mm,33.37mm) |> color(#8E8D90)
+part slideRight = box(37.2mm,0.87mm,0.43mm) |> round(0.19mm) |> at(-4.46mm,6.43mm,33.37mm) |> color(#8E8D90)
+part pointing = extrude(34.18mm,34.34mm,(16.54mm,-6.03mm),(22.29mm,0mm),(16.54mm,6.03mm)) |> color(#313236)
+part speedTrack = box(2.26mm,10.48mm,0.55mm) |> round(0.25mm) |> at(9.11mm,0mm,35.06mm) |> color(#B3B3B6)
+part rearJoin = box(26mm,0.48mm,0.23mm) |> at(24.48mm,0mm,34.18mm) |> color(#222226)
+part backWindow = box(5.9mm,12.44mm,4.1mm) |> round(0.94mm) |> at(40.47mm,0mm,27.13mm) |> color(#AAACAD)
+group selectorSlide {
+ members gearboxDeck speedSocket speedBar speedKey slideLeft slideRight pointing speedTrack rearJoin
+ at -4mm 0mm 0mm
+}
+group topControls {
+ members selectorSlide backWindow
+}
+
+// Crown end cover, captive screws and their holes
+part backRim = loft((68mm,46.6mm,39.23mm),(67.73mm,46.98mm,43.93mm),(65.14mm,45.96mm,46.08mm),(62.19mm,43.84mm,47.58mm))
+  |> crown(82,82) |> at(4.4mm,0mm,0mm) |> color(#37383B)
+part motorSeal = loft((61.71mm,43.36mm,47.58mm),(61.71mm,43.36mm,48.19mm)) |> crown(82,82) |> at(4.4mm,0mm,0mm) |> color(#18191D)
+profile tailOutline = rounded(4.4mm,0mm,60.87mm,42.87mm,11.24mm,70um)
+part motorEnd = extrude(48.19mm,49.76mm,@tailOutline)
+ |> holeA = cutCylinder(48.54mm,50mm,-17.2mm,-11.1mm,5.1mm)
+ |> holeB = cutCylinder(48.54mm,50mm,-17.2mm,11.1mm,5.1mm)
+ |> holeC = cutCylinder(48.54mm,50mm,25.9mm,-11.1mm,5.1mm)
+ |> holeD = cutCylinder(48.54mm,50mm,25.9mm,11.1mm,5.1mm) |> color(#37373B)
+profile cross = [(-1.36mm,-0.31mm),(-0.31mm,-0.31mm),(-0.31mm,-1.36mm),(0.31mm,-1.36mm),(0.31mm,-0.31mm),(1.36mm,-0.31mm),(1.36mm,0.31mm),(0.31mm,0.31mm),(0.31mm,1.36mm),(-0.31mm,1.36mm),(-0.31mm,0.31mm),(-1.36mm,0.31mm)]
+component CapScrew(ink) {
+ head = cylinder(4.27mm,1.03mm) |> drive = cutPrism(0.38mm,1.4mm,@cross) |> color(ink)
+}
+instances capHardware = CapScrew(#222326) at {a:(-17.2mm,-11.1mm,48.54mm),b:(-17.2mm,11.1mm,48.54mm),c:(25.9mm,-11.1mm,48.54mm),d:(25.9mm,11.1mm,48.54mm)}
+part centreMedallion = cylinder(31.86mm,1.64mm) |> round(0.72mm) |> at(0mm,0mm,49.76mm) |> color(#2D2E31)
+part ringRim = revolve(mm,(13.4,0),(14,0),(14,0.28),(13.4,0.28)) |> at(0mm,0mm,51.4mm) |> color(#1E2023)
+group endCover {
+ members backRim motorSeal motorEnd capHardware centreMedallion ringRim
+ rotate 0deg 90deg 0deg
+}
+
+// Faceted brightwork. The two lands have different falloff over the upper and
+// lower crowns, with a second narrow bright facet returning toward the label.
+profile flat = [(-50mm,0mm),(50mm,0mm)]
+profile highCurve = [(-50mm,16.62mm),(50mm,16.62mm)]
+profile lowCurve = [(-50mm,9.28mm),(50mm,9.28mm)]
+profile crownBand = [(-44.11mm,-10.03mm),(-40.36mm,-10.03mm),(-40.36mm,-0.67mm),(-33mm,4.61mm),(14.6mm,4.61mm),
+ (28.36mm,19.42mm),(21.31mm,21.73mm),(11.52mm,10.99mm),(-34.42mm,10.99mm),(-44.11mm,4.32mm)]
+profile brightBand = [(-41.6mm,-9.81mm),(-40.5mm,-9.81mm),(-40.5mm,-0.51mm),(-33mm,4.79mm),
+ (14.56mm,4.79mm),(28.01mm,19.26mm),(24.76mm,19.85mm),(13.34mm,7.22mm),(-33.64mm,7.22mm),(-41.6mm,1.78mm)]
+profile reflectStrip = [(-41.45mm,2.54mm),(-33.74mm,7.36mm),(13.38mm,7.36mm),(24.62mm,20.11mm),(21.81mm,20.96mm),
+ (11.85mm,10.72mm),(-34.2mm,10.72mm),(-41.45mm,5.63mm)]
+profile sideCut = [(-42.1mm,-10.15mm),(-32mm,-14.1mm),(12mm,-14.1mm),(37.7mm,-27.31mm),(38.31mm,-24.89mm),
+ (14.12mm,-11.2mm),(-31.4mm,-11.2mm),(-40.28mm,-7.79mm)]
+profile upperTab = [(-32.24mm,12.91mm),(-11.33mm,12.91mm),(-10.69mm,13.46mm),(-9.53mm,17.54mm),(-9.94mm,18.21mm),(-30.76mm,18.21mm),(-31.51mm,17.68mm),(-32.64mm,13.48mm)]
+profile topTab = [(-32.03mm,13.23mm),(-11.47mm,13.23mm),(-11.01mm,13.6mm),(-9.89mm,17.49mm),(-10.06mm,17.94mm),(-30.66mm,17.94mm),(-31.18mm,17.55mm),(-32.28mm,13.58mm)]
+profile led = [(-21.23mm+cosTurn(0.78mm,i,16),15.57mm+sinTurn(0.78mm,i,16)) for i in range(16)]
+profile ledEye = [(-21.23mm+cosTurn(0.53mm,i,16),15.57mm+sinTurn(0.53mm,i,16)) for i in range(16)]
+profile returnFront = [(-36mm,1.95mm),(-10mm,4.18mm),(16mm,1.95mm)]
+profile returnBack = [(-36mm,0.72mm),(-10mm,2.95mm),(16mm,0.72mm)]
+profile returnFace = [(-33.07mm,4.84mm),(14.51mm,4.84mm),(13.49mm,7.17mm),(-33.52mm,7.17mm)]
+profile tailSide = [(34.45mm,-8.04mm),(38.08mm,-11.01mm),(40.04mm,-10.95mm),(40.54mm,5.51mm),(34.45mm,1.36mm)]
+profile bossSide = [(-49.24mm,-11.43mm),(-44.34mm,-13.08mm),(-44.31mm,3.7mm),(-49.21mm,3.54mm)]
+component SideKit(flash) {
+ upperRail = extrude(16.3mm,19.56mm,@crownBand) |> skin((-30mm,@flat),(0mm,@highCurve),(30mm,@flat)) |> color(#393A3D)
+ facet = extrude(19.36mm,19.95mm,@brightBand) |> skin((-30mm,@flat),(0mm,@highCurve),(30mm,@flat)) |> color(flash)
+ reflection = extrude(19.47mm,19.76mm,@reflectStrip) |> skin((-30mm,@flat),(0mm,@highCurve),(30mm,@flat)) |> color(#777B82)
+ bright = extrude(23.4mm,26.81mm,@returnFace) |> skin((4.5mm,@returnFront),(7.5mm,@returnBack)) |> color(#96999D)
+ returnRail = extrude(20.14mm,22.87mm,@sideCut) |> skin((-30mm,@flat),(0mm,@lowCurve),(30mm,@flat)) |> color(#303034)
+ tagSeat = extrude(17.06mm,19.41mm,@upperTab) |> skin((-30mm,@flat),(0mm,@highCurve),(30mm,@flat)) |> color(#18191D)
+ tag = extrude(19.27mm,19.68mm,@topTab) |> skin((-30mm,@flat),(0mm,@highCurve),(30mm,@flat)) |> color(#73747A)
+ dot = extrude(19.53mm,19.76mm,@led) |> skin((-30mm,@flat),(0mm,@highCurve),(30mm,@flat)) |> color(#57595D)
+ lens = extrude(19.71mm,19.94mm,@ledEye) |> skin((-30mm,@flat),(0mm,@highCurve),(30mm,@flat)) |> color(#A0A4AA)
+ boss = extrude(23mm,27.16mm,@tailSide) |> roll(0.64mm,41um) |> color(#404144)
+ head = cylinder(1.58mm,0.32mm) |> round(0.14mm) |> at(37.42mm,-5.54mm,27.16mm) |> color(#26272C)
+ dimple = cylinder(0.68mm,0.12mm) |> at(37.42mm,-5.54mm,27.48mm) |> color(#0F1013)
+ clamp = extrude(21.55mm,26.32mm,@bossSide) |> roll(0.67mm,43um) |> color(#3E3F43)
+ nose = cylinder(1.67mm,0.34mm) |> round(0.14mm) |> at(-46.72mm,-0.41mm,26.32mm) |> color(#232528)
+ eye = cylinder(0.74mm,0.13mm) |> at(-46.72mm,-0.41mm,26.66mm) |> color(#0F1013)
+}
+instances trims = SideKit(#74787D) at (0mm,0mm,0mm)
+instances trimsFar = SideKit(#74787D) at (0mm,0mm,0mm)
+group shoulderLeft {
+ members trims
+ rotate 90deg 0deg 0deg
+}
+group shoulderRight {
+ members trimsFar
+ mirror yes
+ rotate 90deg 0deg 180deg
+}
+
+// Panasonic relief. Letter outlines and counters traced in one local baseline.
+profile capital = [(-3.24mm,-3.74mm),(-0.94mm,-3.74mm),(-0.94mm,-1.29mm),(0.62mm,-1.29mm),
+ cubic((4.64mm,-1.29mm),(4.48mm,3.73mm),(0.61mm,3.73mm),24um),(-3.24mm,3.73mm)]
+profile pCounter = [(-0.94mm,0.4mm),(0.26mm,0.4mm),cubic((1.77mm,0.4mm),(1.77mm,2.01mm),(0.26mm,2.01mm),21um),(-0.94mm,2.01mm)]
+profile smallA = [(-0.73mm,-3.85mm),
+ cubic((0.04mm,-3.85mm),(0.65mm,-3.66mm),(1.06mm,-3.2mm),21um),(1.17mm,-3.74mm),(2.92mm,-3.74mm),
+ cubic((2.63mm,-3.18mm),(2.69mm,-2.31mm),(2.69mm,-1.07mm),20um),
+ cubic((2.69mm,0.76mm),(2.58mm,1.86mm),(0.09mm,1.86mm),25um),
+ cubic((-1.84mm,1.86mm),(-2.62mm,1.16mm),(-2.63mm,0.04mm),25um),(-0.72mm,0.04mm),
+ cubic((-0.68mm,0.8mm),(0.87mm,0.73mm),(0.87mm,0.02mm),20um),
+ cubic((0.87mm,-0.62mm),(-2.77mm,0.04mm),(-2.77mm,-2.09mm),25um),
+ cubic((-2.77mm,-3.22mm),(-2.02mm,-3.85mm),(-0.73mm,-3.85mm),25um)]
+profile aCounter = [(-0.27mm,-2.61mm),cubic((0.6mm,-2.61mm),(0.84mm,-2.09mm),(0.84mm,-1.29mm),20um),
+ cubic((0.07mm,-1.61mm),(-0.86mm,-1.44mm),(-0.86mm,-2.12mm),20um),cubic((-0.86mm,-2.46mm),(-0.67mm,-2.61mm),(-0.27mm,-2.61mm),20um)]
+profile smallN = [(-2.71mm,-3.74mm),(-0.74mm,-3.74mm),(-0.74mm,-0.74mm),
+ cubic((-0.74mm,0.5mm),(0.82mm,0.58mm),(0.82mm,-0.68mm),20um),(0.82mm,-3.74mm),(2.78mm,-3.74mm),
+ (2.78mm,-0.27mm),cubic((2.78mm,2.66mm),(-0.06mm,2.05mm),(-0.89mm,1.06mm),25um),
+ (-0.89mm,1.69mm),(-2.71mm,1.69mm)]
+profile smallS = [(-2.55mm,-1.98mm),
+ cubic((-2.51mm,-3.24mm),(-1.52mm,-3.86mm),(0.15mm,-3.86mm),21um),
+ cubic((1.68mm,-3.86mm),(2.57mm,-3.2mm),(2.57mm,-1.99mm),23um),
+ cubic((2.57mm,0.16mm),(-0.61mm,-0.44mm),(-0.61mm,0.26mm),23um),
+ cubic((-0.61mm,0.81mm),(0.54mm,0.83mm),(0.68mm,0.08mm),18um),(2.44mm,0.08mm),
+ cubic((2.31mm,1.25mm),(1.42mm,1.86mm),(0.09mm,1.86mm),22um),
+ cubic((-1.59mm,1.86mm),(-2.43mm,1.14mm),(-2.43mm,0.01mm),24um),
+ cubic((-2.43mm,-2.12mm),(0.73mm,-1.48mm),(0.73mm,-2.26mm),23um),
+ cubic((0.73mm,-2.89mm),(-0.54mm,-2.91mm),(-0.71mm,-1.98mm),19um)]
+profile smallO = [(cosTurn(2.88mm,i,28),-1mm+sinTurn(2.88mm,i,28)) for i in range(28)]
+profile oCounter = [(cosTurn(1.01mm,i,20),-1mm+sinTurn(1.42mm,i,20)) for i in range(20)]
+profile smallC = [(2.69mm,-0.46mm),cubic((2.46mm,2.79mm),(-2.78mm,2.68mm),(-2.78mm,-1mm),23um),
+ cubic((-2.78mm,-4.72mm),(2.37mm,-4.84mm),(2.75mm,-1.55mm),23um),(0.9mm,-1.55mm),
+ cubic((0.56mm,-2.95mm),(-0.88mm,-2.79mm),(-0.88mm,-1mm),23um),cubic((-0.88mm,0.75mm),(0.58mm,0.88mm),(0.9mm,-0.46mm),23um)]
+profile cartouche = [(-33.8mm,-4.52mm),(14.77mm,-4.52mm),
+ cubic((19.89mm,-4.52mm),(19.54mm,2.64mm),(14.86mm,2.64mm),34um),
+ (12.22mm,2.64mm),(12.22mm,4.38mm),(8.97mm,4.38mm),(8.97mm,2.32mm),
+ (7.54mm,2.53mm),(4.48mm,2.53mm),(2.44mm,1.87mm),
+ cubic((0.73mm,2.84mm),(-0.98mm,2.86mm),(-2.57mm,1.92mm),35um),
+ cubic((-4mm,2.91mm),(-6.44mm,2.74mm),(-8.27mm,1.87mm),35um),
+ (-10.36mm,2.55mm),(-13.23mm,2.47mm),(-14.51mm,1.86mm),(-15.73mm,2.54mm),(-20.52mm,2.5mm),
+ (-20.93mm,1.96mm),(-22.63mm,2.56mm),(-24.66mm,2.46mm),(-25.97mm,1.97mm),
+ cubic((-26.7mm,4.21mm),(-27.97mm,4.42mm),(-30.34mm,4.42mm),34um),(-33.8mm,4.42mm)]
+component Brand(ink) {
+ blank = extrude(26.29mm,26.91mm,@cartouche) |> roll(0.22mm,36um) |> color(#16171B)
+ p = extrude(26.91mm,27.32mm,@capital) |> hole = cutPrism(26mm,28mm,@pCounter) |> at(-29.82mm,0mm,0mm) |> color(ink)
+ a = extrude(26.91mm,27.32mm,@smallA) |> hole = cutPrism(26mm,28mm,@aCounter) |> at(-23.46mm,0mm,0mm) |> color(ink)
+ n = extrude(26.91mm,27.32mm,@smallN) |> at(-17.48mm,0mm,0mm) |> color(ink)
+ secondA = extrude(26.91mm,27.32mm,@smallA) |> hole = cutPrism(26mm,28mm,@aCounter) |> at(-11.51mm,0mm,0mm) |> color(ink)
+ s = extrude(26.91mm,27.32mm,@smallS) |> at(-5.66mm,0mm,0mm) |> color(ink)
+ o = extrude(26.91mm,27.32mm,@smallO) |> hole = cutPrism(26mm,28mm,@oCounter) |> at(0.12mm,0mm,0mm) |> color(ink)
+ secondN = extrude(26.91mm,27.32mm,@smallN) |> at(6.12mm,0mm,0mm) |> color(ink)
+ stem = box(1.98mm,5.43mm,0.41mm) |> at(10.59mm,-1.025mm,26.91mm) |> color(ink)
+ dot = box(1.98mm,1.42mm,0.41mm) |> at(10.59mm,3.02mm,26.91mm) |> color(ink)
+ c = extrude(26.91mm,27.32mm,@smallC) |> at(14.83mm,0mm,0mm) |> color(ink)
+}
+instances logoNear = Brand(#E7E8EA) at (0mm,-3.74mm,0mm)
+instances logoFar = Brand(#D8DADE) at (15.24mm,-3.74mm,0mm)
+group logoFace {
+ members logoNear
+ rotate 90deg 0deg 0deg
+}
+group logoReverse {
+ members logoFar
+ rotate 90deg 0deg 180deg
+}
+
+// Two-part voltage badge on the lower slope
+profile voltBadge = rounded(0mm,0mm,19.72mm,3.64mm,1.67mm,34um)
+part voltageBadge = extrude(-0.77mm,0.07mm,@voltBadge) |> color(#D6D5D1)
+part voltDivide = extrude(0.07mm,0.12mm,(-0.21mm,-1.82mm),(0.18mm,-1.82mm),(0.9mm,1.82mm),(0.51mm,1.82mm)) |> color(#2D2C30)
+profile badgeOne = [(-0.14mm,-0.93mm),(0.31mm,-0.93mm),(0.31mm,0.93mm),(-0.1mm,0.93mm),(-0.22mm,0.67mm),(-0.53mm,0.52mm),(-0.53mm,0.2mm),(-0.14mm,0.25mm)]
+profile badgeFour = [(-0.77mm,-0.57mm),(0.14mm,-0.57mm),(0.14mm,-0.93mm),(0.59mm,-0.93mm),(0.59mm,-0.57mm),(0.8mm,-0.57mm),(0.8mm,-0.22mm),(0.59mm,-0.22mm),(0.59mm,0.93mm),(0.11mm,0.93mm),(-0.77mm,-0.17mm)]
+profile fourEye = [(-0.35mm,-0.22mm),(0.14mm,-0.22mm),(0.14mm,0.44mm)]
+profile badgeV = [(-0.23mm,-0.93mm),(0.23mm,-0.93mm),(0.87mm,0.93mm),(0.4mm,0.93mm),(0mm,-0.37mm),(-0.4mm,0.93mm),(-0.87mm,0.93mm)]
+label first = text("14.4V",1.84mm,0.054mm,1.73mm) |> glyph("1",@badgeOne) |> glyph("4",@badgeFour,@fourEye) |> glyph("V",@badgeV) |> at(-4.69mm,0mm,0.07mm) |> color(#131316)
+label second = text("18V",1.84mm,0.054mm,1.98mm) |> glyph("1",@badgeOne) |> glyph("V",@badgeV) |> at(5.09mm,0mm,0.07mm) |> color(#131316)
+group dual {
+ members voltageBadge voltDivide first second
+ rotate 85deg 0deg 0deg
+ at -26.36mm -25.11mm -24.11mm
+}
+
+// Clutch, taper and three closing jaws. Local +Z points towards the bit.
+part collar = revolve(solid,mm,(24,0),(25.4,1.26),(25.8,2.04),(25.8,3.62),
+ (25.18,3.94),(25.18,4.32),(25.8,4.52),(25.8,6.46),(25.18,6.78),(25.18,7.18),
+ (25.63,7.41),(25.63,9.04),(24.71,9.87),(23.46,10.18)) |> color(#424348)
+part collarRing = revolve(mm,(24.93,0),(25.27,0),(25.27,0.42),(24.93,0.42)) |> at(0mm,0mm,3.9mm) |> color(#232429)
+part otherRing = revolve(mm,(24.93,0),(25.27,0),(25.27,0.42),(24.93,0.42)) |> at(0mm,0mm,6.75mm) |> color(#232429)
+part gearbox = revolve(solid,mm,(22.92,0),(23.48,0.61),(23.48,11.78),(23.22,12.49),(22.61,12.88)) |> at(0mm,0mm,10.18mm) |> color(#515158)
+part clutchSeat = revolve(solid,mm,(21.63,0),(21.63,0.58),(20.08,0.83),(20.08,1.91),(21.52,2.13)) |> at(0mm,0mm,23.06mm) |> color(#0B0C0F)
+part polishedRim = revolve(mm,(21.5,0),(22.71,0),(22.97,0.26),(22.73,0.52),(21.5,0.52)) |> at(0mm,0mm,23.06mm) |> color(#77777B)
+length tail = 25.19mm
+profile jacket(r,d,h) = [polar(r-d,30*i,360),polar(r-d,30*i+6,360),polar(r-d/2,30*i+7,360),
+ polar(r,30*i+9,360),polar(r,30*i+13,360),polar(r+h,30*i+14,360),polar(r+h,30*i+16,360),
+ polar(r,30*i+17,360),polar(r,30*i+21,360),polar(r-d/2,30*i+23,360) for i in range(12)]
+part torqueSleeve = loft((0mm,@jacket(22.07mm,0mm,0mm)),(0.52mm,@jacket(22.49mm,0mm,0.06mm)),(1.36mm,@jacket(22.43mm,0mm,0.43mm)),
+ (1.87mm,@jacket(22.36mm,1.24mm,0.72mm)),(2.57mm,@jacket(22.26mm,1.72mm,0.72mm)),(24.04mm,@jacket(19.21mm,1.72mm,0.7mm)),
+ (24.93mm,@jacket(19.08mm,1.43mm,0.69mm)),(26mm,@jacket(18.93mm,0mm,0.65mm)),(28.89mm,@jacket(18.52mm,0mm,0.38mm)),
+ (29.77mm,@jacket(18.39mm,0mm,0mm)),(34.99mm,@jacket(17.65mm,0mm,0mm)),(35.85mm,@jacket(16.92mm,0mm,0mm))) |> at(0mm,0mm,tail) |> color(#38393E)
+component Finger(grain) {
+ finger = loft((1.05mm,3.3mm,2.28mm),(1.05mm,4.98mm,3.06mm),(1.05mm,4.44mm,23.64mm),(1.05mm,3.44mm,24.55mm))
+   |> centers((20.27mm,0mm),(20.16mm,0mm),(17.24mm,0mm),(17.11mm,0mm)) |> crown(84,84) |> color(#111216)
+ pad = loft((0.63mm,3.29mm,2.7mm),(0.63mm,4.48mm,3.37mm),(0.63mm,4.04mm,14.94mm),(0.63mm,3.62mm,15.41mm))
+   |> centers((20.45mm,0mm),(20.36mm,0mm),(18.72mm,0mm),(18.66mm,0mm)) |> crown(86,86) |> color(grain)
+}
+instances fingers = Finger(#4C4D52) at ring(z,12)
+group clutchFingers {
+ members fingers
+ at 0mm 0mm tail
+}
+profile pointer = [(-1.44mm,-1.5mm),(1.44mm,-1.5mm),(0mm,1.61mm)]
+profile tickEye = [(-1mm,-1.23mm),(1mm,-1.23mm),(0mm,0.97mm)]
+part direction = extrude(17.54mm,18.21mm,@pointer) |> hole = cutPrism(17mm,18.4mm,@tickEye) |> at(0mm,tail+32mm,0mm) |> color(#27282D)
+part lineA = box(3.4mm,0.25mm,0.44mm) |> at(0mm,tail+29.97mm,18.03mm) |> color(#28292B)
+group indicator {
+ members direction lineA
+ rotate 90deg 0deg 0deg
+}
+length chuckBase = tail+35.85mm
+part chuckRing = revolve(mm,(8.6,0),(16.63,0),(16.86,0.27),(16.64,0.82),(14.21,6.84),(13.56,7.43),(8.6,7.43)) |> at(0mm,0mm,chuckBase) |> color(#C4B4A1)
+part rolledRing = revolve(mm,(14.33,0),(14.67,0),(14.58,0.27),(14.22,0.27)) |> at(0mm,0mm,chuckBase+5.92mm) |> color(#9C8C7D)
+part chuckCore = revolve(mm,(6.49,0),(9.4,0),(9.4,7.42),(10.46,7.42),(10.46,8.3),(10.06,8.93),(9.23,9.53),(7.77,9.53),(6.49,8.82)) |> at(0mm,0mm,chuckBase) |> color(#B1AC9F)
+part collet = revolve(mm,(1.12,0),(6.61,0),(6.61,8.99),(5.77,9.63),(1.12,10.97)) |> at(0mm,0mm,chuckBase) |> color(#232426)
+profile jawRoot = [(1.12mm,-0.64mm),(3.62mm,-5.23mm),(4.68mm,-4.32mm),(5.52mm,-3.1mm),(6.07mm,-1.61mm),(6.32mm,0mm),
+ (6.07mm,1.61mm),(5.52mm,3.1mm),(4.68mm,4.32mm),(3.62mm,5.23mm),(1.12mm,0.64mm)]
+profile jawTip = [(0.58mm,-0.43mm),(2.25mm,-3.13mm),(2.9mm,-2.46mm),(3.38mm,-1.79mm),(3.67mm,-0.87mm),(3.77mm,0mm),
+ (3.67mm,0.87mm),(3.38mm,1.79mm),(2.9mm,2.46mm),(2.25mm,3.13mm),(0.58mm,0.43mm)]
+component Jaw(ink) {
+ steel = loft((0mm,@jawRoot),(11.81mm,@jawTip),(12.03mm,@jawTip)) |> color(ink)
+}
+instances jaws = Jaw(#99968F) at ring(z,3)
+group teeth {
+ members jaws
+ at 0mm 0mm chuckBase+8.3mm
+}
+part bitGap = revolve(mm,(0.51,0),(1.67,0),(1.67,7.44),(0.53,11.8),(0.51,11.8)) |> at(0mm,0mm,chuckBase+8.3mm) |> color(#24262B)
+group spindle {
+ members collar collarRing otherRing gearbox clutchSeat polishedRim torqueSleeve clutchFingers indicator chuckRing rolledRing chuckCore collet teeth bitGap
+ rotate 0deg -90deg 0deg
+ at -43mm 0mm 4.7mm
+}
+group drive {
+ members cooling topControls endCover shoulderLeft shoulderRight logoFace logoReverse dual spindle
+ rotate 0deg 10deg 0deg
+ at 0mm 0mm headAxis
+}
+
+// Material breaks: graphite ABS, softer boot, black chrome and burnished steel
+finish caseFinish = surface(14,41,39) |> texture(grain,box,8mm) on #38383B #404144 #3E3F43 #46474A #37383B
+finish casting = surface(19,38,28) |> texture(grain,box,8mm) on #414144 #45464A
+finish mould = surface(0,55,47) |> texture(grain,box,4mm) on #38393E #202124 #4C4D52 #292A2D #242426
+finish aluminium = surface(87,34,44) |> texture(brush,xy,12mm) on #99968F #77777B #9C8C7D #A8A192 #BEB3A2 #B1AC9F
+finish polished = surface(89,16,51) |> coat(16) on #E8E6DF #D7CEBC #C4B4A1
+finish nickel = surface(57,18,42) |> coat(47) on #74787D #73747A #393A3D #4E4E53
+finish blackChrome = surface(67,25,43) |> gradient(x,#42464F,#929598) |> coat(45) on #777B82
+finish flashChrome = surface(69,20,44) |> coat(29) on #96999D #A0A4AA
+finish insertMatte = surface(9,61,45) on #26272C #23242A #1A1D23
+finish resin = surface(9,31,50) |> coat(9) on #2A2B2F #323338 #BFC2C5 #BDC0BF
+finish red = surface(3,29,46) |> coat(20) on #F13723 #F43A24 #ED3821
+finish print = surface(15,31,49) on #E7E8EA #D8DADE #F4F2E8 #EFEFEA #D6D5D1
+finish barrel = surface(36,33,43) |> texture(grain,box,7mm) on #515158 #424348 #68696C
+finish other = surface(5,39,47) on *

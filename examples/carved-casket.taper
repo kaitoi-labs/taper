@@ -1,0 +1,798 @@
+// Carved casket. Width includes both pendant bails.
+// Panel work is drawn facing +Z and then set on its wall.
+design Coffer
+param width = 276mm
+param depth = 178mm
+param plinth = 24mm
+param wallRise = 85mm
+param bailLift = 11.8mm
+length halfX = width/2
+length halfY = depth/2
+length bottom = plinth+10mm
+length ledge = bottom+wallRise
+length table = ledge+11mm
+length datum = bottom+37mm
+
+finish ivory = surface(1,35,54) |> gradient(z,#BB823D,#FFF6D0) on #F9E2A6
+finish stems = surface(0,38,51) |> gradient(z,#97622D,#FFF6D0) on #FFF0BD
+finish fieldFinish = surface(1,48,55) |> gradient(z,#FFE2A4,#FFEABA) on #E9C584
+finish molding = surface(0,34,53) |> gradient(z,#ECC882,#FFF7DC) on #FFECBD
+finish topField = surface(0,53,36) on #EFC885
+finish honey = surface(0,44,43) on #F6D996 #D6AE6E #BC914F
+finish silver = surface(95,22,48) |> gradient(z,#282621,#85765E) on #615746 #83765F #94846A #514A40
+finish oxidized = surface(83,38,43) on #39342E #494238 #29251F
+finish burnish = surface(99,13,52) |> gradient(z,#24201A,#DDD5C0) on #C9B895
+finish engraved = surface(96,27,51) |> gradient(z,#282420,#A19175) on #B6A689 #A28D69
+finish edgeSilver = surface(98,14,52) on #CBBE9A
+finish handleMetal = surface(99,10,52) |> gradient(z,#27241D,#BEB6A7) on #968F80
+finish ink = surface(0,87,15) on #21170E
+
+// Low turned bun feet with a shadow line below the neck.
+component Bun(ink) {
+  bulb = revolve(solid,mm,(9,0),(11,0.55),(13.2,1.9),(14.6,3.8),(15.25,5.9),(15.35,8),(14.9,10.2),(13.7,12.1),(12.2,13.2),(10.8,13.8),(10.8,14.7),(11.8,15.2),(12,15.8),(11.7,16.4),(10.9,16.6),(10.4,17.8),(10.1,19.4),(10.6,21),(11.8,22.1),(12.7,22.5),(12.7,23.2),(12,24)) |> color(ink)
+  neck = revolve(mm,(10.3,0),(11.2,0),(11.6,0.4),(11.3,0.85),(10.3,0.85)) |> at(0mm,0mm,13.75mm) |> color(#D6AE6E)
+}
+instances feet = Bun(#FFECBD) grouped at {
+  leftFront:(-126mm,-77mm,plinth-24mm),rightFront:(126mm,-77mm,plinth-24mm),
+  leftBack:(-126mm,77mm,plinth-24mm),rightBack:(126mm,77mm,plinth-24mm)
+}
+
+profile rim(e) = [(-halfX-e+1mm,-halfY-e),(halfX+e-1mm,-halfY-e),(halfX+e,-halfY-e+1mm),(halfX+e,halfY+e-1mm),(halfX+e-1mm,halfY+e),(-halfX-e+1mm,halfY+e),(-halfX-e,halfY+e-1mm),(-halfX-e,-halfY-e+1mm)]
+part apron = loft((0mm,@rim(6.3mm)),(0.7mm,@rim(7mm)),(2mm,@rim(7mm)),(2.5mm,@rim(6.4mm)),(3.4mm,@rim(4.9mm)),(5mm,@rim(3.45mm)),(7mm,@rim(2.85mm)),(8.1mm,@rim(3mm)),(8.6mm,@rim(2.8mm)),(9.3mm,@rim(2mm)),(10mm,@rim(2mm))) |> at(0mm,0mm,plinth) |> color(#FFECBD)
+part apronFillet = loft((0mm,@rim(2.8mm)),(0.4mm,@rim(3.5mm)),(1.2mm,@rim(3.45mm)),(1.6mm,@rim(2.8mm))) |> at(0mm,0mm,plinth+7mm) |> color(#E9C584)
+part body = box(width,depth,wallRise) |> round(0.95mm) |> at(0mm,0mm,bottom) |> color(#E9C584)
+part cove = loft((0mm,@rim(0.6mm)),(0.7mm,@rim(1.8mm)),(2mm,@rim(2.65mm)),(3.2mm,@rim(2.65mm)),(3.6mm,@rim(2.2mm))) |> at(0mm,0mm,ledge-1.8mm) |> color(#F9E2A6)
+part closure = box(width+3.2mm,depth+3.2mm,0.92mm) |> round(0.3mm) |> at(0mm,0mm,ledge+1.8mm) |> color(#615746)
+part cover = box(width+14mm,depth+14mm,8.3mm) |> round(3.65mm) |> at(0mm,0mm,ledge+2.7mm) |> color(#FFECBD)
+
+// Silver cap pieces follow the full ogee of the lower molding.
+profile elbow(e) = [(halfX-44mm,halfY-3mm),(halfX-3mm,halfY-3mm),(halfX-3mm,halfY-42mm),(halfX+e,halfY-42mm),(halfX+e,halfY+e),(halfX-44mm,halfY+e)]
+component Quoin(ink) {
+  glint = loft((0mm,@elbow(5.05mm)),(0.28mm,@elbow(5.4mm)),(0.8mm,@elbow(4.95mm)),(1.02mm,@elbow(4.5mm))) |> at(0mm,0mm,4.42mm) |> color(#CBBE9A)
+  lidGlint = loft((0mm,@elbow(7.68mm)),(0.44mm,@elbow(8.14mm)),(1.3mm,@elbow(7.94mm)),(1.72mm,@elbow(7.45mm))) |> at(0mm,0mm,ledge-plinth+6.92mm) |> color(#CBBE9A)
+  tipX = box(2.2mm,7mm,1.55mm) |> round(0.72mm) |> at(halfX-43mm,halfY+0.9mm,ledge-plinth+10.18mm) |> color(#39342E)
+  tipY = box(7mm,2.2mm,1.55mm) |> round(0.72mm) |> at(halfX+0.9mm,halfY-41mm,ledge-plinth+10.18mm) |> color(#39342E)
+  shoe = loft((0mm,@elbow(7mm)),(0.7mm,@elbow(8mm)),(2.35mm,@elbow(8mm)),(2.85mm,@elbow(7.2mm)),(3.7mm,@elbow(5.6mm)),(5.2mm,@elbow(4.35mm)),(7.35mm,@elbow(3.8mm)),(8.8mm,@elbow(3.9mm)),(9.9mm,@elbow(3mm)),(10.2mm,@elbow(1.4mm))) |> color(ink)
+  band = loft((0mm,@elbow(7.8mm)),(0.35mm,@elbow(8.18mm)),(1.1mm,@elbow(8.1mm)),(1.44mm,@elbow(7.8mm))) |> at(0mm,0mm,0.8mm) |> color(#B6A689)
+  lip = loft((0mm,@elbow(3.65mm)),(0.55mm,@elbow(4.2mm)),(1.1mm,@elbow(4.1mm)),(1.5mm,@elbow(3.7mm))) |> at(0mm,0mm,7.1mm) |> color(#94846A)
+  cap = loft((0mm,@elbow(4.6mm)),(0.6mm,@elbow(6.45mm)),(1.8mm,@elbow(7.8mm)),(3.5mm,@elbow(8mm)),(5.1mm,@elbow(7.7mm)),(6.55mm,@elbow(6.8mm)),(7.9mm,@elbow(5.2mm)),(8.7mm,@elbow(3mm))) |> at(0mm,0mm,ledge-plinth+2.6mm) |> color(#615746)
+  capEdge = loft((0mm,@elbow(7.5mm)),(0.3mm,@elbow(8.08mm)),(1.4mm,@elbow(8.15mm)),(1.8mm,@elbow(7.9mm))) |> at(0mm,0mm,ledge-plinth+4.5mm) |> color(#94846A)
+}
+instances qne = Quoin(#615746) at (0mm,0mm,plinth)
+instances qnw = Quoin(#615746) at (0mm,0mm,plinth)
+instances qsw = Quoin(#615746) at (0mm,0mm,plinth)
+instances qse = Quoin(#615746) at (0mm,0mm,plinth)
+group nw {
+  members qnw
+  mirror yes
+}
+group sw {
+  members qsw
+  rotate 0deg 0deg 180deg
+}
+group se {
+  members qse
+  mirror yes
+  rotate 0deg 0deg 180deg
+}
+profile shoeFace(w,e) = [(-w,-2mm),(w,-2mm),(w,e),(-w,e)]
+component Saddle(w) {
+  highlight = loft((0mm,@shoeFace(w-2mm,5mm)),(0.33mm,@shoeFace(w-2.15mm,5.21mm)),(0.85mm,@shoeFace(w-2.4mm,4.63mm))) |> at(0mm,0mm,4.56mm) |> color(#CBBE9A)
+  claspLip = loft((0mm,@shoeFace(w-2.4mm,3.77mm)),(0.38mm,@shoeFace(w-2.7mm,4.24mm)),(1mm,@shoeFace(w-2.96mm,3.95mm))) |> at(0mm,0mm,7.68mm) |> color(#B6A689)
+  shadow = loft((0mm,@shoeFace(w-0.5mm,7.5mm)),(0.44mm,@shoeFace(w-0.7mm,8.12mm)),(1.23mm,@shoeFace(w-1.3mm,8mm))) |> at(0mm,0mm,ledge-plinth+5.1mm) |> color(#CBBE9A)
+  binding = box(w*2-6mm,8.5mm,1.85mm) |> round(0.83mm) |> at(0mm,1.25mm,ledge-plinth+10.44mm) |> color(#514A40)
+  rivetL = revolve(solid,mm,(1.62,0),(1.72,0.47),(1.4,1.09),(0.7,1.42)) |> at(-w+5.35mm,2mm,ledge-plinth+12mm) |> color(#C9B895)
+  rivetR = revolve(solid,mm,(1.62,0),(1.72,0.47),(1.4,1.09),(0.7,1.42)) |> at(w-5.35mm,2mm,ledge-plinth+12mm) |> color(#C9B895)
+  clasp = loft((0mm,@shoeFace(w,7.2mm)),(0.8mm,@shoeFace(w,8mm)),(2.4mm,@shoeFace(w,8mm)),(3mm,@shoeFace(w-1mm,7.1mm)),(5mm,@shoeFace(w-2mm,4.5mm)),(7mm,@shoeFace(w-2.5mm,3.9mm)),(9mm,@shoeFace(w-3.3mm,3.9mm)),(10.25mm,@shoeFace(w-4mm,1.7mm))) |> color(#615746)
+  welt = loft((0mm,@shoeFace(w,7.7mm)),(0.5mm,@shoeFace(w,8.16mm)),(1.3mm,@shoeFace(w,8.05mm))) |> at(0mm,0mm,0.9mm) |> color(#B6A689)
+  arc = loft((0mm,@shoeFace(w,3.7mm)),(0.7mm,@shoeFace(w,6.2mm)),(1.8mm,@shoeFace(w,7.65mm)),(3.7mm,@shoeFace(w-0.5mm,7.9mm)),(5.2mm,@shoeFace(w-1.5mm,7.45mm)),(7mm,@shoeFace(w-2.1mm,6.2mm)),(8.7mm,@shoeFace(w-3mm,3mm))) |> at(0mm,0mm,ledge-plinth+2.65mm) |> color(#615746)
+}
+instances northClasp = Saddle(14mm) at (0mm,halfY,plinth)
+instances southClasp = Saddle(14mm) at (0mm,halfY,plinth)
+instances westClasp = Saddle(14mm) at (0mm,halfX,plinth)
+instances eastClasp = Saddle(14mm) at (0mm,halfX,plinth)
+group frontSeal {
+  members southClasp
+  rotate 0deg 0deg 180deg
+}
+group westSeal {
+  members westClasp
+  rotate 0deg 0deg 90deg
+}
+group eastSeal {
+  members eastClasp
+  rotate 0deg 0deg -90deg
+}
+
+// The negative space between a stem and its return is as important as the leaf.
+// The two lengths in spray are the rotated basis of one three-leaf palmette.
+profile spray(u,v) = [
+  (v,-u),(u*2-v*2,v*2+u*2),(u*5-v*3,v*5+u*3),(u*7-v*7,v*7+u*7),
+  (u*3-v*6,v*3+u*6),(u*5-v*11,v*5+u*11),(u-v*8,v+u*8),
+  (u*2-v*12,v*2+u*12),(-v*16,u*16),(-u*2-v*12,-v*2+u*12),
+  (-u-v*8,-v+u*8),(-u*5-v*11,-v*5+u*11),(-u*3-v*6,-v*3+u*6),
+  (-u*7-v*7,-v*7+u*7),(-u*5-v*3,-v*5+u*3),(-u*2-v*2,-v*2+u*2)]
+profile floret(r,d) = [polar(r+cosTurn(d,8*i,48),i,48) for i in range(48)]
+profile rose(r,d) = [polar(r+cosTurn(d,12*i,72),i,72) for i in range(72)]
+profile turn(a,b,t) =
+  [(cosTurn(a-scale(a,i,56),i+18,36),sinTurn(b-scale(b,i,56),i+18,36)) for i in range(45)] +
+  [(cosTurn(a-scale(a,44-j,56)-t,62-j,36),sinTurn(b-scale(b,44-j,56)-t,62-j,36)) for j in range(45)]
+profile sprout(r) = [polar(r+cosTurn(r/4,6*i,36),i,36) for i in range(36)]
+component Scroll(ink) {
+  root = spline(1.37mm,(-6mm,0mm,0.58mm),(-14mm,3mm,0.58mm),(-22mm,1.5mm,0.58mm),(-27.5mm,-5.5mm,0.58mm),(-30mm,-14mm,0.58mm),(-35mm,-20mm,0.58mm)) |> color(ink)
+  heart = spline(1.35mm,(7mm,-6mm,0.56mm),(14mm,-12mm,0.56mm),(20mm,-19mm,0.56mm),(28mm,-23mm,0.56mm),(37mm,-24mm,0.56mm),(44mm,-22mm,0.56mm)) |> color(ink)
+  teardrop = loft((0mm,@floret(2.62mm,1.02mm)),(0.67mm,@floret(2.78mm,1.13mm)),(1.68mm,@floret(1.2mm,0.32mm))) |> at(-49mm,15mm,0mm) |> color(ink)
+  spathe = loft((0mm,@spray(0.56mm,0.29mm)),(1.25mm,@spray(0.62mm,0.32mm)),(2.25mm,@spray(0.38mm,0.2mm))) |> at(0mm,0mm,0mm) |> color(ink)
+  spatheB = loft((0mm,@spray(-0.48mm,-0.37mm)),(1.25mm,@spray(-0.55mm,-0.42mm)),(2.25mm,@spray(-0.35mm,-0.27mm))) |> at(0mm,0mm,0mm) |> color(ink)
+  arch = spline(2.25mm,(0mm,0mm,0.91mm),(-8mm,16mm,0.91mm),(-20mm,26mm,0.91mm),(-36mm,30mm,0.91mm),(-51mm,26mm,0.91mm),(-60mm,14mm,0.91mm),(-59mm,0mm,0.91mm),(-49mm,-10mm,0.91mm),(-37mm,-10mm,0.91mm)) |> color(ink)
+  curl = spline(1.8mm,(-37.2mm,-10mm,0.74mm),(-31mm,-7mm,0.74mm),(-28mm,-1mm,0.74mm),(-28.2mm,5mm,0.74mm),(-32mm,10mm,0.74mm),(-37mm,11mm,0.74mm)) |> color(ink)
+  return = spline(2.15mm,(-10mm,-13mm,0.9mm),(0mm,-5mm,0.9mm),(13mm,-8mm,0.9mm),(28mm,-18mm,0.9mm),(44mm,-22mm,0.9mm),(56mm,-17mm,0.9mm),(62mm,-7mm,0.9mm),(63mm,5mm,0.9mm)) |> color(ink)
+  branch = spline(1.8mm,(17mm,-10.5mm,0.72mm),(16mm,0mm,0.72mm),(21mm,9mm,0.72mm),(29mm,13mm,0.72mm),(37mm,11mm,0.72mm),(40mm,5mm,0.72mm),(38mm,-1mm,0.72mm),(33mm,-4mm,0.72mm)) |> color(ink)
+  lobe = spline(1.8mm,(-1mm,-5mm,0.74mm),(-12mm,-5mm,0.74mm),(-23mm,-10mm,0.74mm),(-27mm,-19mm,0.74mm),(-23mm,-26mm,0.74mm),(-15mm,-28mm,0.74mm),(-9mm,-24mm,0.74mm),(-8mm,-18mm,0.74mm)) |> color(ink)
+  scion = spline(1.7mm,(-8mm,16mm,0.71mm),(-14mm,25mm,0.71mm),(-13mm,34mm,0.71mm),(-6mm,40mm,0.71mm),(3mm,40mm,0.71mm),(8mm,35mm,0.71mm),(7mm,29mm,0.71mm),(2mm,26mm,0.71mm),(-3mm,27mm,0.71mm)) |> color(ink)
+  ascent = spline(1.8mm,(0mm,0mm,0.74mm),(1mm,12mm,0.74mm),(8mm,20mm,0.74mm),(17mm,25mm,0.74mm),(22mm,30mm,0.74mm),(23mm,36mm,0.74mm)) |> color(ink)
+  fork = spline(1.45mm,(1mm,12mm,0.58mm),(6mm,14.5mm,0.58mm),(14mm,16mm,0.58mm),(21mm,17mm,0.58mm),(26mm,21mm,0.58mm)) |> color(ink)
+  offset = spline(1.6mm,(-20mm,26mm,0.62mm),(-29mm,26mm,0.62mm),(-37mm,22mm,0.62mm),(-41mm,15mm,0.62mm),(-48mm,13mm,0.62mm),(-53mm,17mm,0.62mm),(-52mm,23mm,0.62mm)) |> color(ink)
+  trail = spline(1.6mm,(-60mm,5mm,0.63mm),(-59mm,-7mm,0.63mm),(-53mm,-15mm,0.63mm),(-45mm,-17mm,0.63mm),(-36mm,-16mm,0.63mm),(-28mm,-20mm,0.63mm)) |> color(ink)
+  tendril = spline(1.65mm,(55mm,-16.5mm,0.63mm),(44mm,-18mm,0.63mm),(35mm,-15mm,0.63mm),(29mm,-10mm,0.63mm),(28mm,-5mm,0.63mm)) |> color(ink)
+  fan = loft((0mm,@rose(6.9mm,2.5mm)),(0.7mm,@rose(7.4mm,2.5mm)),(1.7mm,@rose(6.5mm,2.1mm)),(2.55mm,@rose(4.2mm,0.8mm))) |> color(#FFF0BD)
+  pollen = revolve(solid,mm,(2.9,0),(3.5,0.7),(3.3,1.25),(2.9,1.6),(2.15,1.9),(1,2.1)) |> at(0mm,0mm,1.85mm) |> color(#D6AE6E)
+  center = loft((0mm,@floret(2.14mm,0.53mm)),(0.43mm,@floret(2.26mm,0.58mm)),(0.98mm,@floret(1.18mm,0.23mm))) |> at(0mm,0mm,3.33mm) |> color(#FFF0BD)
+}
+component Shoots(ink) {
+  inside = extrude(-0.08mm,1.18mm,@turn(10mm,11mm,1.25mm)) |> at(-18mm,12mm,0mm) |> color(ink)
+  lower = extrude(-0.08mm,1.24mm,@turn(-8mm,-8mm,-1.2mm)) |> at(-45.5mm,3mm,0mm) |> color(ink)
+  vine = extrude(-0.08mm,1.29mm,@turn(9.5mm,10mm,1.4mm)) |> at(9mm,-19mm,0mm) |> color(ink)
+  spur = extrude(-0.08mm,1.24mm,@turn(8mm,7mm,1.15mm)) |> at(10mm,6mm,0mm) |> color(ink)
+  side = extrude(-0.08mm,1.25mm,@turn(-8mm,-7mm,-1.15mm)) |> at(-49mm,33mm,0mm) |> color(ink)
+  eye = extrude(-0.08mm,1.13mm,@turn(-6mm,-7mm,-1.05mm)) |> at(24mm,1mm,0mm) |> color(ink)
+  pearl = extrude(-0.08mm,1.14mm,@turn(5.8mm,5.4mm,1.05mm)) |> at(-20mm,-18mm,0mm) |> color(ink)
+  berry = extrude(-0.08mm,1.15mm,@turn(-6mm,-5.4mm,-1.1mm)) |> at(16mm,33mm,0mm) |> color(ink)
+  briar = extrude(-0.08mm,1.04mm,@turn(6mm,6mm,1.1mm)) |> at(-27mm,35mm,0mm) |> color(ink)
+  bead = extrude(-0.08mm,1.18mm,@turn(-6mm,-6mm,-1.1mm)) |> at(48mm,-5mm,0mm) |> color(ink)
+  lace = extrude(-0.08mm,1.12mm,@turn(6mm,5.4mm,1.1mm)) |> at(-36mm,-23mm,0mm) |> color(ink)
+}
+component Foliage(ink) {
+  a = loft((0mm,@spray(0.17mm,-0.63mm)),(0.75mm,@spray(0.18mm,-0.67mm)),(1.9mm,@spray(0.12mm,-0.42mm))) |> at(-59mm,5mm,0mm) |> color(ink)
+  b = loft((0mm,@spray(-0.53mm,0.13mm)),(0.75mm,@spray(-0.6mm,0.15mm)),(1.9mm,@spray(-0.4mm,0.1mm))) |> at(-33mm,26mm,0mm) |> color(ink)
+  c = loft((0mm,@spray(0.52mm,0.42mm)),(0.75mm,@spray(0.55mm,0.45mm)),(1.9mm,@spray(0.33mm,0.27mm))) |> at(-19mm,0mm,0mm) |> color(ink)
+  d = loft((0mm,@spray(-0.48mm,0.57mm)),(0.75mm,@spray(-0.5mm,0.6mm)),(1.9mm,@spray(-0.3mm,0.36mm))) |> at(-48mm,-16mm,0mm) |> color(ink)
+  e = loft((0mm,@spray(-0.48mm,-0.18mm)),(0.75mm,@spray(-0.52mm,-0.2mm)),(1.9mm,@spray(-0.31mm,-0.12mm))) |> at(-26mm,-19mm,0mm) |> color(ink)
+  f = loft((0mm,@spray(0.46mm,0.19mm)),(0.75mm,@spray(0.5mm,0.2mm)),(1.9mm,@spray(0.3mm,0.12mm))) |> at(-38mm,31mm,0mm) |> color(ink)
+  g = loft((0mm,@spray(0.54mm,0.31mm)),(0.75mm,@spray(0.6mm,0.33mm)),(1.9mm,@spray(0.4mm,0.22mm))) |> at(-54mm,28mm,0mm) |> color(ink)
+  h = loft((0mm,@spray(0.37mm,-0.53mm)),(0.75mm,@spray(0.4mm,-0.56mm)),(1.9mm,@spray(0.25mm,-0.35mm))) |> at(8mm,20mm,0mm) |> color(ink)
+  i = loft((0mm,@spray(-0.5mm,0.38mm)),(0.75mm,@spray(-0.55mm,0.41mm)),(1.9mm,@spray(-0.33mm,0.25mm))) |> at(-5mm,-13mm,0mm) |> color(ink)
+  j = loft((0mm,@spray(-0.51mm,-0.31mm)),(0.75mm,@spray(-0.55mm,-0.33mm)),(1.9mm,@spray(-0.35mm,-0.21mm))) |> at(15mm,-10mm,0mm) |> color(ink)
+  k = loft((0mm,@spray(0.51mm,0.38mm)),(0.75mm,@spray(0.54mm,0.41mm)),(1.9mm,@spray(0.33mm,0.25mm))) |> at(41mm,-15mm,0mm) |> color(ink)
+  l = loft((0mm,@spray(0.48mm,-0.23mm)),(0.75mm,@spray(0.5mm,-0.25mm)),(1.9mm,@spray(0.32mm,-0.16mm))) |> at(51mm,-7mm,0mm) |> color(ink)
+  m = loft((0mm,@spray(0.59mm,0.18mm)),(0.75mm,@spray(0.65mm,0.2mm)),(1.9mm,@spray(0.39mm,0.12mm))) |> at(25mm,20mm,0mm) |> color(ink)
+  n = loft((0mm,@spray(-0.52mm,-0.24mm)),(0.75mm,@spray(-0.56mm,-0.26mm)),(1.9mm,@spray(-0.34mm,-0.16mm))) |> at(-8mm,36mm,0mm) |> color(ink)
+  o = loft((0mm,@spray(-0.18mm,0.63mm)),(0.75mm,@spray(-0.2mm,0.7mm)),(1.9mm,@spray(-0.12mm,0.42mm))) |> at(-12mm,18mm,0mm) |> color(ink)
+  p = loft((0mm,@spray(-0.38mm,0.52mm)),(0.75mm,@spray(-0.41mm,0.56mm)),(1.9mm,@spray(-0.25mm,0.34mm))) |> at(30mm,10mm,0mm) |> color(ink)
+}
+component Blossom(ink) {
+  petals = loft((0mm,@floret(4mm,1.5mm)),(0.64mm,@floret(4.6mm,1.6mm)),(1.45mm,@floret(3.7mm,1.35mm)),(2.04mm,@floret(2.1mm,0.6mm))) |> color(ink)
+  eye = revolve(solid,mm,(1.7,0),(1.92,0.6),(1.72,1.05),(0.83,1.45)) |> at(0mm,0mm,1.18mm) |> color(#D6AE6E)
+}
+component Button(ink) {
+  bud = loft((0mm,@sprout(2.6mm)),(0.9mm,@sprout(2.7mm)),(1.67mm,@sprout(1.35mm))) |> color(ink)
+}
+
+// Narrow beads sit in the rebates of the horizontal rails.
+profile comb(p) = [(0mm,0mm),(p*62,0mm)] +
+  [(p*62-p*i,0.68mm),(p*62-p*i-p/4,1mm),(p*62-p*i-p*3/4,1mm) for i in range(62)] + [(0mm,0.68mm)]
+component Frame(w) {
+  low = box(w*2,5.9mm,2mm) |> round(0.55mm) |> at(0mm,-34.05mm,0mm) |> color(#F9E2A6)
+  upper = box(w*2,5.9mm,2mm) |> round(0.55mm) |> at(0mm,45.05mm,0mm) |> color(#F9E2A6)
+  left = box(5mm,75mm,2mm) |> round(0.55mm) |> at(-w+2.5mm,5.5mm,0mm) |> color(#F9E2A6)
+  right = box(5mm,75mm,2mm) |> round(0.55mm) |> at(w-2.5mm,5.5mm,0mm) |> color(#F9E2A6)
+  l1 = box(w*2,1.4mm,1.8mm) |> round(0.68mm) |> at(0mm,-31.5mm,1.33mm) |> color(#FFF0BD)
+  l2 = box(w*2,1.4mm,1.8mm) |> round(0.68mm) |> at(0mm,42.5mm,1.33mm) |> color(#FFF0BD)
+  v1 = box(1.4mm,74mm,1.8mm) |> round(0.68mm) |> at(-w+4.65mm,5.5mm,1.33mm) |> color(#FFF0BD)
+  v2 = box(1.4mm,74mm,1.8mm) |> round(0.68mm) |> at(w-4.65mm,5.5mm,1.33mm) |> color(#FFF0BD)
+  lowFile = box(w*2,1.9mm,0.48mm) |> round(0.21mm) |> at(0mm,-33.47mm,1.92mm) |> color(#BC914F)
+  highFile = box(w*2,1.9mm,0.48mm) |> round(0.21mm) |> at(0mm,44.47mm,1.92mm) |> color(#BC914F)
+  grooveL = box(0.95mm,76mm,0.46mm) |> round(0.21mm) |> at(-w+2.75mm,5.5mm,1.9mm) |> color(#BC914F)
+  grooveR = box(0.95mm,76mm,0.46mm) |> round(0.21mm) |> at(w-2.75mm,5.5mm,1.9mm) |> color(#BC914F)
+}
+component EdgeBeads(step) {
+  low = extrude(2.29mm,2.68mm,@comb(step)) |> at(0mm,-34mm,0mm) |> color(#F9E2A6)
+  high = extrude(2.29mm,2.68mm,@comb(step)) |> at(0mm,44mm,0mm) |> color(#F9E2A6)
+}
+component Upright(ink) {
+  strap = box(10.4mm,84mm,2.25mm) |> round(0.6mm) |> at(0mm,5.1mm,-0.05mm) |> color(ink)
+  chase = box(7.45mm,83.6mm,0.52mm) |> round(0.21mm) |> at(0mm,5.1mm,2.06mm) |> color(#39342E)
+  left = box(0.83mm,83.5mm,0.86mm) |> round(0.4mm) |> at(-4.32mm,5.1mm,2mm) |> color(#A28D69)
+  right = box(0.83mm,83.5mm,0.86mm) |> round(0.4mm) |> at(4.32mm,5.1mm,2mm) |> color(#A28D69)
+}
+component Trellis(ink) {
+  rose = loft((0mm,@sprout(1.65mm)),(0.54mm,@sprout(1.88mm)),(1mm,@sprout(0.67mm))) |> at(0mm,0mm,2.49mm) |> color(#83765F)
+  bend = extrude(2.51mm,3.08mm,@turn(3.25mm,4.24mm,0.73mm)) |> at(0mm,-1.55mm,0mm) |> color(ink)
+  reverse = extrude(2.51mm,3.1mm,@turn(-3.25mm,-4.24mm,-0.73mm)) |> at(0mm,1.55mm,0mm) |> color(ink)
+  pip = loft((0mm,@sprout(1.37mm)),(0.44mm,@sprout(1.52mm)),(0.95mm,@sprout(0.64mm))) |> at(0mm,5.22mm,2.48mm) |> color(#B6A689)
+}
+
+// Two main branches flank the lock. Carry the flowers into the lower corners.
+instances frontFrame = Frame(128mm) at (0mm,0mm,0mm)
+instances frontBeads = EdgeBeads(2mm) at {left:(-124mm,0mm,0mm),right:(0mm,0mm,0mm)}
+instances frontEdges = Upright(#615746) at {left:(-133mm,0mm,0mm),right:(133mm,0mm,0mm)}
+instances frontEdgeL = Trellis(#A28D69) at [(-133mm,-30mm+11.6mm*i,0mm) for i in range(7)]
+instances frontEdgeR = Trellis(#A28D69) at [(133mm,-30mm+11.6mm*i,0mm) for i in range(7)]
+instances frontGrove = Scroll(#FFF0BD) at (-63mm,0mm,0mm)
+instances frontTendrils = Shoots(#F9E2A6) at (-63mm,0mm,0mm)
+instances frontFronds = Foliage(#F9E2A6) at (-63mm,0mm,0mm)
+instances frontGroveR = Scroll(#FFF0BD) at (-63mm,0mm,0mm)
+instances frontTendrilsR = Shoots(#F9E2A6) at (-63mm,0mm,0mm)
+instances frontFrondsR = Foliage(#F9E2A6) at (-63mm,0mm,0mm)
+group reflectedFront {
+  members frontGroveR frontTendrilsR frontFrondsR
+  mirror yes
+}
+instances frontFlowers = Blossom(#F9E2A6) at {
+  a:(-115mm,-22mm,0mm),b:(-99mm,-2mm,0mm),c:(-94mm,18mm,0mm),d:(-82mm,35mm,0mm),e:(-94mm,-20mm,0mm),
+  f:(-63mm,-21mm,0mm),g:(-38mm,35mm,0mm),h:(-22mm,-5mm,0mm),i:(-8mm,-11mm,0mm),j:(0mm,-23mm,0mm),
+  k:(115mm,-22mm,0mm),l:(99mm,-2mm,0mm),m:(94mm,18mm,0mm),n:(82mm,35mm,0mm),o:(94mm,-20mm,0mm),
+  p:(63mm,-21mm,0mm),q:(38mm,35mm,0mm),r:(22mm,-5mm,0mm),s:(8mm,-11mm,0mm)
+}
+instances frontSeeds = Button(#FFF0BD) at {
+  a:(-116mm,36mm,0mm),b:(-105mm,14mm,0mm),c:(-83mm,10mm,0mm),d:(-63mm,33mm,0mm),e:(-36mm,21mm,0mm),
+  f:(-109mm,-9mm,0mm),g:(-83mm,-26mm,0mm),h:(-78mm,-12mm,0mm),i:(-47mm,-26mm,0mm),j:(-34mm,-16mm,0mm),
+  k:(116mm,36mm,0mm),l:(105mm,14mm,0mm),m:(83mm,10mm,0mm),n:(63mm,33mm,0mm),o:(36mm,21mm,0mm),
+  p:(109mm,-9mm,0mm),q:(83mm,-26mm,0mm),r:(78mm,-12mm,0mm),s:(47mm,-26mm,0mm),t:(34mm,-16mm,0mm)
+}
+group frontPanel {
+  members frontFrame frontBeads frontEdges frontEdgeL frontEdgeR frontGrove frontTendrils frontFronds reflectedFront frontFlowers frontSeeds
+  rotate 90deg 0deg 0deg
+  at 0mm -halfY datum
+}
+
+instances backFrame = Frame(128mm) at (0mm,0mm,0mm)
+instances backBeads = EdgeBeads(2mm) at {left:(-124mm,0mm,0mm),right:(0mm,0mm,0mm)}
+instances backEdges = Upright(#615746) at {left:(-133mm,0mm,0mm),right:(133mm,0mm,0mm)}
+instances backEdgeL = Trellis(#A28D69) at [(-133mm,-30mm+11.6mm*i,0mm) for i in range(7)]
+instances backEdgeR = Trellis(#A28D69) at [(133mm,-30mm+11.6mm*i,0mm) for i in range(7)]
+instances backGrove = Scroll(#FFF0BD) at (-63mm,0mm,0mm)
+instances backTendrils = Shoots(#F9E2A6) at (-63mm,0mm,0mm)
+instances backFronds = Foliage(#F9E2A6) at (-63mm,0mm,0mm)
+instances backGroveR = Scroll(#FFF0BD) at (-63mm,0mm,0mm)
+instances backTendrilsR = Shoots(#F9E2A6) at (-63mm,0mm,0mm)
+instances backFrondsR = Foliage(#F9E2A6) at (-63mm,0mm,0mm)
+group reflectedBack {
+  members backGroveR backTendrilsR backFrondsR
+  mirror yes
+}
+instances backFlowers = Blossom(#F9E2A6) at {
+  a:(-115mm,-22mm,0mm),b:(-99mm,-2mm,0mm),c:(-94mm,18mm,0mm),d:(-82mm,35mm,0mm),e:(-94mm,-20mm,0mm),
+  f:(-63mm,-21mm,0mm),g:(-38mm,35mm,0mm),h:(-22mm,-5mm,0mm),i:(-8mm,-11mm,0mm),j:(0mm,-23mm,0mm),
+  k:(115mm,-22mm,0mm),l:(99mm,-2mm,0mm),m:(94mm,18mm,0mm),n:(82mm,35mm,0mm),o:(94mm,-20mm,0mm),
+  p:(63mm,-21mm,0mm),q:(38mm,35mm,0mm),r:(22mm,-5mm,0mm),s:(8mm,-11mm,0mm),t:(0mm,23mm,0mm)
+}
+instances backCrest = Blossom(#FFF0BD) at {l:(-14mm,29mm,0mm),r:(14mm,29mm,0mm)}
+instances backCurls = Trellis(#A28D69) at {a:(-77mm,42mm,0mm),b:(77mm,42mm,0mm)}
+component Hinge(ink) {
+  root = box(15mm,21mm,3mm) |> round(0.75mm) |> color(ink)
+  bead = box(20mm,4mm,4mm) |> round(1.75mm) |> at(0mm,8.8mm,1mm) |> color(#94846A)
+}
+instances hinges = Hinge(#514A40) at {l:(-77mm,42mm,0mm),r:(77mm,42mm,0mm)}
+group backPanel {
+  members backFrame backBeads backEdges backEdgeL backEdgeR backGrove backTendrils backFronds reflectedBack backFlowers backCrest backCurls hinges
+  rotate 90deg 0deg 180deg
+  at 0mm halfY datum
+}
+
+// Smaller end panels. Each cast handle hangs clear of the carving.
+component EndSprig(ink) {
+  upperBud = loft((0mm,@floret(3.4mm,1.2mm)),(1.1mm,@floret(3.6mm,1.25mm)),(1.9mm,@floret(1.48mm,0.42mm))) |> at(38mm,35mm,0mm) |> color(ink)
+  innerBud = loft((0mm,@floret(3.45mm,1.16mm)),(1.1mm,@floret(3.63mm,1.31mm)),(1.9mm,@floret(1.53mm,0.43mm))) |> at(30mm,21mm,0mm) |> color(ink)
+  sideBud = loft((0mm,@floret(3.42mm,1.22mm)),(1.1mm,@floret(3.75mm,1.29mm)),(1.9mm,@floret(1.46mm,0.41mm))) |> at(69mm,20mm,0mm) |> color(ink)
+  petalA = loft((0mm,@spray(0.41mm,0.3mm)),(0.91mm,@spray(0.46mm,0.34mm)),(1.89mm,@spray(0.29mm,0.21mm))) |> at(61mm,-25mm,0mm) |> color(ink)
+  petalB = loft((0mm,@spray(0.12mm,0.5mm)),(0.91mm,@spray(0.15mm,0.59mm)),(1.89mm,@spray(0.1mm,0.39mm))) |> at(34mm,-25mm,0mm) |> color(ink)
+  petalC = loft((0mm,@spray(0.43mm,-0.3mm)),(0.91mm,@spray(0.5mm,-0.35mm)),(1.89mm,@spray(0.3mm,-0.21mm))) |> at(7mm,-24mm,0mm) |> color(ink)
+  petalD = loft((0mm,@spray(-0.42mm,-0.44mm)),(0.91mm,@spray(-0.5mm,-0.52mm)),(1.89mm,@spray(-0.31mm,-0.32mm))) |> at(56mm,25mm,0mm) |> color(ink)
+  stemLeafA = loft((0mm,@spray(-0.29mm,0.54mm)),(0.7mm,@spray(-0.31mm,0.6mm)),(1.66mm,@spray(-0.21mm,0.4mm))) |> at(33mm,31mm,0mm) |> color(ink)
+  stemLeafB = loft((0mm,@spray(0.21mm,-0.44mm)),(0.7mm,@spray(0.24mm,-0.5mm)),(1.66mm,@spray(0.15mm,-0.31mm))) |> at(10mm,33mm,0mm) |> color(ink)
+  stemLeafC = loft((0mm,@spray(0.44mm,-0.43mm)),(0.7mm,@spray(0.52mm,-0.49mm)),(1.66mm,@spray(0.31mm,-0.29mm))) |> at(48mm,5mm,0mm) |> color(ink)
+  stemLeafD = loft((0mm,@spray(0.45mm,-0.27mm)),(0.7mm,@spray(0.5mm,-0.3mm)),(1.66mm,@spray(0.3mm,-0.18mm))) |> at(27mm,-9mm,0mm) |> color(ink)
+  stemLeafE = loft((0mm,@spray(0.42mm,0.49mm)),(0.7mm,@spray(0.49mm,0.56mm)),(1.66mm,@spray(0.28mm,0.33mm))) |> at(14mm,-14mm,0mm) |> color(ink)
+  stemLeafF = loft((0mm,@spray(-0.12mm,-0.53mm)),(0.7mm,@spray(-0.14mm,-0.61mm)),(1.66mm,@spray(-0.1mm,-0.42mm))) |> at(38mm,-11mm,0mm) |> color(ink)
+  stemLeafG = loft((0mm,@spray(0.12mm,-0.53mm)),(0.7mm,@spray(0.14mm,-0.61mm)),(1.66mm,@spray(0.1mm,-0.42mm))) |> at(34mm,18mm,0mm) |> color(ink)
+  loopA = extrude(0mm,1.32mm,@turn(6mm,5mm,0.95mm)) |> at(27mm,-13mm,0mm) |> color(ink)
+  loopB = extrude(0mm,1.32mm,@turn(-6mm,-5mm,-0.95mm)) |> at(43mm,-23mm,0mm) |> color(ink)
+  loopC = extrude(0mm,1.32mm,@turn(6mm,5mm,0.95mm)) |> at(15mm,4mm,0mm) |> color(ink)
+  loopD = extrude(0mm,1.32mm,@turn(6mm,5mm,0.95mm)) |> at(67mm,-13mm,0mm) |> color(ink)
+  loopE = extrude(0mm,1.32mm,@turn(-5mm,-5mm,-0.9mm)) |> at(56mm,32mm,0mm) |> color(ink)
+  crown = spline(2.27mm,(2mm,6mm,0.9mm),(15mm,23mm,0.9mm),(31mm,31mm,0.9mm),(51mm,29mm,0.9mm),(65mm,17mm,0.9mm),(68mm,0mm,0.9mm),(60mm,-14mm,0.9mm),(47mm,-20mm,0.9mm),(32mm,-18mm,0.9mm)) |> color(ink)
+  inside = spline(2mm,(32mm,-18mm,0.8mm),(24mm,-12mm,0.8mm),(23mm,-2mm,0.8mm),(28mm,7mm,0.8mm),(38mm,10mm,0.8mm),(47mm,6mm,0.8mm),(50mm,-2mm,0.8mm),(46mm,-9mm,0.8mm),(39mm,-10mm,0.8mm)) |> color(ink)
+  low = spline(1.7mm,(1mm,-17mm,0.65mm),(14mm,-11mm,0.65mm),(25mm,-18mm,0.65mm),(37mm,-26mm,0.65mm),(51mm,-26mm,0.65mm),(63mm,-19mm,0.65mm),(71mm,-10mm,0.65mm)) |> color(ink)
+  stem = spline(1.66mm,(32mm,31mm,0.65mm),(41mm,23mm,0.65mm),(50mm,14mm,0.65mm),(60mm,13mm,0.65mm),(64mm,20mm,0.65mm),(61mm,29mm,0.65mm),(52mm,35mm,0.65mm)) |> color(ink)
+  scrollA = extrude(-0.08mm,1.35mm,@turn(11mm,9mm,1.4mm)) |> at(28mm,19mm,0mm) |> color(#F9E2A6)
+  scrollB = extrude(-0.08mm,1.35mm,@turn(-9mm,-10mm,-1.4mm)) |> at(57mm,1mm,0mm) |> color(#F9E2A6)
+  scrollC = extrude(-0.08mm,1.35mm,@turn(9mm,10mm,1.4mm)) |> at(34mm,-4mm,0mm) |> color(#F9E2A6)
+  scrollD = extrude(-0.08mm,1.35mm,@turn(-10mm,-8mm,-1.2mm)) |> at(11mm,32mm,0mm) |> color(#F9E2A6)
+  scrollE = extrude(-0.08mm,1.35mm,@turn(-8mm,-7mm,-1.2mm)) |> at(17mm,-21mm,0mm) |> color(#F9E2A6)
+  scrollF = extrude(-0.08mm,1.35mm,@turn(7mm,7mm,1.1mm)) |> at(65mm,34mm,0mm) |> color(#F9E2A6)
+  leafA = loft((0mm,@spray(0.41mm,0.51mm)),(0.8mm,@spray(0.44mm,0.55mm)),(2mm,@spray(0.28mm,0.35mm))) |> at(42mm,31mm,0mm) |> color(ink)
+  leafB = loft((0mm,@spray(-0.53mm,0.22mm)),(0.8mm,@spray(-0.61mm,0.25mm)),(2mm,@spray(-0.38mm,0.16mm))) |> at(45mm,23mm,0mm) |> color(ink)
+  leafC = loft((0mm,@spray(-0.6mm,-0.31mm)),(0.8mm,@spray(-0.65mm,-0.34mm)),(2mm,@spray(-0.39mm,-0.2mm))) |> at(65mm,7mm,0mm) |> color(ink)
+  leafD = loft((0mm,@spray(0.48mm,0.48mm)),(0.8mm,@spray(0.55mm,0.55mm)),(2mm,@spray(0.33mm,0.33mm))) |> at(55mm,-15mm,0mm) |> color(ink)
+  leafE = loft((0mm,@spray(-0.55mm,-0.36mm)),(0.8mm,@spray(-0.6mm,-0.39mm)),(2mm,@spray(-0.38mm,-0.25mm))) |> at(25mm,8mm,0mm) |> color(ink)
+  leafF = loft((0mm,@spray(-0.39mm,-0.55mm)),(0.8mm,@spray(-0.43mm,-0.6mm)),(2mm,@spray(-0.27mm,-0.38mm))) |> at(25mm,-20mm,0mm) |> color(ink)
+}
+component Pendant(ink) {
+  bail = spline(5.65mm,(-11mm,19mm,8mm),(-18.8mm,10.5mm,9.35mm),(-18.4mm,-0.6mm,10.6mm),(-11mm,-10.85mm,11.45mm),(0mm,-14.4mm,bailLift),(11mm,-10.85mm,11.45mm),(18.4mm,-0.6mm,10.6mm),(18.8mm,10.5mm,9.35mm),(11mm,19mm,8mm)) |> color(ink)
+  pivotL = box(11.4mm,5.4mm,5.4mm) |> round(2.5mm) |> at(-7.4mm,19mm,5.3mm) |> color(ink)
+  pivotR = box(11.4mm,5.4mm,5.4mm) |> round(2.5mm) |> at(7.4mm,19mm,5.3mm) |> color(ink)
+  bedL = loft((0mm,@floret(6.65mm,1.36mm)),(1.9mm,@floret(7.2mm,1.24mm)),(2.55mm,@floret(6.2mm,1.13mm))) |> at(-11mm,19mm,0mm) |> color(#514A40)
+  bedR = loft((0mm,@floret(6.65mm,1.36mm)),(1.9mm,@floret(7.2mm,1.24mm)),(2.55mm,@floret(6.2mm,1.13mm))) |> at(11mm,19mm,0mm) |> color(#514A40)
+  high = revolve(solid,mm,(6,0),(6.25,0.8),(5.9,1.5),(4.25,1.8),(4.25,2.25),(3.7,2.6),(3.8,3.7),(4.25,4.15),(4.81,4.52),(4.9,5.74),(4.5,6.26),(2.8,7)) |> at(-11mm,19mm,2.36mm) |> color(#514A40)
+  low = revolve(solid,mm,(6,0),(6.25,0.8),(5.9,1.5),(4.25,1.8),(4.25,2.25),(3.7,2.6),(3.8,3.7),(4.25,4.15),(4.81,4.52),(4.9,5.74),(4.5,6.26),(2.8,7)) |> at(11mm,19mm,2.36mm) |> color(#514A40)
+  leftBoss = revolve(solid,mm,(4.2,0),(4.36,0.56),(3.95,1.2),(3.25,1.4),(3.35,1.73),(2.5,2.23),(1.5,2.54)) |> at(-11mm,19mm,8.75mm) |> color(#B6A689)
+  rightBoss = revolve(solid,mm,(4.2,0),(4.36,0.56),(3.95,1.2),(3.25,1.4),(3.35,1.73),(2.5,2.23),(1.5,2.54)) |> at(11mm,19mm,8.75mm) |> color(#B6A689)
+  crest = loft((0mm,@rose(7.5mm,1.65mm)),(1.6mm,@rose(8.2mm,1.65mm)),(2.7mm,@rose(5.9mm,0.65mm))) |> at(0mm,0mm,0mm) |> color(#F9E2A6)
+}
+instances westFrame = Frame(79mm) at (0mm,0mm,0mm)
+instances westBeads = EdgeBeads(2.4mm) at (-74.4mm,0mm,0mm)
+instances westEdges = Upright(#615746) at {left:(-84mm,0mm,0mm),right:(84mm,0mm,0mm)}
+instances westEdgeL = Trellis(#A28D69) at [(-84mm,-30mm+11.6mm*i,0mm) for i in range(7)]
+instances westEdgeR = Trellis(#A28D69) at [(84mm,-30mm+11.6mm*i,0mm) for i in range(7)]
+instances westSprig = EndSprig(#FFF0BD) at (0mm,0mm,0mm)
+instances westSprigL = EndSprig(#FFF0BD) at (0mm,0mm,0mm)
+group reflectWest {
+  members westSprigL
+  mirror yes
+}
+instances westButtons = Blossom(#F9E2A6) at {
+ a:(-66mm,-23mm,0mm),b:(-43mm,-4mm,0mm),c:(-48mm,35mm,0mm),d:(-53mm,19mm,0mm),e:(-27mm,35mm,0mm),
+ f:(66mm,-23mm,0mm),g:(43mm,-4mm,0mm),h:(48mm,35mm,0mm),i:(53mm,19mm,0mm),j:(27mm,35mm,0mm),
+ k:(0mm,-22mm,0mm),l:(0mm,31mm,0mm),m:(0mm,0mm,1.9mm),n:(-12mm,-4mm,0mm),o:(12mm,-4mm,0mm)
+}
+component Grip(ink) {
+  sleeve = revolve(mm,(2.9,0),(3.5,0),(3.9,0.55),(3.9,1.21),(3.5,1.7),(3.5,2.04),(4.64,2.8),(5.2,4.47),(5.2,6.73),(4.64,8.4),(3.5,9.16),(3.5,9.5),(3.9,9.99),(3.9,10.65),(3.5,11.2),(2.9,11.2)) |> color(ink)
+  beadL = revolve(mm,(3.5,0),(4.74,0),(4.88,0.38),(4.68,0.73),(3.5,0.73)) |> at(0mm,0mm,2.58mm) |> color(#39342E)
+  beadR = revolve(mm,(3.5,0),(4.74,0),(4.88,0.38),(4.68,0.73),(3.5,0.73)) |> at(0mm,0mm,7.91mm) |> color(#39342E)
+}
+instances gripL = Grip(#968F80) at (0mm,0mm,0mm)
+group westGrip {
+  members gripL
+  rotate 0deg 90deg 0deg
+  at -5.6mm -14.4mm bailLift
+}
+instances westHandle = Pendant(#968F80) at (0mm,0mm,0mm)
+group leftPanel {
+  members westFrame westBeads westEdges westEdgeL westEdgeR westSprig reflectWest westButtons westHandle westGrip
+  rotate 90deg 0deg -90deg
+  at -halfX 0mm datum
+}
+instances eastFrame = Frame(79mm) at (0mm,0mm,0mm)
+instances eastBeads = EdgeBeads(2.4mm) at (-74.4mm,0mm,0mm)
+instances eastEdges = Upright(#615746) at {left:(-84mm,0mm,0mm),right:(84mm,0mm,0mm)}
+instances eastEdgeL = Trellis(#A28D69) at [(-84mm,-30mm+11.6mm*i,0mm) for i in range(7)]
+instances eastEdgeR = Trellis(#A28D69) at [(84mm,-30mm+11.6mm*i,0mm) for i in range(7)]
+instances eastSprig = EndSprig(#FFF0BD) at (0mm,0mm,0mm)
+instances eastSprigL = EndSprig(#FFF0BD) at (0mm,0mm,0mm)
+group reflectEast {
+  members eastSprigL
+  mirror yes
+}
+instances eastButtons = Blossom(#F9E2A6) at {
+ a:(-66mm,-23mm,0mm),b:(-43mm,-4mm,0mm),c:(-48mm,35mm,0mm),d:(-53mm,19mm,0mm),e:(-27mm,35mm,0mm),
+ f:(66mm,-23mm,0mm),g:(43mm,-4mm,0mm),h:(48mm,35mm,0mm),i:(53mm,19mm,0mm),j:(27mm,35mm,0mm),
+ k:(0mm,-22mm,0mm),l:(0mm,31mm,0mm),m:(0mm,0mm,1.9mm),n:(-12mm,-4mm,0mm),o:(12mm,-4mm,0mm)
+}
+instances gripR = Grip(#968F80) at (0mm,0mm,0mm)
+group eastGrip {
+  members gripR
+  rotate 0deg 90deg 0deg
+  at -5.6mm -14.4mm bailLift
+}
+instances eastHandle = Pendant(#968F80) at (0mm,0mm,0mm)
+group rightPanel {
+  members eastFrame eastBeads eastEdges eastEdgeL eastEdgeR eastSprig reflectEast eastButtons eastHandle eastGrip
+  rotate 90deg 0deg 90deg
+  at halfX 0mm datum
+}
+
+// Escutcheon. Both layers and the raised surround are open through to
+// the dark recess. Dome heads are turned separately from the engraved plate.
+profile shield(s) = [(0mm,-s*23),(s*5,-s*21),(s*7,-s*22),
+  cubic((s*12,-s*21),(s*14,-s*16),(s*19,-s*17),140um),
+  (s*24,-s*17),(s*24,-s*13),
+  cubic((s*28,-s*10),(s*28,0mm),(s*26,s*5),140um),
+  cubic((s*24,s*9),(s*18,s*11),(s*20,s*14),140um),
+  (s*23,s*17),(s*21,s*21),(s*17,s*20),(s*16,s*24),
+  (-s*16,s*24),(-s*17,s*20),(-s*21,s*21),(-s*23,s*17),(-s*20,s*14),
+  cubic((-s*18,s*11),(-s*24,s*9),(-s*26,s*5),140um),
+  cubic((-s*28,0mm),(-s*28,-s*10),(-s*24,-s*13),140um),
+  (-s*24,-s*17),(-s*19,-s*17),
+  cubic((-s*14,-s*16),(-s*12,-s*21),(-s*7,-s*22),140um),
+  (-s*5,-s*21)]
+profile keyway = [(-2.8mm,-12.8mm),(2.8mm,-12.8mm),(1.7mm,-5.65mm),
+  cubic((5.6mm,-3.3mm),(4.1mm,1.28mm),(0mm,1.28mm),75um),
+  cubic((-4.1mm,1.28mm),(-5.6mm,-3.3mm),(-1.7mm,-5.65mm),75um)]
+profile keyBorder = [(0mm,-15.6mm),(4.45mm,-14.5mm),(4.13mm,-7.2mm),
+  cubic((8.1mm,-2mm),(6.05mm,3.8mm),(0mm,3.8mm),75um),
+  cubic((-6.05mm,3.8mm),(-8.1mm,-2mm),(-4.13mm,-7.2mm),75um),(-4.45mm,-14.5mm)]
+part keyShadow = box(12mm,20mm,3mm) |> at(0mm,-5mm,0mm) |> color(#21170E)
+part keyBody = extrude(0mm,4.18mm,@shield(1mm))
+  |> throat = cutPrism(-1mm,5mm,@keyway) |> color(#94846A)
+part reliefGround = extrude(3.92mm,4.66mm,@shield(0.925mm))
+  |> opening = cutPrism(3mm,6mm,@keyway) |> color(#39342E)
+part keyLip = extrude(4.44mm,5.84mm,@keyBorder)
+  |> key = cutPrism(4mm,6.2mm,@keyway) |> color(#B6A689)
+component Stud(ink) {
+  boss = revolve(solid,mm,(5.15,0),(5.45,0.6),(5.45,1.1),(4.75,1.6),(4.6,1.95)) |> color(#514A40)
+  stud = revolve(solid,mm,(4.35,0),(4.69,0.9),(4.5,2.05),(4.03,3.02),(3.05,3.84),(1.77,4.39),(0.72,4.57)) |> at(0mm,0mm,1.38mm) |> color(ink)
+}
+instances bosses = Stud(#C9B895) grouped at {
+  a:(-22mm,-16.3mm,3.48mm),b:(22mm,-16.3mm,3.48mm),
+  c:(-22mm,19.1mm,3.48mm),d:(22mm,19.1mm,3.48mm)
+}
+component Chase(ink) {
+  fineBranch = spline(0.82mm,(10mm,-17mm,0.34mm),(15mm,-13mm,0.34mm),(19mm,-11mm,0.34mm),(23mm,-7mm,0.34mm),(24.4mm,-2mm,0.34mm),(23mm,3mm,0.34mm),(20mm,7mm,0.34mm)) |> color(#CBBE9A)
+  fineCrown = spline(0.89mm,(5mm,4mm,0.37mm),(11mm,6mm,0.37mm),(15mm,10mm,0.37mm),(16mm,15mm,0.37mm),(13mm,19mm,0.37mm),(9mm,20mm,0.37mm)) |> color(#B6A689)
+  seedA = loft((0mm,@sprout(1.88mm)),(0.76mm,@sprout(1.95mm)),(1.32mm,@sprout(0.68mm))) |> at(9mm,-10mm,0mm) |> color(ink)
+  seedB = loft((0mm,@sprout(1.82mm)),(0.76mm,@sprout(1.9mm)),(1.32mm,@sprout(0.74mm))) |> at(19.8mm,6.3mm,0mm) |> color(ink)
+  seedC = loft((0mm,@sprout(1.67mm)),(0.76mm,@sprout(1.76mm)),(1.32mm,@sprout(0.68mm))) |> at(7.7mm,17.2mm,0mm) |> color(ink)
+  seedD = loft((0mm,@sprout(1.84mm)),(0.76mm,@sprout(1.92mm)),(1.32mm,@sprout(0.72mm))) |> at(15.45mm,-10.66mm,0mm) |> color(ink)
+  curlA = extrude(-0.06mm,0.74mm,@turn(3.5mm,3.2mm,0.56mm)) |> at(12.4mm,13.7mm,0mm) |> color(#94846A)
+  curlB = extrude(-0.06mm,0.78mm,@turn(-3.9mm,-3.5mm,-0.64mm)) |> at(14.7mm,5.3mm,0mm) |> color(#94846A)
+  curlC = extrude(-0.06mm,0.82mm,@turn(3.5mm,3.2mm,0.56mm)) |> at(20mm,-7.4mm,0mm) |> color(#B6A689)
+  curlD = extrude(-0.06mm,0.78mm,@turn(-3.5mm,-3.2mm,-0.57mm)) |> at(4.7mm,17.8mm,0mm) |> color(#83765F)
+  curlE = extrude(-0.06mm,0.72mm,@turn(3.7mm,3.5mm,0.61mm)) |> at(4.5mm,-16.7mm,0mm) |> color(#83765F)
+  spine = spline(1.06mm,(0mm,3mm,0.38mm),(0.65mm,8mm,0.38mm),(0.43mm,13mm,0.38mm),(0mm,18mm,0.38mm),(0mm,22mm,0.38mm)) |> color(#83765F)
+  leafA = loft((0mm,@spray(-0.18mm,-0.26mm)),(0.6mm,@spray(-0.21mm,-0.3mm)),(1.25mm,@spray(-0.14mm,-0.2mm))) |> at(13mm,-8.9mm,0mm) |> color(ink)
+  leafB = loft((0mm,@spray(0.16mm,-0.31mm)),(0.6mm,@spray(0.18mm,-0.36mm)),(1.25mm,@spray(0.12mm,-0.24mm))) |> at(8mm,3mm,0mm) |> color(#83765F)
+  leafC = loft((0mm,@spray(-0.31mm,-0.12mm)),(0.6mm,@spray(-0.35mm,-0.14mm)),(1.25mm,@spray(-0.21mm,-0.08mm))) |> at(15mm,15mm,0mm) |> color(ink)
+  leafD = loft((0mm,@spray(0.31mm,0.15mm)),(0.6mm,@spray(0.35mm,0.17mm)),(1.25mm,@spray(0.22mm,0.11mm))) |> at(15mm,-4mm,0mm) |> color(#83765F)
+  leafE = loft((0mm,@spray(-0.24mm,0.2mm)),(0.6mm,@spray(-0.28mm,0.24mm)),(1.25mm,@spray(-0.18mm,0.15mm))) |> at(11mm,-15mm,0mm) |> color(#94846A)
+  leafF = loft((0mm,@spray(-0.18mm,-0.18mm)),(0.6mm,@spray(-0.22mm,-0.22mm)),(1.25mm,@spray(-0.14mm,-0.14mm))) |> at(0mm,11mm,0mm) |> color(ink)
+  globeA = revolve(solid,mm,(1,0),(1.1,0.53),(0.61,1.12)) |> at(11.9mm,-4.9mm,0mm) |> color(#C9B895)
+  globeB = revolve(solid,mm,(1,0),(1.1,0.53),(0.61,1.12)) |> at(19.2mm,0.18mm,0mm) |> color(#C9B895)
+  globeC = revolve(solid,mm,(1,0),(1.1,0.53),(0.61,1.12)) |> at(6.7mm,10.9mm,0mm) |> color(#C9B895)
+  globeD = revolve(solid,mm,(1,0),(1.1,0.53),(0.61,1.12)) |> at(10.5mm,20mm,0mm) |> color(#C9B895)
+  vine = spline(1.04mm,(1mm,-16mm,0.38mm),(6mm,-12mm,0.38mm),(7mm,-5mm,0.38mm),(8mm,3mm,0.38mm),(11mm,9mm,0.38mm),(16mm,11mm,0.38mm),(20mm,9mm,0.38mm),(21mm,5mm,0.38mm)) |> color(ink)
+  budA = extrude(-0.07mm,0.72mm,@turn(4mm,5mm,0.82mm)) |> at(12.3mm,-5mm,0mm) |> color(#94846A)
+  budB = extrude(-0.07mm,0.78mm,@turn(-5mm,-4.2mm,-0.77mm)) |> at(19mm,0.75mm,0mm) |> color(#94846A)
+  budC = extrude(-0.07mm,0.63mm,@turn(4.7mm,5.4mm,0.85mm)) |> at(6.35mm,11.3mm,0mm) |> color(ink)
+  budD = extrude(-0.07mm,0.73mm,@turn(-3.7mm,-3.4mm,-0.72mm)) |> at(9mm,-14.6mm,0mm) |> color(#94846A)
+  palmette = loft((0mm,@spray(0.31mm,0.18mm)),(0.59mm,@spray(0.35mm,0.2mm)),(1.24mm,@spray(0.18mm,0.1mm))) |> at(13.3mm,13.4mm,0mm) |> color(#B6A689)
+  flower = loft((0mm,@floret(2.9mm,0.85mm)),(0.44mm,@floret(3.24mm,0.9mm)),(1.1mm,@floret(1.54mm,0.44mm))) |> at(20mm,-7mm,0mm) |> color(#83765F)
+  pip = revolve(solid,mm,(1.45,0),(1.56,0.45),(1.15,1.3),(0.5,1.53)) |> at(13.5mm,3.2mm,0mm) |> color(#C9B895)
+  sprig = loft((0mm,@spray(0.37mm,-0.19mm)),(0.47mm,@spray(0.4mm,-0.22mm)),(1.22mm,@spray(0.22mm,-0.12mm))) |> at(2.2mm,14.8mm,0mm) |> color(#94846A)
+}
+instances keyChase = Chase(#B6A689) at (0mm,0mm,4.6mm)
+instances keyChaseL = Chase(#B6A689) at (0mm,0mm,4.6mm)
+group keyReflected {
+  members keyChaseL
+  mirror yes
+}
+instances keyCross = Button(#A28D69) at {top:(0mm,16.5mm,4.62mm),low:(0mm,-18.44mm,4.62mm)}
+group lock {
+  members keyShadow keyBody reliefGround keyLip bosses keyChase keyReflected keyCross
+  rotate 90deg 0deg 0deg
+  at 0mm -halfY 93.5mm
+}
+
+// Lid. Four banks of foliage framed by raised lines and a nail-studded cross.
+part lidField = box(269mm,171mm,0.55mm) |> round(0.21mm) |> at(0mm,0mm,table-0.27mm) |> color(#EFC885)
+part outerFile = box(278mm,181mm,0.92mm)
+  |> center = cutPrism(-1mm,2mm,(-135mm,-86.2mm),(135mm,86.2mm))
+  |> at(0mm,0mm,table-0.15mm) |> color(#D6AE6E)
+part pearlFile = box(275.4mm,178.2mm,1.38mm)
+  |> center = cutPrism(-1mm,2mm,(-136.9mm,-88.3mm),(136.9mm,88.3mm))
+  |> at(0mm,0mm,table-0.1mm) |> color(#F9E2A6)
+part innerFile = box(271mm,173.5mm,1.54mm)
+  |> center = cutPrism(-1mm,2mm,(-133mm,-84.25mm),(133mm,84.25mm))
+  |> at(0mm,0mm,table-0.1mm) |> color(#FFF0BD)
+
+instances bank = Scroll(#FFF0BD) at {north:(-66mm,38mm,table),south:(-66mm,-48mm,table)}
+instances sprouts = Shoots(#F9E2A6) at {north:(-66mm,38mm,table),south:(-66mm,-48mm,table)}
+instances leaves = Foliage(#F9E2A6) at {north:(-66mm,38mm,table),south:(-66mm,-48mm,table)}
+instances bankR = Scroll(#FFF0BD) at {north:(-66mm,38mm,table),south:(-66mm,-48mm,table)}
+instances sproutsR = Shoots(#F9E2A6) at {north:(-66mm,38mm,table),south:(-66mm,-48mm,table)}
+instances leavesR = Foliage(#F9E2A6) at {north:(-66mm,38mm,table),south:(-66mm,-48mm,table)}
+group topMirror {
+  members bankR sproutsR leavesR
+  mirror yes
+}
+component Garland(ink) {
+  joineryA = spline(1.72mm,(-25mm,-20mm,0.8mm),(-17mm,-27mm,0.8mm),(-5mm,-31mm,0.8mm),(9mm,-31.5mm,0.8mm),(24mm,-30mm,0.8mm),(37mm,-26mm,0.8mm),(47mm,-21mm,0.8mm)) |> color(ink)
+  joineryB = spline(1.64mm,(34mm,32mm,0.78mm),(36.5mm,23mm,0.78mm),(42mm,14mm,0.78mm),(50mm,8mm,0.78mm),(58mm,9mm,0.78mm),(61mm,15mm,0.78mm),(57mm,22mm,0.78mm)) |> color(ink)
+  topFlower = loft((0mm,@floret(5mm,1.4mm)),(1mm,@floret(5.5mm,1.54mm)),(2.4mm,@floret(2.6mm,0.7mm))) |> at(46mm,27mm,0mm) |> color(ink)
+  bottomFlower = loft((0mm,@floret(4.75mm,1.41mm)),(1mm,@floret(5.14mm,1.53mm)),(2.4mm,@floret(2.21mm,0.51mm))) |> at(38mm,-28mm,0mm) |> color(ink)
+  outerFlower = loft((0mm,@floret(4.64mm,1.4mm)),(1mm,@floret(5.17mm,1.51mm)),(2.4mm,@floret(2.1mm,0.62mm))) |> at(-60mm,-11mm,0mm) |> color(ink)
+  sprigA = loft((0mm,@spray(-0.54mm,0.34mm)),(1.04mm,@spray(-0.65mm,0.41mm)),(2.1mm,@spray(-0.4mm,0.25mm))) |> at(58mm,38mm,0mm) |> color(#FFF0BD)
+  sprigB = loft((0mm,@spray(0.31mm,-0.52mm)),(1.04mm,@spray(0.38mm,-0.64mm)),(2.1mm,@spray(0.24mm,-0.4mm))) |> at(33mm,12mm,0mm) |> color(#FFF0BD)
+  sprigC = loft((0mm,@spray(-0.5mm,0.37mm)),(1.04mm,@spray(-0.62mm,0.45mm)),(2.1mm,@spray(-0.4mm,0.29mm))) |> at(57mm,14mm,0mm) |> color(#FFF0BD)
+  sprigD = loft((0mm,@spray(0.17mm,-0.61mm)),(1.04mm,@spray(0.2mm,-0.72mm)),(2.1mm,@spray(0.12mm,-0.44mm))) |> at(37mm,38mm,0mm) |> color(#FFF0BD)
+  sprigE = loft((0mm,@spray(-0.19mm,-0.56mm)),(1.04mm,@spray(-0.23mm,-0.67mm)),(2.1mm,@spray(-0.14mm,-0.41mm))) |> at(8mm,-27mm,0mm) |> color(#FFF0BD)
+  sprigF = loft((0mm,@spray(0.22mm,-0.52mm)),(1.04mm,@spray(0.27mm,-0.61mm)),(2.1mm,@spray(0.17mm,-0.38mm))) |> at(-48mm,-28mm,0mm) |> color(#FFF0BD)
+  sprigG = loft((0mm,@spray(0.5mm,0.37mm)),(1.04mm,@spray(0.58mm,0.42mm)),(2.1mm,@spray(0.38mm,0.28mm))) |> at(-58mm,28mm,0mm) |> color(#FFF0BD)
+  sprigH = loft((0mm,@spray(-0.36mm,0.47mm)),(1.04mm,@spray(-0.43mm,0.55mm)),(2.1mm,@spray(-0.27mm,0.35mm))) |> at(-55mm,1mm,0mm) |> color(#FFF0BD)
+  sprigI = loft((0mm,@spray(0.14mm,0.55mm)),(1.04mm,@spray(0.17mm,0.66mm)),(2.1mm,@spray(0.1mm,0.42mm))) |> at(-16mm,39mm,0mm) |> color(#FFF0BD)
+  tendrilA = extrude(-0.08mm,1.28mm,@turn(-8mm,-6mm,-1.13mm)) |> at(27mm,34mm,0mm) |> color(ink)
+  tendrilB = extrude(-0.08mm,1.28mm,@turn(6mm,6mm,1.1mm)) |> at(57mm,-24mm,0mm) |> color(ink)
+  tendrilC = extrude(-0.08mm,1.28mm,@turn(-7mm,-6mm,-1.05mm)) |> at(56mm,35mm,0mm) |> color(ink)
+  tendrilD = extrude(-0.08mm,1.28mm,@turn(5.6mm,5.2mm,0.95mm)) |> at(-60mm,-20mm,0mm) |> color(ink)
+  roseA = loft((0mm,@floret(4.1mm,1.41mm)),(0.91mm,@floret(4.4mm,1.5mm)),(2.1mm,@floret(1.65mm,0.64mm))) |> at(-36mm,-1mm,0mm) |> color(ink)
+  roseB = loft((0mm,@floret(4.1mm,1.41mm)),(0.91mm,@floret(4.4mm,1.5mm)),(2.1mm,@floret(1.65mm,0.64mm))) |> at(-15mm,33mm,0mm) |> color(ink)
+  roseC = loft((0mm,@floret(4.1mm,1.41mm)),(0.91mm,@floret(4.4mm,1.5mm)),(2.1mm,@floret(1.65mm,0.64mm))) |> at(26mm,35mm,0mm) |> color(ink)
+  roseD = loft((0mm,@floret(4.1mm,1.41mm)),(0.91mm,@floret(4.4mm,1.5mm)),(2.1mm,@floret(1.65mm,0.64mm))) |> at(45mm,-4mm,0mm) |> color(ink)
+  roseE = loft((0mm,@floret(4.1mm,1.41mm)),(0.91mm,@floret(4.4mm,1.5mm)),(2.1mm,@floret(1.65mm,0.64mm))) |> at(55mm,-12mm,0mm) |> color(ink)
+  roseF = loft((0mm,@floret(4.1mm,1.41mm)),(0.91mm,@floret(4.4mm,1.5mm)),(2.1mm,@floret(1.65mm,0.64mm))) |> at(0mm,-21mm,0mm) |> color(ink)
+  roseG = loft((0mm,@floret(4.1mm,1.41mm)),(0.91mm,@floret(4.4mm,1.5mm)),(2.1mm,@floret(1.65mm,0.64mm))) |> at(-33mm,17mm,0mm) |> color(ink)
+  vine = spline(1.71mm,(23mm,33mm,0.81mm),(37mm,38mm,0.81mm),(50mm,34mm,0.81mm),(56mm,24mm,0.81mm),(54mm,14mm,0.81mm),(46mm,8mm,0.81mm),(38mm,11mm,0.81mm),(35mm,18mm,0.81mm),(39mm,23mm,0.81mm)) |> color(ink)
+  shoot = extrude(-0.08mm,1.37mm,@turn(8.7mm,8.7mm,1.35mm)) |> at(46mm,26mm,0mm) |> color(ink)
+  leaf = loft((0mm,@spray(-0.51mm,-0.33mm)),(0.8mm,@spray(-0.57mm,-0.38mm)),(1.8mm,@spray(-0.33mm,-0.22mm))) |> at(36mm,34mm,0mm) |> color(ink)
+}
+instances topRoses = Garland(#F9E2A6) at {north:(-66mm,38mm,table),south:(-66mm,-48mm,table)}
+instances topRosesR = Garland(#F9E2A6) at {north:(-66mm,38mm,table),south:(-66mm,-48mm,table)}
+group topFlowers {
+  members topRosesR
+  mirror yes
+}
+
+profile strap(l) = [(0mm,-3.1mm),(l-29mm,-3.1mm),(l-22mm,-5.2mm),(l-11mm,-3.3mm),(l-6mm,-3.3mm),(l-4mm,-6.8mm),(l,-6.8mm),
+  (l,6.8mm),(l-4mm,6.8mm),(l-6mm,3.3mm),(l-11mm,3.3mm),(l-22mm,5.2mm),(l-29mm,3.1mm),(0mm,3.1mm)]
+component Arm(l) {
+  palmette = loft((0mm,@spray(0mm,-0.39mm)),(0.5mm,@spray(0mm,-0.41mm)),(1.03mm,@spray(0mm,-0.27mm))) |> at(l-71mm,0mm,2.34mm) |> color(#83765F)
+  chisel = loft((0mm,@spray(0mm,0.36mm)),(0.51mm,@spray(0mm,0.4mm)),(1.04mm,@spray(0mm,0.26mm))) |> at(l-49mm,0mm,2.34mm) |> color(#83765F)
+  tongue = extrude(0mm,2.42mm,@strap(l)) |> color(#39342E)
+  stripeL = box(l-4mm,0.75mm,0.81mm) |> round(0.34mm) |> at(l/2,-2.45mm,2.25mm) |> color(#94846A)
+  stripeR = box(l-4mm,0.75mm,0.81mm) |> round(0.34mm) |> at(l/2,2.45mm,2.25mm) |> color(#94846A)
+  ridge = box(l-3mm,1.34mm,0.78mm) |> round(0.35mm) |> at(l/2,0mm,2.28mm) |> color(#615746)
+  pip = revolve(solid,mm,(2.8,0),(2.7,0.9),(2.2,1.27),(1.1,1.55)) |> at(l-4.7mm,0mm,2.2mm) |> color(#B6A689)
+  bud = loft((0mm,@sprout(2.8mm)),(0.83mm,@sprout(3.25mm)),(1.55mm,@sprout(1.16mm))) |> at(l-22mm,0mm,2.3mm) |> color(#94846A)
+  pearl = extrude(2.4mm,3.4mm,@turn(3.9mm,2.9mm,0.7mm)) |> at(l-30mm,0mm,0mm) |> color(#83765F)
+  point = extrude(2.4mm,3.4mm,@turn(-3.9mm,-2.9mm,-0.7mm)) |> at(l-14mm,0mm,0mm) |> color(#83765F)
+}
+instances barX = Arm(143mm) at ring(z,2)
+instances barY = Arm(94mm) at ring(z,2)
+group crossBrace {
+  members barY
+  rotate 0deg 0deg 90deg
+}
+group cross {
+  members barX crossBrace
+  at 0mm 0mm table
+}
+profile diamond(s) = [(0mm,-s*28),(s*8,-s*25),(s*13,-s*24),
+  cubic((s*19,-s*17),(s*24,-s*9),(s*36,-s*4),160um),
+  (s*36,s*4),cubic((s*24,s*10),(s*19,s*15),(s*13,s*24),160um),
+  (s*8,s*25),(0mm,s*28),(-s*8,s*25),(-s*13,s*24),
+  cubic((-s*19,s*15),(-s*24,s*10),(-s*36,s*4),160um),
+  (-s*36,-s*4),cubic((-s*24,-s*9),(-s*19,-s*17),(-s*13,-s*24),160um),
+  (-s*8,-s*25)]
+part bossPlate = extrude(0mm,3.5mm,@diamond(1mm)) |> at(0mm,0mm,table) |> color(#94846A)
+part centerPlate = extrude(3.34mm,4.17mm,@diamond(0.952mm)) |> at(0mm,0mm,table) |> color(#39342E)
+instances topChase = Chase(#94846A) at ring(z,2)
+group chasedPlate {
+  members topChase
+  at 0mm 0mm table+4.1mm
+}
+instances topFleur = Blossom(#83765F) at (0mm,0mm,table+4.12mm)
+instances cornersFleur = Button(#A28D69) at {a:(0mm,-21mm,table+4.06mm),b:(0mm,21mm,table+4.06mm),c:(29mm,0mm,table+4.06mm),d:(-29mm,0mm,table+4.06mm)}
+
+profile plate(s) = [(-s*23,-s*23),(-s*9,-s*20),(s*3,-s*22),
+  cubic((s*11,-s*25),(s*15,-s*21),(s*23,-s*21),120um),
+  (s*23,s*21),(s*21,s*23),(-s*21,s*23),
+  cubic((-s*19,s*14),(-s*23,s*9),(-s*22,0mm),120um),
+  (-s*20,-s*8)]
+component CornerPlate(ink) {
+  stemA = extrude(3.32mm,4.09mm,@turn(5mm,5mm,0.87mm)) |> at(0mm,12mm,0mm) |> color(#94846A)
+  stemB = extrude(3.32mm,4.09mm,@turn(-5mm,-5mm,-0.87mm)) |> at(0mm,-12mm,0mm) |> color(#94846A)
+  stemC = extrude(3.32mm,4.09mm,@turn(5mm,5mm,0.87mm)) |> at(-13mm,-13mm,0mm) |> color(#94846A)
+  stemD = extrude(3.32mm,4.09mm,@turn(-5mm,-5mm,-0.87mm)) |> at(13mm,13mm,0mm) |> color(#94846A)
+  budA = loft((0mm,@spray(-0.34mm,-0.24mm)),(0.61mm,@spray(-0.4mm,-0.28mm)),(1.25mm,@spray(-0.25mm,-0.18mm))) |> at(-13mm,6mm,3.33mm) |> color(#A28D69)
+  budB = loft((0mm,@spray(0.34mm,0.24mm)),(0.61mm,@spray(0.4mm,0.28mm)),(1.25mm,@spray(0.25mm,0.18mm))) |> at(13mm,-6mm,3.33mm) |> color(#A28D69)
+  budC = loft((0mm,@spray(0.31mm,-0.24mm)),(0.61mm,@spray(0.37mm,-0.28mm)),(1.25mm,@spray(0.22mm,-0.18mm))) |> at(7mm,11.5mm,3.33mm) |> color(#B6A689)
+  budD = loft((0mm,@spray(-0.31mm,0.24mm)),(0.61mm,@spray(-0.37mm,0.28mm)),(1.25mm,@spray(-0.22mm,0.18mm))) |> at(-7mm,-11.5mm,3.33mm) |> color(#B6A689)
+  pearlA = revolve(solid,mm,(1.2,0),(1.3,0.63),(0.7,1.29)) |> at(12mm,-11mm,3.36mm) |> color(#C9B895)
+  pearlB = revolve(solid,mm,(1.2,0),(1.3,0.63),(0.7,1.29)) |> at(-12mm,11mm,3.36mm) |> color(#C9B895)
+  center = loft((0mm,@rose(3.5mm,1.2mm)),(0.8mm,@rose(3.8mm,1.35mm)),(1.74mm,@rose(1.62mm,0.33mm))) |> at(0mm,0mm,3.3mm) |> color(#83765F)
+  surround = extrude(0mm,2.66mm,@plate(1mm)) |> color(#94846A)
+  field = extrude(2.45mm,3.35mm,@plate(0.953mm)) |> color(ink)
+  borderX = box(40mm,0.65mm,0.8mm) |> round(0.29mm) |> at(0mm,20.5mm,3.15mm) |> color(#A28D69)
+  borderY = box(0.65mm,40mm,0.8mm) |> round(0.29mm) |> at(20.5mm,0mm,3.15mm) |> color(#A28D69)
+  main = extrude(3.29mm,4.24mm,@turn(13mm,12mm,1.02mm)) |> at(-6mm,-5mm,0mm) |> color(#94846A)
+  inner = extrude(3.29mm,4.31mm,@turn(-12mm,-12mm,-1.16mm)) |> at(6mm,6mm,0mm) |> color(#A28D69)
+  left = extrude(3.29mm,4.14mm,@turn(-7.5mm,-7.5mm,-0.9mm)) |> at(-11mm,12mm,0mm) |> color(#83765F)
+  right = extrude(3.29mm,4.14mm,@turn(7.5mm,7.5mm,0.9mm)) |> at(12mm,-10mm,0mm) |> color(#83765F)
+  topLeft = extrude(3.29mm,4.13mm,@turn(6mm,6mm,0.92mm)) |> at(-14mm,1mm,0mm) |> color(#83765F)
+  bottomRight = extrude(3.29mm,4.13mm,@turn(-6mm,-6mm,-0.92mm)) |> at(14mm,0mm,0mm) |> color(#83765F)
+  flowerA = loft((0mm,@floret(4mm,1.45mm)),(0.74mm,@floret(4.35mm,1.47mm)),(1.38mm,@floret(1.65mm,0.51mm))) |> at(-6mm,-5mm,3.32mm) |> color(#83765F)
+  flowerB = loft((0mm,@floret(4mm,1.45mm)),(0.74mm,@floret(4.35mm,1.47mm)),(1.38mm,@floret(1.65mm,0.51mm))) |> at(6mm,6mm,3.32mm) |> color(#83765F)
+  leafA = loft((0mm,@spray(0.51mm,0.37mm)),(0.61mm,@spray(0.55mm,0.4mm)),(1.29mm,@spray(0.33mm,0.24mm))) |> at(-3mm,9mm,3.32mm) |> color(#94846A)
+  leafB = loft((0mm,@spray(-0.51mm,-0.37mm)),(0.61mm,@spray(-0.55mm,-0.4mm)),(1.29mm,@spray(-0.33mm,-0.24mm))) |> at(3mm,-9mm,3.32mm) |> color(#94846A)
+  tackA = revolve(solid,mm,(1.48,0),(1.56,0.47),(1.27,1.09),(0.69,1.34)) |> at(17.5mm,17.5mm,3.32mm) |> color(#C9B895)
+  tackB = revolve(solid,mm,(1.48,0),(1.56,0.47),(1.27,1.09),(0.69,1.34)) |> at(-17.5mm,-17.5mm,3.32mm) |> color(#C9B895)
+}
+instances cornerA = CornerPlate(#39342E) at (118mm,69mm,table)
+instances cornerB = CornerPlate(#39342E) at (118mm,69mm,table)
+instances cornerC = CornerPlate(#39342E) at (118mm,69mm,table)
+instances cornerD = CornerPlate(#39342E) at (118mm,69mm,table)
+group reverseB {
+  members cornerB
+  rotate 0deg 0deg 180deg
+}
+group reverseC {
+  members cornerC
+  mirror yes
+}
+group reverseD {
+  members cornerD
+  mirror yes
+  rotate 0deg 0deg 180deg
+}
+
+// Low relief growing between the larger branches. Short curled sprays are
+// rotated by their own stem directions and connect the flower heads to the vine.
+profile leaflet(u,v) = [
+  (0mm,0mm),(u*2-v*4,v*2+u*4),(u*6-v*6,v*6+u*6),(u*8-v*10,v*8+u*10),
+  (u*4-v*9,v*4+u*9),(u*3-v*8,v*3+u*8),(u*5-v*12,v*5+u*12),
+  (u*4-v*16,v*4+u*16),(u*2-v*15,v*2+u*15),(u-v*11,v+u*11),
+  (-v*15,u*15),(-u*2-v*18,-v*2+u*18),(-u*6-v*19,-v*6+u*19),
+  (-u*4-v*16,-v*4+u*16),(-u-v*12,-v+u*12),(-u*4-v*14,-v*4+u*14),
+  (-u*7-v*13,-v*7+u*13),(-u*4-v*10,-v*4+u*10),(-u*2-v*10,-v*2+u*10),
+  (-u*4-v*8,-v*4+u*8),(-u*5-v*5,-v*5+u*5),(-u*2-v*6,-v*2+u*6),
+  (-v*8,u*8),(-v*5,u*5),(-u-v*2,-v+u*2)]
+component GroundLeaves(ink) {
+  pearlA = loft((0mm,@sprout(1.94mm)),(0.88mm,@sprout(2.13mm)),(1.78mm,@sprout(0.71mm))) |> at(-52mm,23.8mm,0mm) |> color(ink)
+  pearlB = loft((0mm,@sprout(1.88mm)),(0.84mm,@sprout(2.1mm)),(1.86mm,@sprout(0.85mm))) |> at(-28.7mm,21mm,0mm) |> color(ink)
+  pearlC = loft((0mm,@sprout(2.1mm)),(0.97mm,@sprout(2.34mm)),(1.89mm,@sprout(0.96mm))) |> at(-49.7mm,-8.35mm,0mm) |> color(ink)
+  pearlD = loft((0mm,@sprout(1.86mm)),(0.84mm,@sprout(2mm)),(1.79mm,@sprout(0.85mm))) |> at(-36.3mm,-16.5mm,0mm) |> color(ink)
+  pearlE = loft((0mm,@sprout(1.84mm)),(0.81mm,@sprout(2.05mm)),(1.76mm,@sprout(0.81mm))) |> at(31.5mm,8.2mm,0mm) |> color(ink)
+  pearlF = loft((0mm,@sprout(1.84mm)),(0.81mm,@sprout(2.05mm)),(1.76mm,@sprout(0.81mm))) |> at(12.7mm,23.8mm,0mm) |> color(ink)
+  twistA = loft((0mm,@leaflet(-0.47mm,0.22mm)),(1mm,@leaflet(-0.52mm,0.24mm)),(2mm,@leaflet(-0.33mm,0.15mm))) |> at(-27mm,3mm,0mm) |> color(ink)
+  twistB = loft((0mm,@leaflet(0.16mm,-0.44mm)),(1mm,@leaflet(0.19mm,-0.52mm)),(2mm,@leaflet(0.12mm,-0.33mm))) |> at(-45mm,-25mm,0mm) |> color(ink)
+  twistC = loft((0mm,@leaflet(-0.41mm,-0.31mm)),(1mm,@leaflet(-0.48mm,-0.36mm)),(2mm,@leaflet(-0.32mm,-0.24mm))) |> at(33mm,-5mm,0mm) |> color(ink)
+  twistD = loft((0mm,@leaflet(-0.3mm,0.42mm)),(1mm,@leaflet(-0.35mm,0.49mm)),(2mm,@leaflet(-0.21mm,0.29mm))) |> at(1mm,33mm,0mm) |> color(ink)
+  twistE = loft((0mm,@leaflet(0.4mm,-0.32mm)),(1mm,@leaflet(0.47mm,-0.37mm)),(2mm,@leaflet(0.3mm,-0.24mm))) |> at(-16mm,4mm,0mm) |> color(ink)
+  twistF = loft((0mm,@leaflet(-0.26mm,-0.45mm)),(1mm,@leaflet(-0.31mm,-0.54mm)),(2mm,@leaflet(-0.19mm,-0.33mm))) |> at(16mm,34mm,0mm) |> color(ink)
+  fernA = loft((0mm,@leaflet(-0.34mm,0.33mm)),(0.77mm,@leaflet(-0.36mm,0.35mm)),(1.62mm,@leaflet(-0.25mm,0.24mm))) |> at(-48mm,13mm,0mm) |> color(ink)
+  fernB = loft((0mm,@leaflet(0.42mm,-0.24mm)),(0.67mm,@leaflet(0.5mm,-0.28mm)),(1.6mm,@leaflet(0.33mm,-0.18mm))) |> at(-46mm,15mm,0mm) |> color(ink)
+  fernC = loft((0mm,@leaflet(0.42mm,-0.1mm)),(0.7mm,@leaflet(0.46mm,-0.11mm)),(1.75mm,@leaflet(0.31mm,-0.07mm))) |> at(-42mm,0mm,0mm) |> color(ink)
+  fernD = loft((0mm,@leaflet(-0.22mm,-0.42mm)),(0.7mm,@leaflet(-0.24mm,-0.46mm)),(1.75mm,@leaflet(-0.15mm,-0.29mm))) |> at(-57mm,-1mm,0mm) |> color(ink)
+  fernE = loft((0mm,@leaflet(-0.19mm,0.35mm)),(0.7mm,@leaflet(-0.22mm,0.4mm)),(1.75mm,@leaflet(-0.14mm,0.25mm))) |> at(-37mm,-12mm,0mm) |> color(ink)
+  fernF = loft((0mm,@leaflet(-0.34mm,-0.25mm)),(0.7mm,@leaflet(-0.4mm,-0.29mm)),(1.75mm,@leaflet(-0.26mm,-0.19mm))) |> at(-49mm,-18mm,0mm) |> color(ink)
+  fernG = loft((0mm,@leaflet(0.41mm,0.21mm)),(0.7mm,@leaflet(0.46mm,0.24mm)),(1.75mm,@leaflet(0.29mm,0.15mm))) |> at(-56mm,-21mm,0mm) |> color(ink)
+  fernH = loft((0mm,@leaflet(-0.31mm,0.33mm)),(0.7mm,@leaflet(-0.35mm,0.38mm)),(1.75mm,@leaflet(-0.22mm,0.24mm))) |> at(-8mm,-7mm,0mm) |> color(ink)
+  fernI = loft((0mm,@leaflet(0.42mm,0.1mm)),(0.7mm,@leaflet(0.48mm,0.12mm)),(1.75mm,@leaflet(0.32mm,0.08mm))) |> at(-23mm,-11mm,0mm) |> color(ink)
+  fernJ = loft((0mm,@leaflet(-0.18mm,0.44mm)),(0.7mm,@leaflet(-0.2mm,0.49mm)),(1.75mm,@leaflet(-0.13mm,0.32mm))) |> at(-11mm,1mm,0mm) |> color(ink)
+  fernK = loft((0mm,@leaflet(0.15mm,-0.4mm)),(0.7mm,@leaflet(0.17mm,-0.45mm)),(1.75mm,@leaflet(0.11mm,-0.29mm))) |> at(1mm,-11mm,0mm) |> color(ink)
+  fernL = loft((0mm,@leaflet(-0.41mm,0.2mm)),(0.7mm,@leaflet(-0.46mm,0.22mm)),(1.75mm,@leaflet(-0.29mm,0.14mm))) |> at(12mm,3mm,0mm) |> color(ink)
+  fernM = loft((0mm,@leaflet(0.41mm,0.12mm)),(0.7mm,@leaflet(0.47mm,0.14mm)),(1.75mm,@leaflet(0.31mm,0.09mm))) |> at(-6mm,28mm,0mm) |> color(ink)
+  fernN = loft((0mm,@leaflet(0.11mm,-0.38mm)),(0.7mm,@leaflet(0.13mm,-0.44mm)),(1.75mm,@leaflet(0.09mm,-0.3mm))) |> at(-14mm,22mm,0mm) |> color(ink)
+  fernO = loft((0mm,@leaflet(-0.26mm,0.31mm)),(0.7mm,@leaflet(-0.31mm,0.37mm)),(1.75mm,@leaflet(-0.21mm,0.25mm))) |> at(15mm,26mm,0mm) |> color(ink)
+  fernP = loft((0mm,@leaflet(-0.18mm,-0.48mm)),(0.7mm,@leaflet(-0.21mm,-0.55mm)),(1.75mm,@leaflet(-0.14mm,-0.36mm))) |> at(23mm,30mm,0mm) |> color(ink)
+  fernQ = loft((0mm,@leaflet(0.28mm,-0.43mm)),(0.7mm,@leaflet(0.31mm,-0.48mm)),(1.75mm,@leaflet(0.2mm,-0.31mm))) |> at(10mm,12mm,0mm) |> color(ink)
+  fernR = loft((0mm,@leaflet(-0.34mm,0.28mm)),(0.7mm,@leaflet(-0.39mm,0.32mm)),(1.75mm,@leaflet(-0.26mm,0.21mm))) |> at(33mm,11mm,0mm) |> color(ink)
+  fernS = loft((0mm,@leaflet(0.53mm,-0.13mm)),(0.7mm,@leaflet(0.58mm,-0.15mm)),(1.75mm,@leaflet(0.4mm,-0.1mm))) |> at(19mm,-11mm,0mm) |> color(ink)
+  fernT = loft((0mm,@leaflet(-0.34mm,-0.31mm)),(0.7mm,@leaflet(-0.39mm,-0.35mm)),(1.75mm,@leaflet(-0.25mm,-0.22mm))) |> at(19mm,-17mm,0mm) |> color(ink)
+  fernU = loft((0mm,@leaflet(0.21mm,-0.47mm)),(0.7mm,@leaflet(0.23mm,-0.52mm)),(1.75mm,@leaflet(0.15mm,-0.34mm))) |> at(36mm,-24mm,0mm) |> color(ink)
+  fernV = loft((0mm,@leaflet(0.41mm,0.22mm)),(0.7mm,@leaflet(0.47mm,0.25mm)),(1.75mm,@leaflet(0.3mm,0.16mm))) |> at(56mm,-16mm,0mm) |> color(ink)
+  fernW = loft((0mm,@leaflet(-0.46mm,0.06mm)),(0.7mm,@leaflet(-0.53mm,0.07mm)),(1.75mm,@leaflet(-0.35mm,0.05mm))) |> at(59mm,-17mm,0mm) |> color(ink)
+  fernX = loft((0mm,@leaflet(0.35mm,0.37mm)),(0.7mm,@leaflet(0.39mm,0.41mm)),(1.75mm,@leaflet(0.26mm,0.27mm))) |> at(-23mm,24mm,0mm) |> color(ink)
+  fernY = loft((0mm,@leaflet(-0.29mm,0.36mm)),(0.7mm,@leaflet(-0.32mm,0.4mm)),(1.75mm,@leaflet(-0.21mm,0.26mm))) |> at(-30mm,15mm,0mm) |> color(ink)
+  fernZ = loft((0mm,@leaflet(0.26mm,0.44mm)),(0.7mm,@leaflet(0.3mm,0.5mm)),(1.75mm,@leaflet(0.2mm,0.33mm))) |> at(-41mm,27mm,0mm) |> color(ink)
+  curlA = extrude(0mm,1.34mm,@turn(5mm,5.5mm,0.82mm)) |> at(-3mm,19mm,0mm) |> color(ink)
+  curlB = extrude(0mm,1.34mm,@turn(-4.5mm,-5mm,-0.81mm)) |> at(-20mm,24mm,0mm) |> color(ink)
+  curlC = extrude(0mm,1.34mm,@turn(5.1mm,5.4mm,0.91mm)) |> at(-32mm,5mm,0mm) |> color(ink)
+  curlD = extrude(0mm,1.34mm,@turn(-5.2mm,-5.4mm,-0.84mm)) |> at(-26mm,-6mm,0mm) |> color(ink)
+  curlE = extrude(0mm,1.34mm,@turn(-4.2mm,-5.65mm,-0.74mm)) |> at(-54mm,13mm,0mm) |> color(ink)
+  curlF = extrude(0mm,1.34mm,@turn(-5mm,-4.65mm,-0.86mm)) |> at(23mm,-8mm,0mm) |> color(ink)
+  curlG = extrude(0mm,1.34mm,@turn(5.2mm,4.85mm,0.85mm)) |> at(32mm,-23mm,0mm) |> color(ink)
+  curlH = extrude(0mm,1.34mm,@turn(4.8mm,4.85mm,0.82mm)) |> at(53mm,-25mm,0mm) |> color(ink)
+  curlI = extrude(0mm,1.34mm,@turn(-4.35mm,-6mm,-0.81mm)) |> at(-13mm,-18mm,0mm) |> color(ink)
+  tipA = loft((0mm,@sprout(2.5mm)),(1.55mm,@sprout(1.65mm))) |> at(-35mm,10mm,0mm) |> color(#FFF0BD)
+  tipB = loft((0mm,@sprout(2.2mm)),(1.55mm,@sprout(1.4mm))) |> at(-31mm,34mm,0mm) |> color(#FFF0BD)
+  tipC = loft((0mm,@sprout(2.5mm)),(1.55mm,@sprout(1.65mm))) |> at(-20mm,-4mm,0mm) |> color(#FFF0BD)
+  tipD = loft((0mm,@sprout(2.3mm)),(1.55mm,@sprout(1.35mm))) |> at(-13mm,32mm,0mm) |> color(#FFF0BD)
+  tipE = loft((0mm,@sprout(2.1mm)),(1.55mm,@sprout(1.4mm))) |> at(-8mm,12mm,0mm) |> color(#FFF0BD)
+  tipF = loft((0mm,@sprout(2.4mm)),(1.55mm,@sprout(1.5mm))) |> at(7mm,9mm,0mm) |> color(#FFF0BD)
+  tipG = loft((0mm,@sprout(2.1mm)),(1.55mm,@sprout(1.65mm))) |> at(31mm,18mm,0mm) |> color(#FFF0BD)
+  tipH = loft((0mm,@sprout(2.5mm)),(1.55mm,@sprout(1.65mm))) |> at(31mm,-8mm,0mm) |> color(#FFF0BD)
+  tipI = loft((0mm,@sprout(2.1mm)),(1.55mm,@sprout(1.3mm))) |> at(3mm,-26mm,0mm) |> color(#FFF0BD)
+  tipJ = loft((0mm,@sprout(2.3mm)),(1.55mm,@sprout(1.65mm))) |> at(-45mm,-23mm,0mm) |> color(#FFF0BD)
+}
+instances newFront = GroundLeaves(#F9E2A6) at (-63mm,0mm,0mm)
+instances newFrontR = GroundLeaves(#F9E2A6) at (-63mm,0mm,0mm)
+group newMirror {
+  members newFrontR
+  mirror yes
+}
+group newFrontPanel {
+  members newFront newMirror
+  rotate 90deg 0deg 0deg
+  at 0mm -halfY datum
+}
+instances newBack = GroundLeaves(#F9E2A6) at (-63mm,0mm,0mm)
+instances newBackR = GroundLeaves(#F9E2A6) at (-63mm,0mm,0mm)
+group newMirrorBack {
+  members newBackR
+  mirror yes
+}
+group newBackPanel {
+  members newBack newMirrorBack
+  rotate 90deg 0deg 180deg
+  at 0mm halfY datum
+}
+instances newTop = GroundLeaves(#F9E2A6) at {north:(-66mm,38mm,table),south:(-66mm,-48mm,table)}
+instances newTopR = GroundLeaves(#F9E2A6) at {north:(-66mm,38mm,table),south:(-66mm,-48mm,table)}
+group newLid {
+  members newTopR
+  mirror yes
+}
+
+// A narrow punched line around the lid and flush pins through the metal shoes.
+component BeadedLine(p) {
+  raised = extrude(0.52mm,1.25mm,@comb(p)) |> color(#FFECBD)
+}
+instances longBeads = BeadedLine(2.06mm) at {
+ a:(-127.72mm,87mm,table),b:(0mm,87mm,table),c:(-127.72mm,-88mm,table),d:(0mm,-88mm,table)
+}
+instances endBeads = BeadedLine(2.5mm) at {a:(-77.5mm,135.6mm,table),b:(-77.5mm,-136.6mm,table)}
+group crossedBeads {
+  members endBeads
+  rotate 0deg 0deg 90deg
+}
+component Tack(ink) {
+  head = revolve(solid,mm,(1.28,0),(1.52,0.6),(1.6,1.15),(1.49,1.4),(1.06,1.46),(0.92,1.82),(0.55,2.04)) |> color(ink)
+}
+instances frontShoePins = Tack(#C9B895) at {
+ a:(-10mm,plinth+4.9mm,halfY+3.92mm),b:(10mm,plinth+4.9mm,halfY+3.92mm),
+ c:(-97.3mm,plinth+5.5mm,halfY+3.52mm),d:(97.3mm,plinth+5.5mm,halfY+3.52mm),
+ e:(-138.5mm,plinth+5.5mm,halfY+3.52mm),f:(138.5mm,plinth+5.5mm,halfY+3.52mm),
+ g:(-97.5mm,ledge+7.6mm,halfY+6.76mm),h:(97.5mm,ledge+7.6mm,halfY+6.76mm),
+ i:(-138.5mm,ledge+7.6mm,halfY+6.76mm),j:(138.5mm,ledge+7.6mm,halfY+6.76mm)
+}
+instances endShoePins = Tack(#C9B895) at {
+ a:(-10mm,plinth+4.9mm,halfX+3.92mm),b:(10mm,plinth+4.9mm,halfX+3.92mm),
+ c:(-50.2mm,plinth+5.5mm,halfX+3.52mm),d:(50.2mm,plinth+5.5mm,halfX+3.52mm),
+ e:(-89mm,plinth+5.5mm,halfX+3.52mm),f:(89mm,plinth+5.5mm,halfX+3.52mm),
+ g:(-50.2mm,ledge+7.6mm,halfX+6.76mm),h:(50.2mm,ledge+7.6mm,halfX+6.76mm),
+ i:(-89mm,ledge+7.6mm,halfX+6.76mm),j:(89mm,ledge+7.6mm,halfX+6.76mm)
+}
+instances backShoePins = Tack(#C9B895) at {
+ a:(-10mm,plinth+4.9mm,halfY+3.92mm),b:(10mm,plinth+4.9mm,halfY+3.92mm),
+ c:(-97.3mm,plinth+5.5mm,halfY+3.52mm),d:(97.3mm,plinth+5.5mm,halfY+3.52mm),
+ e:(-138.5mm,plinth+5.5mm,halfY+3.52mm),f:(138.5mm,plinth+5.5mm,halfY+3.52mm),
+ g:(-97.5mm,ledge+7.6mm,halfY+6.76mm),h:(97.5mm,ledge+7.6mm,halfY+6.76mm),
+ i:(-138.5mm,ledge+7.6mm,halfY+6.76mm),j:(138.5mm,ledge+7.6mm,halfY+6.76mm)
+}
+instances farShoePins = Tack(#C9B895) at {
+ a:(-10mm,plinth+4.9mm,halfX+3.92mm),b:(10mm,plinth+4.9mm,halfX+3.92mm),
+ c:(-50.2mm,plinth+5.5mm,halfX+3.52mm),d:(50.2mm,plinth+5.5mm,halfX+3.52mm),
+ e:(-89mm,plinth+5.5mm,halfX+3.52mm),f:(89mm,plinth+5.5mm,halfX+3.52mm),
+ g:(-50.2mm,ledge+7.6mm,halfX+6.76mm),h:(50.2mm,ledge+7.6mm,halfX+6.76mm),
+ i:(-89mm,ledge+7.6mm,halfX+6.76mm),j:(89mm,ledge+7.6mm,halfX+6.76mm)
+}
+group pinFront {
+  members frontShoePins
+  rotate 90deg 0deg 0deg
+}
+group pinEnd {
+  members endShoePins
+  rotate 90deg 0deg -90deg
+}
+group pinBack {
+  members backShoePins
+  rotate 90deg 0deg 180deg
+}
+group pinFar {
+  members farShoePins
+  rotate 90deg 0deg 90deg
+}
+instances topFixings = Tack(#514A40) at {
+ a:(-18.5mm,-83.2mm,table+0.06mm),b:(18.5mm,-83.2mm,table+0.06mm),
+ c:(-18.5mm,83.2mm,table+0.06mm),d:(18.5mm,83.2mm,table+0.06mm),
+ e:(-133.6mm,18mm,table+0.15mm),f:(-133.6mm,-18mm,table+0.15mm),
+ g:(133.6mm,18mm,table+0.15mm),h:(133.6mm,-18mm,table+0.15mm)
+}
+instances keyFasteners = Tack(#514A40) at {
+  a:(-28.55mm,75.2mm,halfY),b:(28.55mm,75.2mm,halfY),c:(-28mm,111mm,halfY),d:(28mm,111mm,halfY)
+}
+group keyPins {
+  members keyFasteners
+  rotate 90deg 0deg 0deg
+}

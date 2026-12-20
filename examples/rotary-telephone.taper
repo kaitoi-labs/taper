@@ -1,0 +1,273 @@
+// Upright desk set. Y runs back from the toe of the cabinet.
+design Exchange
+param finger = 15.6mm
+param orbit = 34.3mm
+param handleY = 122mm
+param headset = 87.25mm
+param bakeliteLip = 118.5mm
+
+// Flat plinth and four low feet
+component Foot(d) {
+  pad = revolve(solid,mm,(5.6,0),(6.3,0.15),(6.65,0.55),(6.8,1.9),(6.5,d)) |> color(#141316)
+}
+instances pads = Foot(2.25mm) at {lf:(-44mm,14mm,0mm),rf:(44mm,14mm,0mm),lb:(-39mm,127mm,0mm),rb:(39mm,127mm,0mm)}
+profile pan = [(-51mm,2.3mm),(51mm,2.3mm),cubic((54.8mm,2.3mm),(56.2mm,3.5mm),(56mm,8mm),50um),(49.2mm,135mm),cubic((49mm,139mm),(48mm,141mm),(44mm,141mm),50um),(-44mm,141mm),cubic((-48mm,141mm),(-49mm,139mm),(-49.2mm,135mm),50um),(-56mm,8mm),cubic((-56.2mm,3.5mm),(-54.8mm,2.3mm),(-51mm,2.3mm),50um)]
+part plinth = extrude(2.25mm,4.85mm,@pan) |> roll(0.68mm,45um) |> color(#181619)
+
+// Sections in X,-Z. The straight slope is the dial datum.
+profile chest(w,h) = [(-w+2.3mm,-h),(w-2.3mm,-h),(w-1.45mm,-h+0.17mm),(w-0.65mm,-h+0.74mm),(w-0.16mm,-h+1.56mm),(w,-h+2.65mm),(w-0.36mm,-6.4mm),(w-0.52mm,-5.57mm),(w-1mm,-5mm),(w-1.86mm,-4.65mm),(-w+1.86mm,-4.65mm),(-w+1mm,-5mm),(-w+0.52mm,-5.57mm),(-w+0.36mm,-6.4mm),(-w,-h+2.65mm),(-w+0.16mm,-h+1.56mm),(-w+0.65mm,-h+0.74mm),(-w+1.45mm,-h+0.17mm)]
+part cabinet = loft((0mm,@chest(54.4mm,30.8mm)),(0.24mm,@chest(55.86mm,32.05mm)),(0.96mm,@chest(57.16mm,33.4mm)),(2.1mm,@chest(57.96mm,34.52mm)),(3.55mm,@chest(58.2mm,35.58mm)),(8mm,@chest(57.94mm,38.81mm)),(84mm,@chest(51.39mm,94.03mm)),(89.5mm,@chest(50.92mm,98.03mm)),(91mm,@chest(50.83mm,98.65mm)),(95mm,@chest(50.7mm,98.7mm)),(139.5mm,@chest(50.2mm,98.7mm)),(141.3mm,@chest(49.9mm,98.38mm)),(142.7mm,@chest(49mm,97.56mm)),(143.6mm,@chest(47.6mm,96.16mm)),(143.9mm,@chest(45.9mm,94.45mm))) |> color(#211E20)
+group body {
+ members cabinet
+ rotate -90deg 0deg 0deg
+}
+part frame = box(28.6mm,1mm,24.6mm) |> round(0.45mm) |> at(0mm,-0.33mm,5.5mm) |> color(#393336)
+part card = box(26.6mm,0.55mm,22.3mm) |> round(0.2mm) |> at(0mm,-0.83mm,6.65mm) |> color(#242023)
+
+// One-piece concave receiver shelf, raised hooks at front and rear
+profile shelf = [(-50.4mm,96mm),(50.4mm,96mm),(50.4mm,116.9mm),cubic((50.4mm,119.4mm),(49.7mm,120.3mm),(47.1mm,120.3mm),55um),(41.3mm,120.3mm),cubic((38.8mm,120.3mm),(38.4mm,119mm),(37.75mm,116.4mm),55um),cubic((36.2mm,109.7mm),(34.2mm,108mm),(27.5mm,108mm),55um),(-27.5mm,108mm),cubic((-34.2mm,108mm),(-36.2mm,109.7mm),(-37.75mm,116.4mm),55um),cubic((-38.4mm,119mm),(-38.8mm,120.3mm),(-41.3mm,120.3mm),55um),(-47.1mm,120.3mm),cubic((-49.7mm,120.3mm),(-50.4mm,119.4mm),(-50.4mm,116.9mm),55um)]
+part cradle = extrude(0mm,39.5mm,@shelf) |> roll(1.08mm,45um) |> color(#1B1A20)
+group shelfUnit {
+ members cradle
+ rotate 90deg 0deg 0deg
+ at 0mm 129.3mm 0mm
+}
+// X of each plate runs along Y once erected
+profile hook = [(93mm,119mm),(129mm,119mm),(133mm,120.7mm),(140.5mm,121.5mm),(142mm,133.5mm),cubic((142.5mm,138mm),(138.4mm,139.3mm),(136.3mm,135.6mm),55um),(134.8mm,133.3mm),cubic((133.1mm,130.8mm),(131.5mm,130.55mm),(126mm,130.55mm),60um),(118mm,130.55mm),cubic((111mm,130.55mm),(107.6mm,131.6mm),(106mm,135mm),60um),(102.9mm,143.1mm),cubic((101.3mm,147.5mm),(96.2mm,146.5mm),(96.2mm,142.5mm),60um),(96.2mm,129mm)]
+component Saddle(w) {
+  horn = extrude(0mm,w,@hook) |> roll(1mm,40um) |> color(#15151B)
+}
+instances saddles = Saddle(7.2mm) at {left:(0mm,0mm,-47.6mm),right:(0mm,0mm,40.4mm)}
+group forks {
+ members saddles
+ rotate 90deg 0deg 90deg
+}
+component Post(w) {
+  stand = box(w,12mm,22.8mm) |> round(1.5mm) |> color(#1B1A20)
+}
+instances blocks = Post(8.7mm) at {l:(-44mm,134.9mm,98mm),r:(44mm,134.9mm,98mm)}
+
+// Fixed dial bed and vitreous number plate
+part bed = revolve(solid,mm,(42.5,0),(43.8,0.18),(44.7,0.8),(45,1.5),(45,3.2),(44.8,4.1),(44.1,4.6),(42.1,4.8),(42.1,4.1),(40.7,4.1),(40.7,4.4),(15,4.4),(15,5.75)) |> at(0mm,0mm,-0.4mm) |> color(#19171C)
+part enamel = revolve(mm,(16,0),(42.55,0),(42.55,0.76),(16,0.76)) |> at(0mm,0mm,3.95mm) |> color(#EBE2D6)
+length print = 4.71mm
+// Matching two weights of upright sign lettering, dimensions per 100-unit cap
+length large = 10.1mm
+length broad = 97um
+length high = 101um
+length narrow = 75um
+length low = 54um
+profile oneShape(w,h) = [(-w*3,-h*50),(w*11,-h*50),(w*11,h*50),(0mm,h*50),cubic((-w*3,h*40),(-w*10,h*35),(-w*18,h*33),23um),(-w*18,h*20),(-w*3,h*26)]
+profile twoShape(w,h) = [(-w*26,-h*50),(w*26,-h*50),(w*26,-h*36),(-w*9,-h*36),
+ cubic((-w*5,-h*17),(w*26,-h*2),(w*26,h*25),24um),cubic((w*26,h*58),(-w*25,h*62),(-w*26,h*22),24um),(-w*12,h*22),
+ cubic((-w*12,h*43),(w*12,h*42),(w*12,h*24),24um),cubic((w*12,h*3),(-w*26,-h*13),(-w*26,-h*44),24um)]
+profile threeShape(w,h) = [(-w*27,-h*21),cubic((-w*27,-h*61),(w*27,-h*60),(w*27,-h*22),24um),cubic((w*27,-h*8),(w*23,-h*2),(w*15,h*3),24um),
+ cubic((w*22,h*7),(w*25,h*15),(w*25,h*25),24um),cubic((w*25,h*58),(-w*25,h*60),(-w*25,h*23),24um),(-w*11,h*23),
+ cubic((-w*11,h*43),(w*11,h*41),(w*11,h*24),24um),cubic((w*11,h*13),(w*7,h*9),(-w*5,h*9),24um),(-w*5,-h*4),
+ cubic((w*8,-h*4),(w*12,-h*10),(w*12,-h*22),24um),cubic((w*12,-h*41),(-w*12,-h*42),(-w*12,-h*21),24um)]
+profile fourShape(w,h) = [(-w*28,-h*26),(w*4,-h*26),(w*4,-h*50),(w*18,-h*50),(w*18,-h*26),(w*27,-h*26),(w*27,-h*12),(w*18,-h*12),(w*18,h*18),(w*4,h*18),(w*4,-h*12),(-w*13,-h*12),(w*9,h*50),(-w*6,h*50),(-w*28,-h*12)]
+profile fiveShape(w,h) = [(-w*26,-h*22),cubic((-w*26,-h*60),(w*27,-h*61),(w*27,-h*19),24um),
+ cubic((w*27,h*12),(w*9,h*20),(-w*10,h*10),24um),(-w*9,h*36),(w*23,h*36),(w*23,h*50),(-w*22,h*50),(-w*25,-h*4),(-w*12,-h*6),
+ cubic((-w*3,h*7),(w*12,h*5),(w*12,-h*19),24um),cubic((w*12,-h*42),(-w*12,-h*42),(-w*12,-h*22),24um)]
+profile sixShape(w,h) = [(-w*27,-h*12),cubic((-w*27,-h*63),(w*27,-h*61),(w*27,-h*18),23um),cubic((w*27,h*6),(w*10,h*22),(-w*12,h*7),23um),
+ cubic((-w*12,h*42),(w*8,h*44),(w*11,h*26),23um),(w*25,h*26),cubic((w*23,h*58),(-w*27,h*67),(-w*27,h*2),23um)]
+profile sevenShape(w,h) = [(-w*14,-h*50),(w*1,-h*50),cubic((w*2,-h*14),(w*14,h*15),(w*26,h*38),24um),(w*26,h*50),(-w*26,h*50),(-w*26,h*26),(-w*13,h*26),(-w*13,h*36),(w*10,h*36),cubic((-w*5,h*5),(-w*13,-h*23),(-w*14,-h*50),24um)]
+profile eightShape(w,h) = [(-w*27,-h*21),cubic((-w*27,-h*60),(w*27,-h*60),(w*27,-h*21),22um),cubic((w*27,-h*10),(w*23,-h*2),(w*16,h*3),22um),cubic((w*23,h*9),(w*25,h*16),(w*25,h*25),22um),cubic((w*25,h*59),(-w*25,h*59),(-w*25,h*25),22um),cubic((-w*25,h*16),(-w*23,h*9),(-w*16,h*3),22um),cubic((-w*23,-h*2),(-w*27,-h*10),(-w*27,-h*21),22um)]
+profile zeroShape(w,h) = [(-w*27,-h*15),cubic((-w*27,-h*62),(w*27,-h*62),(w*27,-h*15),23um),(w*27,h*15),cubic((w*27,h*62),(-w*27,h*62),(-w*27,h*15),23um)]
+profile ovalHole(w,h,k) = [(cosTurn(w,i,24),k+sinTurn(h,i,24)) for i in range(24)]
+profile zeroHole(w,h) = [(-w*12,-h*15),cubic((-w*12,-h*44),(w*12,-h*44),(w*12,-h*15),23um),(w*12,h*15),cubic((w*12,h*44),(-w*12,h*44),(-w*12,h*15),23um)]
+profile aOne = @oneShape(broad,high)
+profile aTwo = @twoShape(broad,high)
+profile aThree = @threeShape(broad,high)
+profile aFour = @fourShape(broad,high)
+profile aFive = @fiveShape(broad,high)
+profile aSix = @sixShape(broad,high)
+profile aSeven = @sevenShape(broad,high)
+profile aEight = @eightShape(broad,high)
+profile aNine = @sixShape(-broad,-high)
+profile aZero = @zeroShape(broad,high)
+profile aSixHole = @ovalHole(broad*12,high*18,-high*19)
+profile aEightTop = @ovalHole(broad*11,high*14,high*25)
+profile aEightBottom = @ovalHole(broad*12,high*16,-high*21)
+profile aNineHole = @ovalHole(broad*12,high*18,high*19)
+profile aZeroHole = @zeroHole(broad,high)
+profile bOne = @oneShape(narrow,low)
+profile bTwo = @twoShape(narrow,low)
+profile bThree = @threeShape(narrow,low)
+profile bFour = @fourShape(narrow,low)
+profile bFive = @fiveShape(narrow,low)
+profile bSix = @sixShape(narrow,low)
+profile bSeven = @sevenShape(narrow,low)
+profile bEight = @eightShape(narrow,low)
+profile bNine = @sixShape(-narrow,-low)
+profile bZero = @zeroShape(narrow,low)
+profile bSixHole = @ovalHole(narrow*12,low*18,-low*19)
+profile bEightTop = @ovalHole(narrow*11,low*14,low*25)
+profile bEightBottom = @ovalHole(narrow*12,low*16,-low*21)
+profile bNineHole = @ovalHole(narrow*12,low*18,low*19)
+profile bZeroHole = @zeroHole(narrow,low)
+length diagonal = 29.705mm
+length half = orbit/2
+label n1 = text("1",large,0.12mm) |> glyph("1",@aOne) |> at(orbit,0mm,print) |> color(#19171C)
+label n2 = text("2",large,0.12mm) |> glyph("2",@aTwo) |> at(diagonal,half,print) |> color(#19171C)
+label n3 = text("3",large,0.12mm) |> glyph("3",@aThree) |> at(half,diagonal,print) |> color(#19171C)
+label n4 = text("4",large,0.12mm) |> glyph("4",@aFour) |> at(0mm,orbit,print) |> color(#19171C)
+label n5 = text("5",large,0.12mm) |> glyph("5",@aFive) |> at(-half,diagonal,print) |> color(#19171C)
+label n6 = text("6",large,0.12mm) |> glyph("6",@aSix,@aSixHole) |> at(-diagonal,half,print) |> color(#19171C)
+label n7 = text("7",large,0.12mm) |> glyph("7",@aSeven) |> at(-orbit,0mm,print) |> color(#19171C)
+label n8 = text("8",large,0.12mm) |> glyph("8",@aEight,@aEightTop,@aEightBottom) |> at(-diagonal,-half,print) |> color(#19171C)
+label n9 = text("9",large,0.12mm) |> glyph("9",@aNine,@aNineHole) |> at(-half,-diagonal,print) |> color(#19171C)
+label n0 = text("0",large,0.12mm) |> glyph("0",@aZero,@aZeroHole) |> at(0mm,-orbit,print) |> color(#19171C)
+
+part wheel = cylinder(88.6mm,5.5mm)
+  |> one = cutCylinder(-1mm,7mm,orbit,0mm,finger)
+  |> two = cutCylinder(-1mm,7mm,diagonal,half,finger)
+  |> three = cutCylinder(-1mm,7mm,half,diagonal,finger)
+  |> four = cutCylinder(-1mm,7mm,0mm,orbit,finger)
+  |> five = cutCylinder(-1mm,7mm,-half,diagonal,finger)
+  |> six = cutCylinder(-1mm,7mm,-diagonal,half,finger)
+  |> seven = cutCylinder(-1mm,7mm,-orbit,0mm,finger)
+  |> eight = cutCylinder(-1mm,7mm,-diagonal,-half,finger)
+  |> nine = cutCylinder(-1mm,7mm,-half,-diagonal,finger)
+  |> zero = cutCylinder(-1mm,7mm,0mm,-orbit,finger)
+  |> round(1.2mm) |> at(0mm,0mm,5.3mm) |> color(#211E20)
+component Lip(ink) {
+  roll = revolve(mm,(7.66,0),(7.96,0),(8.2,0.33),(8.02,0.46),(7.8,0.46),(7.66,0.36)) |> color(ink)
+}
+instances collars = Lip(#272329) at [(cosTurn(orbit,i,12),sinTurn(orbit,i,12),10.47mm) for i in range(10)]
+part plate = revolve(solid,mm,(20.1,0),(21.25,0.15),(21.8,0.7),(21.85,1.85),(21.54,2.3),(20.75,2.5)) |> at(0mm,0mm,10.72mm) |> color(#19171C)
+part rim = revolve(mm,(20.9,0),(21.55,0),(21.55,0.29),(20.9,0.29)) |> round(0.12mm) |> at(0mm,0mm,13.02mm) |> color(#363033)
+length small = 5.75mm
+length dial = 13.22mm
+label d1 = text("1",small,0.16mm) |> glyph("1",@bOne) |> at(16.4mm,0mm,dial) |> color(#DCD4BE)
+label d2 = text("2",small,0.16mm) |> glyph("2",@bTwo) |> at(14.2mm,8.2mm,dial) |> color(#DCD4BE)
+label d3 = text("3",small,0.16mm) |> glyph("3",@bThree) |> at(8.2mm,14.2mm,dial) |> color(#DCD4BE)
+label d4 = text("4",small,0.16mm) |> glyph("4",@bFour) |> at(0mm,16.4mm,dial) |> color(#DCD4BE)
+label d5 = text("5",small,0.16mm) |> glyph("5",@bFive) |> at(-8.2mm,14.2mm,dial) |> color(#DCD4BE)
+label d6 = text("6",small,0.16mm) |> glyph("6",@bSix,@bSixHole) |> at(-14.2mm,8.2mm,dial) |> color(#DCD4BE)
+label d7 = text("7",small,0.16mm) |> glyph("7",@bSeven) |> at(-16.4mm,0mm,dial) |> color(#DCD4BE)
+label d8 = text("8",small,0.16mm) |> glyph("8",@bEight,@bEightTop,@bEightBottom) |> at(-14.2mm,-8.2mm,dial) |> color(#DCD4BE)
+label d9 = text("9",small,0.16mm) |> glyph("9",@bNine,@bNineHole) |> at(-8.2mm,-14.2mm,dial) |> color(#DCD4BE)
+label d0 = text("0",small,0.16mm) |> glyph("0",@bZero,@bZeroHole) |> at(0mm,-16.4mm,dial) |> color(#DCD4BE)
+profile emblem = [(-2.68mm,2.45mm),(-0.53mm,2.45mm),(-0.53mm,-3.85mm),(0.53mm,-3.85mm),(0.53mm,2.45mm),(2.68mm,2.45mm),(2.68mm,3.45mm),(-2.68mm,3.45mm)]
+part badge = extrude(0mm,0.16mm,@emblem) |> at(11.95mm,-10.8mm,dial) |> color(#DCD4BE)
+part badgeLeft = extrude(0mm,0.16mm,(-2.2mm,-3mm),(-1.44mm,-2.62mm),(-1.44mm,1.72mm),(-2.4mm,1.72mm)) |> at(11.95mm,-10.8mm,dial) |> color(#DCD4BE)
+part badgeRight = extrude(0mm,0.16mm,(1.4mm,-2.6mm),(2.2mm,-3mm),(2.4mm,1.72mm),(1.4mm,1.72mm)) |> at(11.95mm,-10.8mm,dial) |> color(#DCD4BE)
+part washer = cylinder(14mm,1.55mm) |> round(0.67mm) |> at(0mm,0mm,13.15mm) |> color(#252024)
+profile nut(r) = [polar(r,i,6) for i in range(6)]
+part bolt = loft((14.6mm,@nut(4.75mm)),(14.9mm,@nut(5.23mm)),(17.35mm,@nut(5.23mm)),(17.94mm,@nut(4.37mm))) |> color(#D9C49A)
+
+// Fixed, folded stop with curved tip extending over the plate
+profile stopEnd = [(21.5mm,-38.8mm),(29.4mm,-34.05mm),cubic((23.7mm,-30.7mm),(20.65mm,-28.9mm),(17.25mm,-20.8mm),55um),cubic((16.64mm,-19.35mm),(15.5mm,-19.4mm),(14.7mm,-20.7mm),55um),cubic((11.65mm,-25mm),(12mm,-30.35mm),(21.5mm,-38.8mm),55um)]
+part fingerStop = extrude(12.2mm,14.6mm,@stopEnd) |> roll(0.42mm,35um) |> color(#514640)
+part leg = box(9.15mm,3.1mm,14.56mm) |> round(0.7mm) |> at(0mm,-45.25mm,-0.25mm) |> color(#433C39)
+group support {
+ members leg
+ rotate 0deg 0deg 35deg
+}
+part socket = revolve(mm,(3.5,0),(5.2,0),(5.7,0.38),(5.7,1.55),(5.15,2.06),(4.24,2.06),(3.6,1.65)) |> at(41.55mm,-39.6mm,-0.32mm) |> color(#858183)
+part jack = revolve(solid,mm,(3.68,0),(3.68,0.8),(3.44,1.33),(2.95,1.69),(2.35,1.9),(1.15,2.07)) |> at(41.55mm,-39.6mm,-0.09mm) |> color(#0E0C11)
+part buttonRing = cylinder(9.7mm,1.2mm) |> round(0.31mm) |> at(-37.5mm,41.2mm,-0.33mm) |> color(#161419)
+group selector {
+ members bed enamel n1 n2 n3 n4 n5 n6 n7 n8 n9 n0 wheel collars plate rim d1 d2 d3 d4 d5 d6 d7 d8 d9 d0 badge badgeLeft badgeRight washer bolt fingerStop support socket jack buttonRing
+ rotate 36deg 0deg 0deg
+ at 0mm 44.38mm 65.2mm
+}
+part reset = cylinder(7.95mm,22.75mm) |> round(0.79mm) |> at(-37.5mm,77.36mm,85mm) |> color(#D8C9B4)
+
+// The continuous curved grip swells into two circular bell covers.
+// Sections are in depth and height, swept from the left end to the right.
+// d measures the height of the crown, a sets where the return begins.
+profile dome(w,b,d,a) = [
+ (-scale(w,56,100),b),(scale(w,56,100),b),
+ (scale(w,72,100),b+scale(a,2,100)),(scale(w,84,100),b+scale(a,9,100)),(scale(w,92,100),b+scale(a,23,100)),(scale(w,97,100),b+scale(a,44,100)),(scale(w,993,1000),b+scale(a,71,100)),(w,b+a),
+ (scale(w,987,1000),b+a+scale(d-a,19,100)),(scale(w,946,1000),b+a+scale(d-a,38,100)),(scale(w,875,1000),b+a+scale(d-a,56,100)),(scale(w,77,100),b+a+scale(d-a,71,100)),(scale(w,63,100),b+a+scale(d-a,83,100)),(scale(w,45,100),b+a+scale(d-a,92,100)),(scale(w,24,100),b+a+scale(d-a,98,100)),(0mm,b+d),
+ (-scale(w,24,100),b+a+scale(d-a,98,100)),(-scale(w,45,100),b+a+scale(d-a,92,100)),(-scale(w,63,100),b+a+scale(d-a,83,100)),(-scale(w,77,100),b+a+scale(d-a,71,100)),(-scale(w,875,1000),b+a+scale(d-a,56,100)),(-scale(w,946,1000),b+a+scale(d-a,38,100)),(-scale(w,987,1000),b+a+scale(d-a,19,100)),(-w,b+a),
+ (-scale(w,993,1000),b+scale(a,71,100)),(-scale(w,97,100),b+scale(a,44,100)),(-scale(w,92,100),b+scale(a,23,100)),(-scale(w,84,100),b+scale(a,9,100)),(-scale(w,72,100),b+scale(a,2,100))]
+profile core = @dome(17.6mm,132.6mm,18.3mm,7.7mm)
+profile span = @dome(17.4mm,132.05mm,18.09mm,7.7mm)
+profile overHook = @dome(17.3mm,130.55mm,17.5mm,7.6mm)
+profile bend = @dome(17.45mm,129mm,17.85mm,7mm)
+profile neck = @dome(17.73mm,127.4mm,19.04mm,6.25mm)
+profile join = @dome(18.34mm,124.89mm,21.45mm,5.1mm)
+profile heel = @dome(19.45mm,123.26mm,22.65mm,3.73mm)
+profile start = @dome(21.05mm,122.62mm,22.21mm,2.43mm)
+profile shoulder = @dome(25.45mm,121.44mm,18.5mm,1.58mm)
+profile swell = @dome(29.34mm,119.97mm,14.9mm,1.27mm)
+profile cup = @dome(30.96mm,118.1mm,11.45mm,1.1mm)
+profile outside = @dome(29.33mm,116.22mm,8.78mm,1.08mm)
+profile outer = @dome(25.85mm,114.84mm,7.09mm,1mm)
+profile edge = @dome(20.54mm,113.68mm,5.45mm,0.99mm)
+profile last = @dome(13.34mm,112.76mm,3.93mm,0.8mm)
+profile end = @dome(6.98mm,112.34mm,2.6mm,0.68mm)
+profile tip = @dome(1.9mm,112.17mm,1.5mm,0.46mm)
+part receiver = loft((-117.72mm,@tip),(-116.9mm,@end),(-114.7mm,@last),(-110mm,@edge),(-104mm,@outer),(-96.9mm,@outside),(-headset,@cup),(-77.65mm,@swell),(-70.1mm,@shoulder),(-64mm,@start),(-61.7mm,@heel),(-59.35mm,@join),(-56.8mm,@neck),(-53.7mm,@bend),(-44mm,@overHook),(-24mm,@span),(0mm,@core),(24mm,@span),(44mm,@overHook),(53.7mm,@bend),(56.8mm,@neck),(59.35mm,@join),(61.7mm,@heel),(64mm,@start),(70.1mm,@shoulder),(77.65mm,@swell),(headset,@cup),(96.9mm,@outside),(104mm,@outer),(110mm,@edge),(114.7mm,@last),(116.9mm,@end),(117.72mm,@tip)) |> fair(yes) |> cage(1) |> color(#1B1920)
+group handset {
+ members receiver
+ rotate 90deg 0deg 90deg
+ at 0mm handleY 0mm
+}
+component Bell(ink) {
+  shell = revolve(solid,mm,(26.6,0),(27.6,0.2),(28.65,0.79),(29.3,1.82),(29.55,2.8),(30.79,27.4),(30.71,28.05),(30.36,28.45),(30.36,28.77),(31.03,29.02),(31.2,29.5),(31.13,29.95),(30.76,30.29),(30.1,30.48),(28.4,30.63),(22,30.78),(12,30.89)) |> color(ink)
+  seal = revolve(mm,(29,0),(30.62,0),(30.72,0.18),(30.72,0.33),(30.48,0.48),(29,0.48)) |> at(0mm,0mm,28.32mm) |> color(#0B0B0E)
+}
+part voiceShell = revolve(solid,mm,(26.6,0),(27.6,0.2),(28.65,0.79),(29.3,1.82),(29.55,2.8),(30.79,22.4),(30.71,23.05),(30.36,23.45),(30.36,23.77),(31.03,24.02),(31.2,24.5),(31.13,24.95),(30.76,25.29),(30.1,25.48),(28.4,25.63),(22,25.78),(12,25.89)) |> at(0mm,0mm,-25mm) |> color(#1B1920)
+part voiceSeal = revolve(mm,(29,0),(30.62,0),(30.72,0.18),(30.72,0.33),(30.48,0.48),(29,0.48)) |> at(0mm,0mm,-1.68mm) |> color(#0B0B0E)
+instances earShell = Bell(#1B1920) at (0mm,0mm,-30mm)
+part earRim = revolve(mm,(19.35,0),(23.2,0),(25.3,0.45),(27.25,1.7),(27.76,2.8),(27.6,3.75),(26.95,4.23),(18,4.23),(17.6,3.5),(17.8,1.5),(18.4,0.46)) |> at(0mm,0mm,-34.06mm) |> color(#201C21)
+part micRim = revolve(mm,(16.45,0),(17.6,0),(19.8,0.95),(20.7,2.8),(22,4.3),(26.5,5.2),(27.3,6.2),(27.6,6.95),(16.1,6.95),(16.1,1.5)) |> at(0mm,0mm,-31.75mm) |> color(#333033)
+component Grille(d) {
+  back = cylinder(33.3mm,6.2mm) |> at(0mm,0mm,2.95mm) |> color(#0B0B0E)
+  disk = cylinder(35.55mm,3mm)
+    |> middle = cutCylinder(-1mm,4mm,0mm,0mm,d)
+    |> south = cutCylinder(-1mm,4mm,0mm,-6mm,d)
+    |> north = cutCylinder(-1mm,4mm,0mm,6mm,d)
+    |> ne = cutCylinder(-1mm,4mm,5.2mm,3mm,d)
+    |> nw = cutCylinder(-1mm,4mm,-5.2mm,3mm,d)
+    |> sw = cutCylinder(-1mm,4mm,-5.2mm,-3mm,d)
+    |> se = cutCylinder(-1mm,4mm,5.2mm,-3mm,d)
+    |> west = cutCylinder(-1mm,4mm,-11.6mm,0mm,d)
+    |> east = cutCylinder(-1mm,4mm,11.6mm,0mm,d)
+    |> ene = cutCylinder(-1mm,4mm,5.8mm,10mm,d)
+    |> wnw = cutCylinder(-1mm,4mm,-5.8mm,10mm,d)
+    |> wsw = cutCylinder(-1mm,4mm,-5.8mm,-10mm,d)
+    |> ese = cutCylinder(-1mm,4mm,5.8mm,-10mm,d)
+    |> round(0.38mm) |> color(#19171C)
+}
+instances voicePlate = Grille(2.97mm) at (0mm,0mm,-31.1mm)
+instances earPlate = Grille(2.97mm) at (0mm,0mm,-31.5mm)
+group mouthpiece {
+ members voiceShell voicePlate micRim voiceSeal
+ rotate 0deg -11deg 0deg
+ at -headset handleY bakeliteLip
+}
+group earpiece {
+ members earShell earPlate earRim
+ rotate 0deg 11deg 0deg
+ at headset handleY bakeliteLip
+}
+
+// Short cord ends and strain relief
+part cordGrip = revolve(solid,mm,(3.3,0),(3.7,0.48),(3.75,1.5),(3.03,2.6),(2.85,4.7),(2.65,5.05)) |> color(#111015)
+part flex = cylinder(4.6mm,5.2mm) |> at(0mm,0mm,3.8mm) |> color(#17161B)
+group exit {
+ members cordGrip flex
+ rotate 0deg -90deg 0deg
+ at -115.201mm handleY 108.75mm
+}
+part grommet = cylinder(10.3mm,3.5mm) |> round(0.88mm) |> color(#111015)
+part wire = cylinder(4.4mm,13mm) |> at(0mm,0mm,3.45mm) |> color(#17161B)
+group line {
+ members wire grommet
+ rotate -90deg 0deg 0deg
+ at -31mm 143.1mm 13mm
+}
+
+finish resin = surface(2,26,52) |> ior(1.44) |> coat(13) on #211E20 #1B1920 #1B1A20 #15151B #201C21 #19171C #272329
+finish plunger = surface(3,18,45) |> coat(31) on #0E0C11
+finish hexMetal = surface(78,25,23) |> planes on #D9C49A
+finish hardRubber = surface(0,49,44) on #141316 #111015 #17161B
+finish nickel = surface(85,22,47) on #858183
+finish stopMetal = surface(70,35,50) on #433C39 #514640 #333033
+finish enamelWhite = surface(0,37,38) on #EBE2D6 #D8C9B4 #DCD4BE
+finish fallback = surface(7,33,42) on *

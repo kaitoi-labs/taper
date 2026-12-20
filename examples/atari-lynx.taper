@@ -1,0 +1,214 @@
+// Handheld. Units mm. The straight front of the central chassis
+// steps forward below each hand grip. The parting line wraps around both ends.
+design Handheld
+param face = 30mm
+param trim = 31.25mm
+param mask = 34mm
+param opening = 1.18mm
+param padX = -92mm
+profile shell = [
+  (-104mm,-55mm),(-62mm,-52.6mm),(-57mm,-50.6mm),(57mm,-50.6mm),(62mm,-52.6mm),(104mm,-55mm),
+  cubic((116mm,-55.68mm),(122mm,-51mm),(126.8mm,-40mm),0.15mm),
+  cubic((131mm,-30.4mm),(133mm,-16mm),(133mm,0mm),0.15mm),
+  cubic((133mm,16mm),(131mm,30.4mm),(126.8mm,40mm),0.15mm),
+  cubic((122mm,51mm),(116mm,55.68mm),(104mm,55mm),0.15mm),
+  (62mm,52.6mm),(57mm,50.6mm),(-57mm,50.6mm),(-62mm,52.6mm),(-104mm,55mm),
+  cubic((-116mm,55.68mm),(-122mm,51mm),(-126.8mm,40mm),0.15mm),
+  cubic((-131mm,30.4mm),(-133mm,16mm),(-133mm,0mm),0.15mm),
+  cubic((-133mm,-16mm),(-131mm,-30.4mm),(-126.8mm,-40mm),0.15mm),
+  cubic((-122mm,-51mm),(-116mm,-55.68mm),(-104mm,-55mm),0.15mm)]
+part undertray = loft((248mm,95mm,0mm),(254mm,100mm,0.55mm),(262mm,106mm,2.7mm),(270.4mm,112.2mm,7.1mm),(273.7mm,115.4mm,11.5mm),(274mm,115.8mm,12.7mm),(273.65mm,115.45mm,13.05mm))
+  |> outline(@shell) |> fair(yes) |> color(#424146)
+part reveal = loft((271.8mm,113.8mm,13mm),(271.8mm,113.8mm,13.68mm))
+  |> outline(@shell) |> color(#101014)
+part shoulders = loft((273.5mm,115.25mm,13.63mm),(274mm,115.8mm,14mm),(273.95mm,115.7mm,16mm),(273mm,114.7mm,21mm),(270mm,112.7mm,26mm),(268mm,111.5mm,28.3mm),(266mm,110mm,29.2mm))
+  |> outline(@shell) |> fair(yes) |> color(#4C4A50)
+profile skirt = [(56.8mm,-56.2mm),(108mm,-58mm),(114mm,-55mm),(106mm,-49mm),(56.8mm,-49mm)]
+part rightSkirt = extrude(13.71mm,26.8mm,@skirt) |> roll(1mm,0.05mm) |> color(#4C4A50)
+part leftSkirt = extrude(13.71mm,26.8mm,@skirt) |> roll(1mm,0.05mm) |> color(#4C4A50)
+profile sole = [(57.3mm,-56mm),(103mm,-57.8mm),(111mm,-55mm),(101mm,-45mm),(57.3mm,-45mm)]
+part rightSole = extrude(2.05mm,13.01mm,@sole) |> roll(1.95mm,0.07mm) |> color(#424146)
+part leftSole = extrude(2.05mm,13.01mm,@sole) |> roll(1.95mm,0.07mm) |> color(#424146)
+group leftCheek {
+  members leftSkirt leftSole
+  mirror yes
+}
+
+// Fitted deck with speaker window, D pivot and four blind button sockets.
+part top = extrude(29.2mm,face,@shell)
+  |> speaker = cutPrism(27mm,31mm,(84.5mm,-25mm),(118.6mm,23mm))
+  |> axis = cutCylinder(27mm,31mm,padX,0mm,31.2mm)
+  |> upperB = cutCylinder(28.6mm,31mm,93mm,35mm,16.9mm)
+  |> upperA = cutCylinder(28.6mm,31mm,112.5mm,37.5mm,16.9mm)
+  |> lowerB = cutCylinder(28.6mm,31mm,93mm,-35mm,16.9mm)
+  |> lowerA = cutCylinder(28.6mm,31mm,112.5mm,-37.5mm,16.9mm)
+  |> color(#4C4A50)
+part backing = box(34.1mm,48mm,0.1mm) |> at(101.55mm,-1mm,29.2mm) |> color(#070709)
+component GrilleRow(boreSize) {
+  plate = box(34.1mm,3mm,0.7mm)
+    |> a = cutCylinder(-1mm,2mm,-15.5mm,0mm,boreSize)
+    |> b = cutCylinder(-1mm,2mm,-12.4mm,0mm,boreSize)
+    |> c = cutCylinder(-1mm,2mm,-9.3mm,0mm,boreSize)
+    |> d = cutCylinder(-1mm,2mm,-6.2mm,0mm,boreSize)
+    |> e = cutCylinder(-1mm,2mm,-3.1mm,0mm,boreSize)
+    |> f = cutCylinder(-1mm,2mm,0mm,0mm,boreSize)
+    |> g = cutCylinder(-1mm,2mm,3.1mm,0mm,boreSize)
+    |> h = cutCylinder(-1mm,2mm,6.2mm,0mm,boreSize)
+    |> j = cutCylinder(-1mm,2mm,9.3mm,0mm,boreSize)
+    |> k = cutCylinder(-1mm,2mm,12.4mm,0mm,boreSize)
+    |> l = cutCylinder(-1mm,2mm,15.5mm,0mm,boreSize)
+    |> color(#4C4A50)
+}
+instances grille = GrilleRow(opening) at [(101.55mm,-23.5mm+3mm*i,29.3mm) for i in range(16)]
+component Action(ink) {
+  boot = cylinder(16.78mm,1.4mm) |> color(#09080A)
+  cap = revolve(solid,mm,(7.8,0),(8.03,0.5),(8.03,1.22),(7.87,1.63),(7.1,2.13),(6.03,2.53),(4.35,2.78),(2.6,2.94),(0.7,3))
+    |> at(0mm,0mm,0.9mm) |> color(ink)
+}
+instances action = Action(#16151A) at {
+  northB:(93mm,35mm,28.6mm),northA:(112.5mm,37.5mm,28.6mm),
+  southB:(93mm,-35mm,28.6mm),southA:(112.5mm,-37.5mm,28.6mm)
+}
+label upA = text("A",2.25mm,0.07mm) |> style(dial) |> at(106.7mm,45.3mm,face) |> color(#FFA915)
+label upB = text("B",2.25mm,0.07mm) |> style(dial) |> at(87.2mm,42.8mm,face) |> color(#FFA915)
+label downA = text("A",2.25mm,0.07mm) |> style(dial) |> at(-106.7mm,45.3mm,face) |> color(#FFA915)
+label downB = text("B",2.25mm,0.07mm) |> style(dial) |> at(-87.2mm,42.8mm,face) |> color(#FFA915)
+group reverse {
+  members downA downB
+  rotate 0deg 0deg 180deg
+}
+
+// Nested fascia, edge break and deep screen seat.
+part deck = box(142.8mm,100.7mm,1.28mm)
+  |> round(0.46mm)
+  |> leftTop = cutCylinder(-1mm,2mm,-53.6mm,44.65mm,2.44mm)
+  |> rightTop = cutCylinder(-1mm,2mm,48.4mm,44.65mm,2.44mm)
+  |> leftBottom = cutCylinder(-1mm,2mm,-53.6mm,-44.65mm,2.44mm)
+  |> rightBottom = cutCylinder(-1mm,2mm,48.4mm,-44.65mm,2.44mm)
+  |> lcd = cutPrism(-1mm,2mm,(-37.7mm,-24.6mm),(32.5mm,24.6mm))
+  |> at(2.6mm,0mm,29.97mm) |> color(#4E4D53)
+component ScrewWell(ink) {
+  lining = cylinder(2.4mm,0.59mm) |> color(ink)
+  screw = cylinder(1.62mm,0.21mm) |> round(0.08mm) |> at(0mm,0mm,0.59mm) |> color(#212024)
+}
+instances fixings = ScrewWell(#08070C) at {
+  nw:(-51mm,44.65mm,face), ne:(51mm,44.65mm,face),
+  sw:(-51mm,-44.65mm,face), se:(51mm,-44.65mm,face)
+}
+profile powerCut = [(-57mm,-12.6mm),(-47mm,-12.6mm),
+  cubic((-44.5mm,-12.6mm),(-43mm,-10.9mm),(-43mm,-8.3mm),0.08mm),
+  (-43mm,8.3mm),cubic((-43mm,10.9mm),(-44.5mm,12.6mm),(-47mm,12.6mm),0.08mm),(-57mm,12.6mm)]
+part bezel = extrude(trim,mask,(-56mm,-41.7mm),(56mm,41.7mm))
+  |> round(0.55mm)
+  |> power = cutPrism(31mm,35mm,@powerCut)
+  |> glass = cutPrism(31mm,35mm,(-35.1mm,-24.6mm),(35.1mm,24.6mm))
+  |> color(#56555B)
+part black = box(80.8mm,73.6mm,0.56mm) |> round(0.14mm)
+  |> glass = cutPrism(-1mm,1mm,(-35.1mm,-24.6mm),(35.1mm,24.6mm))
+  |> at(0mm,0mm,33.55mm) |> color(#0E0D11)
+part innerWall = box(70.18mm,49.18mm,4.1mm)
+  |> window = cutPrism(-1mm,5mm,(-34.2mm,-23.7mm),(34.2mm,23.7mm))
+  |> at(0mm,0mm,face) |> color(#1C1B1F)
+part lip = box(68.4mm,47.4mm,1.75mm)
+  |> view = cutPrism(-1mm,2mm,(-33.65mm,-23.15mm),(33.65mm,23.15mm))
+  |> at(0mm,0mm,face) |> color(#131216)
+part display = box(67.3mm,46.3mm,0.46mm) |> round(0.12mm) |> at(0mm,0mm,face) |> color(#333136)
+
+// Four cardinal lobes radiate from one beveled rocking cross.
+part padFlange = revolve(mm,(15.5,0),(22.5,0),(22.85,0.22),(22.75,0.76),(22.35,1.12),(19.6,1.44),(15.9,1.55),(15.5,1.36))
+  |> at(padX,0mm,face) |> color(#17161A)
+part padSocket = cylinder(31.15mm,2.6mm) |> at(padX,0mm,28.25mm) |> color(#060609)
+part rocker = cylinder(29.72mm,1.65mm) |> round(0.39mm) |> at(padX,0mm,30.77mm) |> color(#202024)
+profile cross = [
+  (-3.7mm,-12.25mm),cubic((-1.5mm,-12.9mm),(1.5mm,-12.9mm),(3.7mm,-12.25mm),0.06mm),
+  (3.7mm,-5.4mm),(5.4mm,-3.7mm),(12.25mm,-3.7mm),
+  cubic((12.9mm,-1.5mm),(12.9mm,1.5mm),(12.25mm,3.7mm),0.06mm),
+  (5.4mm,3.7mm),(3.7mm,5.4mm),(3.7mm,12.25mm),
+  cubic((1.5mm,12.9mm),(-1.5mm,12.9mm),(-3.7mm,12.25mm),0.06mm),
+  (-3.7mm,5.4mm),(-5.4mm,3.7mm),(-12.25mm,3.7mm),
+  cubic((-12.9mm,1.5mm),(-12.9mm,-1.5mm),(-12.25mm,-3.7mm),0.06mm),
+  (-5.4mm,-3.7mm),(-3.7mm,-5.4mm)]
+part nav = extrude(32.2mm,34.9mm,@cross) |> roll(0.56mm,40um) |> at(padX,0mm,0mm) |> color(#19181D)
+component Diagonal(ink) {
+  pip = extrude(0mm,0.33mm,(6.9mm,8.6mm),(8.6mm,6.9mm),(8.85mm,8.85mm)) |> color(ink)
+}
+instances indices = Diagonal(#111013) at ring(z,4)
+group directional {
+  members indices
+  at -92mm 0mm 32.42mm
+}
+
+// Two identity key sets. Shallow satin rubber above a low black seat.
+component FunctionKey(ink) {
+  slot = loft((11.15mm,4.82mm,0mm),(11.15mm,4.82mm,0.29mm))
+    |> crown(78,78) |> color(#100F12)
+  stem = loft((10.95mm,4.65mm,0.1mm),(10.48mm,4.35mm,1.25mm),(9.35mm,3.6mm,2.52mm))
+    |> crown(78,78) |> fair(yes) |> rim(0.49mm) |> color(ink)
+}
+instances power = FunctionKey(#2C2B2F) at {up:(-49.55mm,7.5mm,trim),down:(-49.55mm,-7.5mm,trim)}
+instances options = FunctionKey(#2C2B2F) at {optionOne:(66mm,15mm,trim),pause:(66mm,0mm,trim),optionTwo:(66mm,-15mm,trim)}
+label onMark = text("ON",2.1mm,0.09mm) |> style(dial) |> at(-62.7mm,7.5mm,trim) |> color(#FFAB19)
+label offMark = text("OFF",2.1mm,0.09mm) |> style(dial) |> at(-62.7mm,-7.5mm,trim) |> color(#FFAB19)
+label optionOne = text("OPTION 1",2.17mm,0.09mm,1.51mm) |> style(dial) |> at(65.5mm,19.65mm,trim) |> color(#FFAB19)
+label reset = text("RESTART",2.17mm,0.09mm,1.51mm) |> style(dial) |> at(66mm,7.5mm,trim) |> color(#FFAB19)
+label flip = text("FLIP",2.17mm,0.09mm,1.58mm) |> style(dial) |> at(64mm,-7.55mm,trim) |> color(#FFAB19)
+label optionTwo = text("OPTION 2",2.17mm,0.09mm,1.51mm) |> style(dial) |> at(65.5mm,-19.65mm,trim) |> color(#FFAB19)
+component Mark(w,d) {
+  bar = box(w,d,0.072mm) |> color(#D6D6DB)
+}
+instances pointers = Mark(2mm,0.27mm) at {on:(-57.8mm,7.5mm,trim),off:(-57.8mm,-7.5mm,trim)}
+instances bracketMain = Mark(0.32mm,6.9mm) at {t:(59.63mm,11.6mm,trim),m:(59.63mm,3.4mm,trim),n:(59.63mm,-3.4mm,trim),b:(59.63mm,-11.6mm,trim)}
+instances leftTicks = Mark(1.45mm,0.33mm) at {t:(60.2mm,15mm,trim),m:(60.2mm,8.15mm,trim),n:(60.2mm,6.85mm,trim),o:(60.2mm,0mm,trim),p:(60.2mm,-6.85mm,trim),q:(60.2mm,-8.15mm,trim),r:(60.2mm,-15mm,trim)}
+instances bracketShort = Mark(0.29mm,4.37mm) at {t:(72.22mm,17mm,trim),b:(72.22mm,-17mm,trim)}
+instances rightTicks = Mark(0.85mm,0.31mm) at {t:(71.9mm,19.02mm,trim),m:(71.9mm,14.94mm,trim),n:(71.9mm,-14.94mm,trim),b:(71.9mm,-19.02mm,trim)}
+instances pause = Mark(0.34mm,1.71mm) at {l:(71.72mm,0mm,trim),r:(72.49mm,0mm,trim)}
+
+// Split orange bars and angular letterforms on the glossy window surround.
+part logoL = extrude(0mm,0.07mm,(-20mm,-0.99mm),(-16.85mm,-0.99mm),(-16.85mm,2.3mm),(-20mm,2.3mm)) |> color(#FFA600)
+part footL = box(7.15mm,1.06mm,0.07mm) |> at(-16.425mm,-1.77mm,0mm) |> color(#FFA600)
+part armsY = extrude(0mm,0.07mm,(-10.05mm,-0.74mm),(-14.35mm,2.3mm),(-10.77mm,2.3mm),(-8.57mm,0.65mm),(-4.74mm,2.3mm),(-2mm,2.3mm),(-7.4mm,-0.74mm)) |> color(#FFA600)
+part stemY = box(2.72mm,1.34mm,0.07mm) |> at(-8.74mm,-1.63mm,0mm) |> color(#FFA600)
+part diagonalN = extrude(0mm,0.07mm,(-0.65mm,2.3mm),(2.02mm,2.3mm),(7.87mm,-0.88mm),(7.87mm,2.3mm),(9.3mm,2.3mm),(9.3mm,-2.3mm),(6.88mm,-2.3mm)) |> color(#FFA600)
+part stemN = extrude(0mm,0.07mm,(-0.75mm,-2.3mm),(2.1mm,-2.3mm),(2.1mm,0.32mm),(-0.75mm,2.02mm)) |> color(#FFA600)
+part crossX = extrude(0mm,0.07mm,(11mm,2.3mm),(15.5mm,2.3mm),(17.4mm,1.45mm),(18.95mm,2.3mm),(23.6mm,2.3mm),(19.8mm,0.43mm),(15.1mm,0.43mm)) |> color(#FFA600)
+part centerX = extrude(0mm,0.07mm,(12.9mm,0.22mm),(20.6mm,0.22mm),(21.96mm,-0.28mm),(14.42mm,-0.28mm)) |> color(#FFA600)
+part baseX = extrude(0mm,0.07mm,(10.9mm,-2.3mm),(14.82mm,-0.49mm),(19.58mm,-0.49mm),(23.64mm,-2.3mm),(19.15mm,-2.3mm),(17.33mm,-1.53mm),(15.65mm,-2.3mm)) |> color(#FFA600)
+group title {
+  members logoL footL armsY stemY diagonalN stemN crossX centerX baseX
+  at -1.7mm 30.6mm 34.11mm
+}
+label brand = text("ATARI",2.98mm,0.09mm,2.02mm) |> style(dial) |> at(2.16mm,-30.58mm,34.11mm) |> color(#A4A2A7)
+profile limb = [(0.35mm,1.52mm),(0.8mm,1.52mm),cubic((0.8mm,0mm),(1.15mm,-0.68mm),(2.02mm,-1mm),0.03mm),(2.02mm,-1.5mm),cubic((0.69mm,-1.2mm),(0.35mm,-0.18mm),(0.35mm,1.52mm),0.03mm)]
+part rightArm = extrude(0mm,0.09mm,@limb) |> color(#A4A2A7)
+part leftArm = extrude(0mm,0.09mm,@limb) |> color(#A4A2A7)
+group opposite {
+  members leftArm
+  mirror yes
+}
+part tower = box(0.43mm,3.04mm,0.09mm) |> color(#A4A2A7)
+group fuji {
+  members rightArm opposite tower
+  at -5.35mm -30.58mm 34.11mm
+}
+
+// Brightness control on the near edge.
+part dimmerBed = box(15.4mm,4.6mm,5.24mm) |> round(0.61mm) |> at(-59.8mm,-54.3mm,10.78mm) |> color(#111115)
+profile dial = [polar(5mm,2*i,48),polar(5.46mm,2*i+1,48) for i in range(24)]
+part dimmer = extrude(11.11mm,15.65mm,@dial) |> at(-59.8mm,-52.88mm,0mm) |> color(#404045)
+part scalePlate = box(15.65mm,6.85mm,2.25mm) |> round(0.3mm) |> at(0mm,0mm,-2.25mm) |> color(#4C4A50)
+part scale = extrude(0mm,0.09mm,(-6.96mm,1.3mm),(6.96mm,1.3mm),(6.96mm,2.57mm),(-6.96mm,1.57mm)) |> color(#E4A04B)
+label scaleLabel = text("BRIGHTNESS",1.83mm,0.1mm,1.42mm) |> style(dial) |> at(0mm,-0.62mm,0mm) |> color(#E4A04B)
+group brightness {
+  members scalePlate scale scaleLabel
+  at -71.6mm -56.88mm 20.04mm
+  rotate 90deg 0deg 2deg
+}
+
+finish body = surface(2,46,41) on *
+finish buttons = surface(25,19,56) |> coat(24) on #16151A #19181D
+finish navResin = surface(24,35,42) on #202024 #17161A
+finish slots = surface(58,47,35) on #060609 #09080A #08070C #070709 #100F12 #101014
+finish blackGlass = surface(58,19,34) on #0E0D11 #1C1B1F #131216
+finish lcd = surface(6,28,25) |> gradient(y,#39363B,#2D2A2D) on #333136
+finish type = surface(3,42,22) on #FFA600 #FFAB19 #FFA915 #E4A04B #A4A2A7 #D6D6DB
+finish rubber = surface(0,58,45) on #2C2B2F

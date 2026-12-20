@@ -1,8 +1,9 @@
 [package]
 name = "taper"
-version = "0.1.2"
+version = "0.1.3"
 license = "GPL-3.0-or-later"
 edition = "2021"
+build = "src/cli/build.rs"
 publish = false
 description = "Parametric solid modeling with named edits, STEP export and mesh delivery"
 include = ["/src/**", "/examples/**", "/LICENSE", "/README.md", "/docs/**"]

@@ -1,0 +1,614 @@
+// Jaguar six-button handset. XY midpoint at the break between the two decks.
+// Sections run from the card slot to the cable. Dimensions in millimeters.
+design Jaguar
+param crest = 32mm
+param plane = 16mm
+param joint = 13mm
+param shoulder = 80.5mm
+param padX = -39.25mm
+param padY = 25.4mm
+param pitch = 19.85mm
+
+// Cross sections use X across the grips, -Y towards the face and Z along the shell.
+// The lid breaks gently into the long rolled sides at the keypad, then sharply
+// near the shoulders. The two end flats of the section are the deck and seam.
+profile lid(w,t,h) =
+  [(t,-h),(t+scale(w-t,10,100),-h+scale(h-joint,32,1000)),
+   (t+scale(w-t,23,100),-h+scale(h-joint,79,1000)),
+   (t+scale(w-t,365,1000),-h+scale(h-joint,139,1000)),
+   (t+scale(w-t,505,1000),-h+scale(h-joint,214,1000)),
+   (t+scale(w-t,63,100),-h+scale(h-joint,304,1000)),
+   (t+scale(w-t,74,100),-h+scale(h-joint,4,10)),
+   (t+scale(w-t,834,1000),-h+scale(h-joint,5,10)),
+   (t+scale(w-t,905,1000),-h+scale(h-joint,617,1000)),
+   (t+scale(w-t,96,100),-h+scale(h-joint,745,1000)),
+   (t+scale(w-t,991,1000),-h+scale(h-joint,866,1000)),(w,-joint),
+   (-w,-joint),(-t-scale(w-t,991,1000),-h+scale(h-joint,866,1000)),
+   (-t-scale(w-t,96,100),-h+scale(h-joint,745,1000)),
+   (-t-scale(w-t,905,1000),-h+scale(h-joint,617,1000)),
+   (-t-scale(w-t,834,1000),-h+scale(h-joint,5,10)),
+   (-t-scale(w-t,74,100),-h+scale(h-joint,4,10)),
+   (-t-scale(w-t,63,100),-h+scale(h-joint,304,1000)),
+   (-t-scale(w-t,505,1000),-h+scale(h-joint,214,1000)),
+   (-t-scale(w-t,365,1000),-h+scale(h-joint,139,1000)),
+   (-t-scale(w-t,23,100),-h+scale(h-joint,79,1000)),
+   (-t-scale(w-t,10,100),-h+scale(h-joint,32,1000)),(-t,-h)]
+
+// Low rounded shoes along both outside edges with a shallow bridge between them.
+length split = joint-0.38mm
+profile sole(w,t,b) =
+  [(t+cosTurn(w-t,i,40),-split+sinTurn(split-b,i,40)) for i in range(11)]
+  + [(scale(t,85,100),-b),(scale(t,71,100),-b-0.28mm),
+     (scale(t,32,100),-b-1.98mm),(0mm,-b-2.27mm),
+     (-scale(t,32,100),-b-1.98mm),(-scale(t,71,100),-b-0.28mm),(-scale(t,85,100),-b)]
+  + [(-t+cosTurn(w-t,j,40),-split+sinTurn(split-b,j,40)) for j in [10,11,12,13,14,15,16,17,18,19,20]]
+profile seam(w) = [(w,-joint),(w,-split),(-w,-split),(-w,-joint)]
+
+// Four flat-ended tool families. Inclined circles have a foreshortened projected minor axis.
+profile roundSeat(x,y,r,d) = [(x+cosTurn(r,2*i+1,80),y+sinTurn(d,2*i+1,80)) for i in range(40)]
+profile paddleSeat(x,y) =
+  [(x+2.67mm+cosTurn(2.12mm,2*i-5,48),y+2.63mm+sinTurn(2.09mm,2*i-5,48)) for i in range(12)]
+  + [(x-2.67mm+cosTurn(2.12mm,2*j+19,48),y-2.63mm+sinTurn(2.09mm,2*j+19,48)) for j in range(12)]
+profile well = [(-35.1mm,-63.22mm),(35.1mm,-63.22mm),(35.1mm,-8.1mm),
+  cubic((35.1mm,-5.8mm),(33.4mm,-4.05mm),(31mm,-4.05mm),40um),(-31mm,-4.05mm),
+  cubic((-33.4mm,-4.05mm),(-35.1mm,-5.8mm),(-35.1mm,-8.1mm),40um)]
+profile east = [(36.76mm,-61.54mm),(54.16mm,-61.54mm),(51.3mm,-57.3mm),
+  (49.17mm,-52.7mm),(47.94mm,-48.5mm),(47.33mm,-44.6mm),(47.12mm,-40.4mm),
+  (47.12mm,-4.26mm),(36.76mm,-4.26mm)]
+profile west = [(-54.16mm,-61.54mm),(-36.76mm,-61.54mm),(-36.76mm,-4.26mm),
+  (-47.12mm,-4.26mm),(-47.12mm,-40.4mm),(-47.33mm,-44.6mm),(-47.94mm,-48.5mm),
+  (-49.17mm,-52.7mm),(-51.3mm,-57.3mm)]
+
+// One uninterrupted casting with twelve openings. The rear falls at 10 degrees,
+// the keypad at 8 degrees. The outer sections tighten toward the triggers.
+part housing = loft(
+  (-64.2mm,@lid(69.65mm,54mm,crest-11.45mm)),
+  (-63.8mm,@lid(70.6mm,54.6mm,crest-9.45mm)),
+  (-62.9mm,@lid(71.1mm,54.9mm,crest-8.84mm)),
+  (-58mm,@lid(73.1mm,56.5mm,crest-8.152mm)),
+  (-50mm,@lid(75.82mm,58.85mm,crest-7.027mm)),
+  (-40mm,@lid(78.13mm,59.55mm,crest-5.622mm)),
+  (-28mm,@lid(79.82mm,60.1mm,crest-3.935mm)),
+  (-16mm,@lid(shoulder,60.5mm,crest-2.249mm)),
+  (-8mm,@lid(80.21mm,61.12mm,crest-1.124mm)),
+  (-2.5mm,@lid(79.67mm,62.42mm,crest-0.351mm)),
+  (-0.67mm,@lid(79.39mm,63.7mm,crest-0.094mm)),
+  (0mm,@lid(79.3mm,64.3mm,crest-0.044mm)),
+  (0.67mm,@lid(79.18mm,65.03mm,crest-0.118mm)),
+  (2.5mm,@lid(78.84mm,66.7mm,crest-0.441mm)),
+  (7mm,@lid(77.87mm,68.5mm,crest-1.234mm)),
+  (14mm,@lid(75.38mm,69.15mm,crest-2.469mm)),
+  (22mm,@lid(72.37mm,67.95mm,crest-3.879mm)),
+  (29mm,@lid(68.82mm,65.89mm,crest-5.114mm)),
+  (35mm,@lid(65.22mm,63.65mm,crest-6.171mm)),
+  (40mm,@lid(61.44mm,60.15mm,crest-7.053mm)),
+  (43.8mm,@lid(57.01mm,55.69mm,crest-7.723mm)),
+  (47.32mm,@lid(51.29mm,49.94mm,crest-8.344mm)),
+  (50.2mm,@lid(45.51mm,44.05mm,crest-8.852mm)),
+  (52.44mm,@lid(39.5mm,38.05mm,crest-9.247mm)))
+  |> fair(yes)
+  |> pocket(0deg,-plane,@well,@west,@east,
+       @roundSeat(padX,padY,19.28mm,19mm),
+       @roundSeat(39.76mm,41.95mm,5.02mm,4.97mm),
+       @roundSeat(27.66mm,33.72mm,5.02mm,4.97mm),
+       @roundSeat(17.13mm,23.91mm,5.02mm,4.97mm),
+       @roundSeat(50.45mm,30.91mm,6.82mm,6.75mm),
+       @roundSeat(36.82mm,21.69mm,6.82mm,6.75mm),
+       @roundSeat(25.07mm,10.32mm,6.82mm,6.75mm),
+       @paddleSeat(-8.94mm,14.14mm),@paddleSeat(3.12mm,14.14mm))
+  |> color(#38383A)
+
+part belly = loft(
+  (-64.5mm,@sole(69.65mm,55mm,5.6mm)),(-63.8mm,@sole(70.6mm,55.4mm,4.31mm)),
+  (-62.9mm,@sole(71.1mm,55.9mm,3.71mm)),(-58mm,@sole(73.1mm,56.5mm,1.77mm)),
+  (-50mm,@sole(75.82mm,57.2mm,0mm)),(-40mm,@sole(78.13mm,58.5mm,0mm)),
+  (-28mm,@sole(79.82mm,59.6mm,0.79mm)),(-16mm,@sole(shoulder,59.45mm,2.08mm)),
+  (-8mm,@sole(80.21mm,58.63mm,3.02mm)),(-2.5mm,@sole(79.67mm,57.88mm,3.31mm)),
+  (0mm,@sole(79.3mm,57.6mm,3.41mm)),(2.5mm,@sole(78.84mm,57.24mm,3.32mm)),
+  (7mm,@sole(77.87mm,56.79mm,2.93mm)),(14mm,@sole(75.38mm,55.61mm,1.68mm)),
+  (22mm,@sole(72.37mm,54.12mm,0.49mm)),(29mm,@sole(68.82mm,52.08mm,0mm)),
+  (35mm,@sole(65.22mm,49.7mm,0mm)),(40mm,@sole(61.44mm,47.41mm,0.68mm)),
+  (43.8mm,@sole(57.01mm,44.22mm,1.42mm)),(47.32mm,@sole(51.29mm,40.16mm,2.39mm)),
+  (50.2mm,@sole(45.51mm,36.33mm,3.53mm)),(52.44mm,@sole(39.5mm,31.12mm,4.9mm)))
+  |> fair(yes) |> color(#28282B)
+
+part gasket = loft(
+  (-64.14mm,@seam(69.62mm)),(-62.9mm,@seam(70.69mm)),(-58mm,@seam(72.69mm)),
+  (-50mm,@seam(75.41mm)),(-40mm,@seam(77.72mm)),(-28mm,@seam(79.41mm)),
+  (-16mm,@seam(shoulder-0.41mm)),(-8mm,@seam(79.8mm)),(0mm,@seam(78.89mm)),
+  (7mm,@seam(77.46mm)),(14mm,@seam(74.97mm)),(22mm,@seam(71.96mm)),
+  (29mm,@seam(68.41mm)),(35mm,@seam(64.81mm)),(40mm,@seam(61.03mm)),
+  (43.8mm,@seam(56.6mm)),(47.32mm,@seam(50.88mm)),(50.2mm,@seam(45.1mm)),
+  (52.19mm,@seam(39.62mm)))
+  |> fair(yes) |> color(#0B0B0E)
+
+group chassis {
+  members housing belly gasket
+  rotate -90deg 0deg 0deg
+}
+
+// The bearing posts rise from the floor of the wells to the sloping backs
+// of the circular seats. Each has a narrow pivot at its upper end.
+component Pivot(r,h) {
+  spindle = revolve(solid,(r,0mm),(r,h-r/3),(0.16mm,h)) |> color(#101014)
+}
+instances fulcrum = Pivot(7.5mm,crest-plane-8mm) at (padX,24.77mm,plane)
+instances postX = Pivot(2.7mm,crest-plane-10.04mm) at (39.76mm,41.48mm,plane)
+instances postY = Pivot(2.7mm,crest-plane-8.59mm) at (27.66mm,33.25mm,plane)
+instances postZ = Pivot(2.7mm,crest-plane-6.86mm) at (17.13mm,23.44mm,plane)
+instances postA = Pivot(3.6mm,crest-plane-8.09mm) at (50.45mm,30.44mm,plane)
+instances postB = Pivot(3.6mm,crest-plane-6.46mm) at (36.82mm,21.22mm,plane)
+instances postC = Pivot(3.6mm,crest-plane-4.46mm) at (25.07mm,9.85mm,plane)
+
+// The annular, gloss-finished slope runs down into a separate matte rocker.
+part bearing = revolve(solid,mm,(17.97,0),(18.32,0.3),(18.89,2.48),
+  (19,3.24),(19,3.47),(18.94,3.55),(18.73,3.56),
+  (18.32,3.47),(17.55,3.17),(16.71,2.82),(15.24,2.2),
+  (14.95,2.03),(14.82,1.84),(14.79,1.42),(14.75,0.72),(14.47,0.52))
+  |> at(0mm,0mm,-3.6mm) |> color(#141418)
+part pivotDisk = revolve(solid,mm,(13.48,0),(14.08,0.25),(14.27,0.61),
+  (14.27,2.55),(14.19,2.93),(14.02,3.14),(13.81,3.25))
+  |> at(0mm,0mm,-3.08mm) |> color(#242427)
+profile crossKey = [(-4.05mm,-12.36mm),
+  cubic((-1.57mm,-12.99mm),(1.57mm,-12.99mm),(4.05mm,-12.36mm),50um),
+  (4.52mm,-11.77mm),(4.87mm,-6.66mm),
+  cubic((4.96mm,-5.42mm),(5.42mm,-4.96mm),(6.66mm,-4.87mm),50um),
+  (11.77mm,-4.52mm),(12.36mm,-4.05mm),
+  cubic((12.99mm,-1.57mm),(12.99mm,1.57mm),(12.36mm,4.05mm),50um),
+  (11.77mm,4.52mm),(6.66mm,4.87mm),
+  cubic((5.42mm,4.96mm),(4.96mm,5.42mm),(4.87mm,6.66mm),50um),
+  (4.52mm,11.77mm),(4.05mm,12.36mm),
+  cubic((1.57mm,12.99mm),(-1.57mm,12.99mm),(-4.05mm,12.36mm),50um),
+  (-4.52mm,11.77mm),(-4.87mm,6.66mm),
+  cubic((-4.96mm,5.42mm),(-5.42mm,4.96mm),(-6.66mm,4.87mm),50um),
+  (-11.77mm,4.52mm),(-12.36mm,4.05mm),
+  cubic((-12.99mm,1.57mm),(-12.99mm,-1.57mm),(-12.36mm,-4.05mm),50um),
+  (-11.77mm,-4.52mm),(-6.66mm,-4.87mm),
+  cubic((-5.42mm,-4.96mm),(-4.96mm,-5.42mm),(-4.87mm,-6.66mm),50um),
+  (-4.52mm,-11.77mm)]
+part cruciform = extrude(0mm,2.71mm,@crossKey)
+  |> fitRoll(0.11mm,0.85mm,26um) |> at(0mm,0mm,0.17mm) |> color(#27272A)
+group thumb {
+  members bearing pivotDisk cruciform
+  at padX 25.792mm 0mm
+}
+
+// Two sizes of convex action keys with separate countersunk rings.
+component Action(r,h) {
+  cup = revolve(solid,(r-0.18mm,0mm),(r+0.31mm,1.38mm),(r+0.44mm,2.35mm),
+    (r+0.51mm,2.68mm),(r+0.13mm,2.68mm),(r+0.11mm,2.43mm),(r+0.11mm,1.2mm))
+    |> at(0mm,0mm,-2.7mm) |> color(#111114)
+  cap = revolve(solid,(r-0.36mm,0mm),(r,0.38mm),(r,h-1.18mm),
+    (r-0.08mm,h-0.74mm),(r-0.29mm,h-0.39mm),(r-0.61mm,h-0.13mm),
+    (r-1mm,h-0.03mm),(r-1.57mm,h))
+    |> at(0mm,0mm,-1.5mm) |> color(#BC6242)
+}
+instances small = Action(4.45mm,5.46mm) grouped at {
+  keyX:(39.76mm,42.597mm,0mm),keyY:(27.66mm,34.24mm,0mm),keyZ:(17.13mm,24.279mm,0mm)}
+instances large = Action(6.23mm,5.16mm) grouped at {
+  keyA:(50.45mm,31.387mm,0mm),keyB:(36.82mm,22.025mm,0mm),keyC:(25.07mm,10.479mm,0mm)}
+
+// Wide screen-printed capitals. Separate legends keep the 40-degree
+// baselines parallel along both arcs.
+profile actionX = [(-1.06mm,-1.24mm),(-0.56mm,-1.24mm),(0mm,-0.35mm),(0.56mm,-1.24mm),
+  (1.06mm,-1.24mm),(0.26mm,0.04mm),(1.01mm,1.24mm),(0.51mm,1.24mm),
+  (0mm,0.42mm),(-0.51mm,1.24mm),(-1.01mm,1.24mm),(-0.26mm,0.04mm)]
+profile actionY = [(-0.21mm,-1.24mm),(0.21mm,-1.24mm),(0.21mm,-0.19mm),
+  (1.11mm,1.24mm),(0.61mm,1.24mm),(0mm,0.2mm),(-0.61mm,1.24mm),(-1.11mm,1.24mm),(-0.21mm,-0.19mm)]
+profile actionZ = [(-0.99mm,-1.24mm),(0.99mm,-1.24mm),(0.99mm,-0.85mm),(-0.4mm,-0.85mm),
+  (0.95mm,0.91mm),(0.95mm,1.24mm),(-0.89mm,1.24mm),(-0.89mm,0.85mm),
+  (0.36mm,0.85mm),(-0.99mm,-0.91mm)]
+profile actionA = [(-1.13mm,-1.24mm),(-0.68mm,-1.24mm),(-0.47mm,-0.64mm),(0.47mm,-0.64mm),
+  (0.68mm,-1.24mm),(1.13mm,-1.24mm),(0.24mm,1.24mm),(-0.24mm,1.24mm)]
+profile eyeA = [(-0.34mm,-0.26mm),(0.34mm,-0.26mm),(0mm,0.71mm)]
+profile actionB = [(-0.93mm,-1.24mm),(0.21mm,-1.24mm),
+  cubic((1.05mm,-1.24mm),(1.21mm,-0.23mm),(0.6mm,0.05mm),18um),
+  cubic((1.11mm,0.31mm),(0.97mm,1.24mm),(0.12mm,1.24mm),18um),(-0.93mm,1.24mm)]
+profile eyeUpper = [(-0.5mm,0.23mm),(0.13mm,0.23mm),
+  cubic((0.61mm,0.23mm),(0.61mm,0.89mm),(0.13mm,0.89mm),15um),(-0.5mm,0.89mm)]
+profile eyeLower = [(-0.5mm,-0.87mm),(0.2mm,-0.87mm),
+  cubic((0.73mm,-0.87mm),(0.73mm,-0.13mm),(0.2mm,-0.13mm),15um),(-0.5mm,-0.13mm)]
+profile actionC = [(1.04mm,0.51mm),
+  cubic((0.76mm,1.61mm),(-1.1mm,1.64mm),(-1.1mm,0mm),14um),
+  cubic((-1.1mm,-1.6mm),(0.76mm,-1.66mm),(1.08mm,-0.46mm),14um),(0.66mm,-0.35mm),
+  cubic((0.44mm,-1.2mm),(-0.66mm,-1.15mm),(-0.66mm,0mm),14um),
+  cubic((-0.66mm,1.13mm),(0.4mm,1.18mm),(0.64mm,0.38mm),14um)]
+label xMark = text("X",2.48mm,0.09mm) |> glyph("X",@actionX) |> color(#FAFAF7)
+label yMark = text("Y",2.48mm,0.09mm) |> glyph("Y",@actionY) |> color(#FAFAF7)
+label zMark = text("Z",2.48mm,0.09mm) |> glyph("Z",@actionZ) |> color(#FAFAF7)
+label aMark = text("A",2.48mm,0.09mm) |> glyph("A",@actionA,@eyeA) |> color(#FAFAF7)
+label bMark = text("B",2.48mm,0.09mm) |> glyph("B",@actionB,@eyeUpper,@eyeLower) |> color(#FAFAF7)
+label cMark = text("C",2.48mm,0.09mm) |> glyph("C",@actionC) |> color(#FAFAF7)
+group printX {
+  members xMark
+  rotate 0deg 0deg 40deg
+  at 47.23mm 41.07mm -0.025mm
+}
+group printY {
+  members yMark
+  rotate 0deg 0deg 40deg
+  at 34.96mm 32.73mm -0.025mm
+}
+group printZ {
+  members zMark
+  rotate 0deg 0deg 40deg
+  at 24.7mm 22.54mm -0.025mm
+}
+group printA {
+  members aMark
+  rotate 0deg 0deg 40deg
+  at 59.25mm 31.38mm -0.025mm
+}
+group printB {
+  members bMark
+  rotate 0deg 0deg 40deg
+  at 45.96mm 22.58mm -0.025mm
+}
+group printC {
+  members cMark
+  rotate 0deg 0deg 40deg
+  at 34.21mm 11.19mm -0.025mm
+}
+
+instances postMenu = Pivot(1.5mm,crest-plane-5.89mm) at {
+  pause:(-8.94mm,13.54mm,plane),option:(3.12mm,13.54mm,plane)}
+component FunctionKey(ink) {
+  seat = box(10.85mm,3.28mm,2.18mm) |> round(0.73mm) |> at(0mm,0mm,-3.45mm) |> color(#141416)
+  pill = box(11.18mm,3.65mm,3.75mm) |> round(1.78mm) |> at(0mm,0mm,-1.27mm) |> color(ink)
+}
+instances pauseKey = FunctionKey(#B4B5B1) at (0mm,0mm,0mm)
+instances optionKey = FunctionKey(#B4B5B1) at (0mm,0mm,0mm)
+group menuLeft {
+  members pauseKey
+  rotate 0deg 0deg 45deg
+  at -8.94mm 14.358mm 0mm
+}
+group menuRight {
+  members optionKey
+  rotate 0deg 0deg 45deg
+  at 3.12mm 14.358mm 0mm
+}
+profile legendP = [(-0.75mm,-1.01mm),(-0.36mm,-1.01mm),(-0.36mm,-0.25mm),(0.09mm,-0.25mm),
+  cubic((1.01mm,-0.25mm),(1.01mm,1.01mm),(0.09mm,1.01mm),14um),(-0.75mm,1.01mm)]
+profile legendPEye = [(-0.36mm,0.08mm),(0.08mm,0.08mm),
+  cubic((0.5mm,0.08mm),(0.5mm,0.68mm),(0.08mm,0.68mm),12um),(-0.36mm,0.68mm)]
+profile legendA = [(-0.88mm,-1.01mm),(-0.49mm,-1.01mm),(-0.34mm,-0.54mm),(0.34mm,-0.54mm),
+  (0.49mm,-1.01mm),(0.88mm,-1.01mm),(0.21mm,1.01mm),(-0.21mm,1.01mm)]
+profile legendAEye = [(-0.25mm,-0.21mm),(0.25mm,-0.21mm),(0mm,0.51mm)]
+profile legendU = [(-0.8mm,1.01mm),(-0.8mm,-0.29mm),
+  cubic((-0.8mm,-1.31mm),(0.8mm,-1.31mm),(0.8mm,-0.29mm),14um),
+  (0.8mm,1.01mm),(0.41mm,1.01mm),(0.41mm,-0.24mm),
+  cubic((0.41mm,-0.84mm),(-0.41mm,-0.84mm),(-0.41mm,-0.24mm),14um),(-0.41mm,1.01mm)]
+profile legendS = [(-0.8mm,-0.39mm),cubic((-0.73mm,-1.31mm),(0.79mm,-1.23mm),(0.79mm,-0.43mm),14um),
+  cubic((0.79mm,0.36mm),(-0.35mm,0.05mm),(-0.35mm,0.47mm),14um),
+  cubic((-0.35mm,0.78mm),(0.29mm,0.79mm),(0.34mm,0.42mm),14um),(0.73mm,0.45mm),
+  cubic((0.65mm,1.32mm),(-0.75mm,1.19mm),(-0.75mm,0.42mm),14um),
+  cubic((-0.75mm,-0.29mm),(0.38mm,-0.04mm),(0.38mm,-0.46mm),14um),
+  cubic((0.38mm,-0.81mm),(-0.33mm,-0.81mm),(-0.41mm,-0.36mm),14um)]
+profile legendE = [(-0.71mm,-1.01mm),(0.77mm,-1.01mm),(0.77mm,-0.66mm),(-0.32mm,-0.66mm),
+  (-0.32mm,-0.16mm),(0.64mm,-0.16mm),(0.64mm,0.18mm),(-0.32mm,0.18mm),
+  (-0.32mm,0.66mm),(0.72mm,0.66mm),(0.72mm,1.01mm),(-0.71mm,1.01mm)]
+profile legendO = [(cosTurn(0.87mm,i,24),sinTurn(1.04mm,i,24)) for i in range(24)]
+profile legendOEye = [(cosTurn(0.49mm,i,20),sinTurn(0.69mm,i,20)) for i in range(20)]
+profile legendT = [(-0.19mm,-1.01mm),(0.19mm,-1.01mm),(0.19mm,0.66mm),(0.77mm,0.66mm),
+  (0.77mm,1.01mm),(-0.77mm,1.01mm),(-0.77mm,0.66mm),(-0.19mm,0.66mm)]
+profile legendI = [(-0.19mm,-1.01mm),(0.19mm,-1.01mm),(0.19mm,1.01mm),(-0.19mm,1.01mm)]
+profile legendN = [(-0.81mm,-1.01mm),(-0.44mm,-1.01mm),(-0.44mm,0.34mm),(0.41mm,-1.01mm),
+  (0.81mm,-1.01mm),(0.81mm,1.01mm),(0.44mm,1.01mm),(0.44mm,-0.34mm),
+  (-0.41mm,1.01mm),(-0.81mm,1.01mm)]
+label pauseText = text("PAUSE",2.02mm,0.09mm,1.90mm)
+  |> glyph("P",@legendP,@legendPEye) |> glyph("A",@legendA,@legendAEye)
+  |> glyph("U",@legendU) |> glyph("S",@legendS) |> glyph("E",@legendE) |> color(#FAFAF7)
+label optionText = text("OPTION",2.02mm,0.09mm,1.81mm)
+  |> glyph("O",@legendO,@legendOEye) |> glyph("P",@legendP,@legendPEye)
+  |> glyph("T",@legendT) |> glyph("I",@legendI) |> glyph("N",@legendN) |> color(#FAFAF7)
+group printPause {
+  members pauseText
+  rotate 0deg 0deg 45deg
+  at -3.76mm 13.39mm -0.025mm
+}
+group printOption {
+  members optionText
+  rotate 0deg 0deg 45deg
+  at 8.58mm 13.72mm -0.025mm
+}
+
+// Tapered molded plaque. The letter contours and the three branches of
+// the emblem are independent of the smaller printed key alphabet.
+profile plaqueEdge = [(-13.1mm,40.36mm),(13.1mm,40.36mm),
+  cubic((14mm,40.36mm),(14.66mm,40.93mm),(15.36mm,41.88mm),35um),
+  (21.26mm,50.07mm),(21.9mm,52.91mm),(-21.9mm,52.91mm),(-21.26mm,50.07mm),(-15.36mm,41.88mm),
+  cubic((-14.66mm,40.93mm),(-14mm,40.36mm),(-13.1mm,40.36mm),35um)]
+profile nearBadge = [(-23mm,0.75mm),(23mm,0.75mm)]
+profile farBadge = [(-23mm,0.07mm),(23mm,0.07mm)]
+part plaque = extrude(-0.13mm,0.12mm,@plaqueEdge)
+  |> skin((40mm,@nearBadge),(53mm,@farBadge)) |> datum(-0.13mm) |> color(#353538)
+profile wing = [(0.78mm,2.51mm),(0.78mm,0.25mm),
+  cubic((0.78mm,-0.91mm),(2.09mm,-2.2mm),(3.8mm,-2.49mm),24um),
+  (3.8mm,-1.61mm),cubic((2.33mm,-1.29mm),(1.11mm,-0.17mm),(1.11mm,1.32mm),24um),
+  (1.11mm,2.51mm)]
+part wingLeft = extrude(0mm,0.24mm,@wing) |> color(#48484A)
+part wingRight = extrude(0mm,0.24mm,@wing) |> color(#48484A)
+part trunk = box(0.84mm,5mm,0.24mm) |> color(#48484A)
+group mirrored {
+  members wingLeft
+  mirror yes
+}
+group emblem {
+  members mirrored wingRight trunk
+  at -7.62mm 0mm 0mm
+}
+profile capital = [(-1.94mm,-2.5mm),(-1.14mm,-2.5mm),(-0.78mm,-1.21mm),(0.78mm,-1.21mm),
+ (1.14mm,-2.5mm),(1.94mm,-2.5mm),(0.52mm,2.04mm),
+ cubic((0.32mm,2.68mm),(-0.32mm,2.68mm),(-0.52mm,2.04mm),23um)]
+profile eye = [(-0.56mm,-0.58mm),(0.56mm,-0.58mm),(0mm,1.25mm)]
+component CapitalA(ink) {
+  stroke = extrude(0mm,0.24mm,@capital) |> counter = cutPrism(-0.1mm,0.3mm,@eye) |> color(ink)
+}
+instances twiceA = CapitalA(#48484A) at {one:(-1.15mm,0mm,0mm),two:(4.96mm,0mm,0mm)}
+part tallT = extrude(0mm,0.24mm,(1.46mm,-2.5mm),(2.24mm,-2.5mm),(2.24mm,1.92mm),
+  (3.52mm,1.92mm),(3.52mm,2.5mm),(0.18mm,2.5mm),(0.18mm,1.92mm),(1.46mm,1.92mm))
+  |> color(#48484A)
+part openR = extrude(0mm,0.24mm,(7.46mm,-2.5mm),(8.18mm,-2.5mm),(8.18mm,1.91mm),(8.93mm,1.91mm),
+  cubic((9.97mm,1.91mm),(10.18mm,0.74mm),(9.21mm,0.43mm),22um),
+  (8.91mm,0.34mm),cubic((8.54mm,0.22mm),(8.41mm,-0.19mm),(8.65mm,-0.54mm),22um),
+  (9.93mm,-2.5mm),(10.81mm,-2.5mm),(9.36mm,-0.28mm),
+  cubic((11.23mm,0.11mm),(10.91mm,2.5mm),(9.21mm,2.5mm),22um),(7.84mm,2.5mm),
+  cubic((7.61mm,2.5mm),(7.46mm,2.33mm),(7.46mm,2.05mm),22um))
+  |> color(#48484A)
+part tallI = box(0.77mm,5mm,0.24mm) |> at(11.85mm,0mm,0mm) |> color(#48484A)
+group emboss {
+  members emblem twiceA tallT openR tallI
+  rotate -3deg 0deg 0deg
+  at 0mm 45.82mm 0.554mm
+}
+group controlDeck {
+  members thumb small large printA printB printC printX printY printZ menuLeft menuRight printPause printOption plaque emboss
+  rotate -10deg 0deg 0deg
+  at 0mm 0mm crest
+}
+
+// Card recess. The wedge below the pad finishes against the eight-degree key bed.
+profile padCarrier = [(-34.55mm,-61.98mm),(34.55mm,-61.98mm),(34.55mm,-8.49mm),
+  cubic((34.55mm,-6.28mm),(32.92mm,-4.43mm),(30.7mm,-4.43mm),42um),
+  (-30.7mm,-4.43mm),cubic((-32.92mm,-4.43mm),(-34.55mm,-6.28mm),(-34.55mm,-8.49mm),42um)]
+profile frontBed = [(-36mm,0mm),(36mm,0mm)]
+profile rearBed = [(-36mm,8.1514mm),(36mm,8.1514mm)]
+part padBacking = extrude(plane,crest-13.861mm,@padCarrier)
+  |> skin((-62mm,@frontBed),(-4mm,@rearBed)) |> datum(plane) |> color(#121215)
+
+length upperRow = -13.91mm
+length rowSpace = 13.02mm
+length secondRow = upperRow-rowSpace
+length thirdRow = secondRow-rowSpace
+length bottomRow = thirdRow-rowSpace
+length keyLevel = -1.85mm
+length lowerCut = keyLevel-1.33mm
+length numeral = 5.68mm
+length printZed = keyLevel-0.01mm
+profile padOutline = [(-34.77mm,-63.45mm),(34.77mm,-63.45mm),(34.77mm,-8.95mm),
+  cubic((34.77mm,-6.66mm),(33.1mm,-4.95mm),(30.8mm,-4.95mm),28um),(-30.8mm,-4.95mm),
+  cubic((-33.1mm,-4.95mm),(-34.77mm,-6.66mm),(-34.77mm,-8.95mm),28um)]
+part keypad = extrude(-5.1mm,keyLevel,@padOutline)
+  |> leftOne = cutCylinder(lowerCut,0mm,-pitch,upperRow,8.64mm)
+  |> midOne = cutCylinder(lowerCut,0mm,0mm,upperRow,8.64mm)
+  |> rightOne = cutCylinder(lowerCut,0mm,pitch,upperRow,8.64mm)
+  |> leftTwo = cutCylinder(lowerCut,0mm,-pitch,secondRow,8.64mm)
+  |> midTwo = cutCylinder(lowerCut,0mm,0mm,secondRow,8.64mm)
+  |> rightTwo = cutCylinder(lowerCut,0mm,pitch,secondRow,8.64mm)
+  |> leftThree = cutCylinder(lowerCut,0mm,-pitch,thirdRow,8.64mm)
+  |> midThree = cutCylinder(lowerCut,0mm,0mm,thirdRow,8.64mm)
+  |> rightThree = cutCylinder(lowerCut,0mm,pitch,thirdRow,8.64mm)
+  |> leftFour = cutCylinder(lowerCut,0mm,-pitch,bottomRow,8.64mm)
+  |> midFour = cutCylinder(lowerCut,0mm,0mm,bottomRow,8.64mm)
+  |> rightFour = cutCylinder(lowerCut,0mm,pitch,bottomRow,8.64mm)
+  |> centerThumb = cutCylinder(-3.77mm,0mm,0mm,-69.75mm,18.6mm)
+  |> leftThumb = cutCylinder(-3.21mm,0mm,-27.5mm,-67.2mm,9.5mm)
+  |> color(#2F2F32)
+
+// Narrow retaining edge along the three closed sides of the card recess.
+profile padRim = [(-34.98mm,-63.15mm),(-34.46mm,-63.15mm),(-34.46mm,-9.42mm),
+  cubic((-34.46mm,-7.32mm),(-33.09mm,-5.74mm),(-30.8mm,-5.74mm),30um),(30.8mm,-5.74mm),
+  cubic((33.09mm,-5.74mm),(34.46mm,-7.32mm),(34.46mm,-9.42mm),30um),
+  (34.46mm,-63.15mm),(34.98mm,-63.15mm),(34.98mm,-8.68mm),
+  cubic((34.98mm,-6.33mm),(33.19mm,-4.67mm),(30.9mm,-4.67mm),30um),
+  (-30.9mm,-4.67mm),cubic((-33.19mm,-4.67mm),(-34.98mm,-6.33mm),(-34.98mm,-8.68mm),30um)]
+part retainer = extrude(keyLevel,keyLevel+0.26mm,@padRim) |> color(#16161A)
+profile scoop = [(-6.68mm,-63.39mm),(6.68mm,-63.39mm),
+  cubic((4.95mm,-61.62mm),(2.45mm,-60.55mm),(0mm,-60.55mm),30um),
+  cubic((-2.45mm,-60.55mm),(-4.95mm,-61.62mm),(-6.68mm,-63.39mm),30um)]
+part frontNotch = extrude(-3.77mm,-3.52mm,@scoop) |> color(#171719)
+part smallNotch = extrude(-3.21mm,-3.05mm,(-30.2mm,-63.41mm),(-24.8mm,-63.41mm),
+  cubic((-26.4mm,-62.27mm),(-28.6mm,-62.27mm),(-30.2mm,-63.41mm),25um))
+  |> color(#171719)
+part frontReveal = extrude(keyLevel-0.34mm,keyLevel+0.07mm,(-34.76mm,-63.83mm),(34.76mm,-63.45mm))
+  |> color(#111114)
+
+// Individual saucers roll down into the dark slots of the twelve soft keys.
+profile slot = rounded(0mm,0mm,12.12mm,4.23mm,2.08mm,25um)
+profile ovalKey(r) =
+  [(3.77mm+cosTurn(r,i,24),sinTurn(r,i,24)) for i in [18,19,20,21,22,23,24,25,26,27,28,29,30]]
+  + [(-3.77mm+cosTurn(r,j,24),sinTurn(r,j,24)) for j in [6,7,8,9,10,11,12,13,14,15,16,17,18]]
+component SoftKey(tone) {
+  dish = revolve(solid,mm,(4.19,0),(4.19,1.26),(4.04,1.19),(3.62,0.84),(2.83,0.44),(2.28,0.32))
+    |> at(0mm,0mm,-1.33mm) |> color(#18181B)
+  shadow = extrude(-0.015mm,0.095mm,@slot) |> color(#09090B)
+  push = loft((0.095mm,@ovalKey(1.75mm)),(0.66mm,@ovalKey(1.75mm)),
+    (1.1mm,@ovalKey(1.65mm)),(1.57mm,@ovalKey(1.39mm)),(1.9mm,@ovalKey(0.96mm)),
+    (2.03mm,@ovalKey(0.39mm))) |> fair(yes) |> color(tone)
+}
+instances keys = SoftKey(#B0B1B0) grouped at {
+  one:(-pitch,upperRow,keyLevel),two:(0mm,upperRow,keyLevel),three:(pitch,upperRow,keyLevel),
+  four:(-pitch,secondRow,keyLevel),five:(0mm,secondRow,keyLevel),six:(pitch,secondRow,keyLevel),
+  seven:(-pitch,thirdRow,keyLevel),eight:(0mm,thirdRow,keyLevel),nine:(pitch,thirdRow,keyLevel),
+  star:(-pitch,bottomRow,keyLevel),zero:(0mm,bottomRow,keyLevel),hash:(pitch,bottomRow,keyLevel)}
+// The keypad has round counters, an unslashed zero and a plain stem on 1.
+profile figureOne = [(-0.05mm,-1.01mm),(0.25mm,-1.01mm),(0.25mm,1.01mm),
+  (-0.37mm,1.01mm),(-0.37mm,0.76mm),(-0.05mm,0.76mm)]
+profile figureTwo = [(-0.67mm,-1mm),(0.68mm,-1mm),(0.68mm,-0.71mm),(-0.23mm,-0.71mm),
+  (0.41mm,-0.06mm),cubic((1.38mm,0.97mm),(-0.52mm,1.57mm),(-0.68mm,0.44mm),14um),
+  (-0.36mm,0.41mm),cubic((-0.21mm,1.07mm),(0.69mm,0.67mm),(0.19mm,0.12mm),14um),
+  (-0.67mm,-0.76mm)]
+profile figureThree = [(-0.7mm,-0.42mm),
+  cubic((-0.57mm,-1.5mm),(1.42mm,-0.91mm),(0.4mm,0.08mm),13um),
+  cubic((1.17mm,0.9mm),(-0.43mm,1.52mm),(-0.62mm,0.5mm),13um),
+  (-0.3mm,0.46mm),cubic((-0.14mm,0.98mm),(0.76mm,0.56mm),(0.09mm,0.22mm),13um),
+  (-0.14mm,0.22mm),(-0.14mm,-0.08mm),(0.04mm,-0.08mm),
+  cubic((0.72mm,-0.15mm),(0.06mm,-1.25mm),(-0.37mm,-0.37mm),13um)]
+profile figureFour = [(0.14mm,-1.01mm),(0.46mm,-1.01mm),(0.46mm,-0.54mm),(0.71mm,-0.54mm),
+  (0.71mm,-0.26mm),(0.46mm,-0.26mm),(0.46mm,1.01mm),(0.14mm,1.01mm),
+  (-0.75mm,-0.25mm),(-0.75mm,-0.54mm),(0.14mm,-0.54mm)]
+profile eyeFour = [(-0.42mm,-0.26mm),(0.14mm,-0.26mm),(0.14mm,0.54mm)]
+profile figureFive = [(-0.68mm,-0.46mm),cubic((-0.48mm,-1.45mm),(0.75mm,-1.01mm),(0.68mm,-0.3mm),14um),
+  cubic((0.68mm,0.26mm),(0.17mm,0.5mm),(-0.28mm,0.25mm),14um),
+  (-0.21mm,0.72mm),(0.54mm,0.72mm),(0.54mm,1.01mm),(-0.48mm,1.01mm),
+  (-0.64mm,-0.09mm),(-0.33mm,-0.14mm),
+  cubic((-0.04mm,0.25mm),(0.42mm,-0.02mm),(0.36mm,-0.39mm),14um),
+  cubic((0.29mm,-0.83mm),(-0.17mm,-0.88mm),(-0.36mm,-0.42mm),14um)]
+profile figureSix = [(-0.54mm,0.09mm),cubic((-1.18mm,-1.02mm),(0.61mm,-1.56mm),(0.68mm,-0.4mm),14um),
+  cubic((0.69mm,0.04mm),(0.35mm,0.36mm),(-0.09mm,0.26mm),14um),
+  (0.43mm,1.01mm),(0.06mm,1.01mm)]
+profile figureSeven = [(-0.42mm,-1.01mm),(-0.06mm,-1.01mm),(0.68mm,0.74mm),(0.68mm,1.01mm),
+  (-0.64mm,1.01mm),(-0.64mm,0.72mm),(0.33mm,0.72mm)]
+profile figureEight = [(0.4mm,0.05mm),cubic((1.31mm,1.32mm),(-1.31mm,1.32mm),(-0.4mm,0.05mm),12um),
+  cubic((-1.45mm,-1.38mm),(1.45mm,-1.38mm),(0.4mm,0.05mm),12um)]
+profile figureNine = [(0.54mm,-0.09mm),cubic((1.18mm,1.02mm),(-0.61mm,1.56mm),(-0.68mm,0.4mm),14um),
+  cubic((-0.69mm,-0.04mm),(-0.35mm,-0.36mm),(0.09mm,-0.26mm),14um),
+  (-0.43mm,-1.01mm),(-0.06mm,-1.01mm)]
+profile roundEye(y,r) = [(cosTurn(r,i,20),y+sinTurn(r,i,20)) for i in range(20)]
+profile eyeSix = @roundEye(-0.365mm,0.355mm)
+profile eyeNine = @roundEye(0.365mm,0.355mm)
+profile eyeEightA = @roundEye(0.49mm,0.262mm)
+profile eyeEightB = @roundEye(-0.44mm,0.31mm)
+profile figureZero = rounded(0mm,0mm,1.4mm,2.06mm,0.68mm,15um)
+profile eyeZero = rounded(0mm,0mm,0.76mm,1.5mm,0.36mm,12um)
+label num1 = text("1",2.06mm,0.082mm) |> glyph("1",@figureOne) |> at(-pitch,upperRow-numeral,printZed) |> color(#F6F6F4)
+label num2 = text("2",2.06mm,0.082mm) |> glyph("2",@figureTwo) |> at(0mm,upperRow-numeral,printZed) |> color(#F6F6F4)
+label num3 = text("3",2.06mm,0.082mm) |> glyph("3",@figureThree) |> at(pitch,upperRow-numeral,printZed) |> color(#F6F6F4)
+label num4 = text("4",2.06mm,0.082mm) |> glyph("4",@figureFour,@eyeFour) |> at(-pitch,secondRow-numeral,printZed) |> color(#F6F6F4)
+label num5 = text("5",2.06mm,0.082mm) |> glyph("5",@figureFive) |> at(0mm,secondRow-numeral,printZed) |> color(#F6F6F4)
+label num6 = text("6",2.06mm,0.082mm) |> glyph("6",@figureSix,@eyeSix) |> at(pitch,secondRow-numeral,printZed) |> color(#F6F6F4)
+label num7 = text("7",2.06mm,0.082mm) |> glyph("7",@figureSeven) |> at(-pitch,thirdRow-numeral,printZed) |> color(#F6F6F4)
+label num8 = text("8",2.06mm,0.082mm) |> glyph("8",@figureEight,@eyeEightA,@eyeEightB) |> at(0mm,thirdRow-numeral,printZed) |> color(#F6F6F4)
+label num9 = text("9",2.06mm,0.082mm) |> glyph("9",@figureNine,@eyeNine) |> at(pitch,thirdRow-numeral,printZed) |> color(#F6F6F4)
+label num0 = text("0",2.06mm,0.082mm) |> glyph("0",@figureZero,@eyeZero) |> at(0mm,bottomRow-numeral,printZed) |> color(#F6F6F4)
+profile asterisk = [polar(1.07mm,20*i+2,100),polar(1.07mm,20*i+8,100),polar(0.34mm,20*i+15,100) for i in range(5)]
+part starPrint = extrude(0mm,0.082mm,@asterisk)
+  |> at(-pitch,bottomRow-numeral,printZed) |> color(#F6F6F4)
+profile hashEdge = [(-0.97mm,-1mm),(-0.65mm,-1mm),(-0.47mm,-0.5mm),(0.03mm,-0.5mm),
+  (-0.15mm,-1mm),(0.17mm,-1mm),(0.35mm,-0.5mm),(0.8mm,-0.5mm),(0.91mm,-0.22mm),
+  (0.45mm,-0.22mm),(0.62mm,0.23mm),(1.06mm,0.23mm),(1.16mm,0.51mm),
+  (0.72mm,0.51mm),(0.9mm,1mm),(0.58mm,1mm),(0.4mm,0.51mm),(-0.1mm,0.51mm),
+  (0.08mm,1mm),(-0.24mm,1mm),(-0.42mm,0.51mm),(-0.86mm,0.51mm),(-0.96mm,0.23mm),
+  (-0.52mm,0.23mm),(-0.69mm,-0.22mm),(-1.1mm,-0.22mm),(-1.2mm,-0.5mm),(-0.79mm,-0.5mm)]
+part hashPrint = extrude(0mm,0.082mm,@hashEdge)
+  |> center = cutPrism(-0.01mm,0.09mm,(-0.37mm,-0.22mm),(0.13mm,-0.22mm),(0.3mm,0.23mm),(-0.2mm,0.23mm))
+  |> at(pitch,bottomRow-numeral,printZed) |> color(#F6F6F4)
+group card {
+  members keypad retainer frontReveal frontNotch smallNotch keys num1 num2 num3 num4 num5 num6 num7 num8 num9 num0 starPrint hashPrint
+  rotate 8deg 0deg 0deg
+  at 0mm 0mm crest
+}
+// The casing terminates in a shallow, broad reveal immediately under the
+// card edge. The closing face shares its section with the end of the lid.
+profile mouth = rounded(0mm,-crest+12.35mm,69.9mm,1.06mm,0.45mm,30um)
+profile tongue = rounded(0mm,-crest+12.35mm,69.76mm,0.92mm,0.38mm,30um)
+part nose = extrude(0mm,0.3mm,@lid(69.65mm,54mm,crest-11.45mm))
+  |> slotRecess = cutPrism(-0.1mm,0.24mm,@mouth) |> color(#343436)
+part cardSlot = extrude(0.18mm,0.24mm,@tongue) |> color(#171719)
+group slotLip {
+  members nose cardSlot
+  rotate -90deg 0deg 0deg
+  at 0mm -64.5mm 0mm
+}
+
+// Recessed, undulating strips. The outer walls flare near the card entrance.
+// Each section height follows the keypad plane before adding the corrugation.
+profile wave(w,y,d) =
+  [(36.81mm,-crest-scale(y,14054,100000)+d),(w,-crest-scale(y,14054,100000)+d),
+   (w,-plane),(36.81mm,-plane)]
+param valley = 2.68mm
+length peak = 0.075mm
+component Corrugation(ink) {
+  rib = loft(
+    (-61.45mm,@wave(53.96mm,-61.45mm,peak)),
+    (-57.37mm,@wave(51.18mm,-57.37mm,valley)),
+    (-53.29mm,@wave(49.25mm,-53.29mm,peak)),
+    (-49.21mm,@wave(48mm,-49.21mm,valley)),
+    (-45.13mm,@wave(47.31mm,-45.13mm,peak)),
+    (-41.05mm,@wave(47.06mm,-41.05mm,valley)),
+    (-36.97mm,@wave(47.06mm,-36.97mm,peak)),
+    (-32.89mm,@wave(47.06mm,-32.89mm,valley)),
+    (-28.81mm,@wave(47.06mm,-28.81mm,peak)),
+    (-24.73mm,@wave(47.06mm,-24.73mm,valley)),
+    (-20.65mm,@wave(47.06mm,-20.65mm,peak)),
+    (-16.57mm,@wave(47.06mm,-16.57mm,valley)),
+    (-12.49mm,@wave(47.06mm,-12.49mm,peak)),
+    (-8.41mm,@wave(47.06mm,-8.41mm,valley)),
+    (-4.33mm,@wave(47.06mm,-4.33mm,peak)))
+    |> fair(yes) |> color(ink)
+}
+instances eastRibs = Corrugation(#333336) at (0mm,0mm,0mm)
+instances westRibs = Corrugation(#333336) at (0mm,0mm,0mm)
+group reverse {
+  members westRibs
+  mirror yes
+}
+group grips {
+  members reverse eastRibs
+  rotate -90deg 0deg 0deg
+}
+
+// The peaks either side of the cord recess and the two long shoulder keys.
+profile horn = [(19.08mm,52.44mm),(39.5mm,52.44mm),
+  cubic((35.44mm,54.37mm),(29.24mm,55.98mm),(25.26mm,56.09mm),35um),
+  cubic((24.25mm,56.12mm),(23.62mm,56.04mm),(23mm,55.52mm),35um),
+  (19.85mm,52.81mm)]
+profile trigger = [(36.09mm,51.65mm),
+  cubic((44.7mm,49.6mm),(54.83mm,43.94mm),(59.08mm,38.83mm),40um),
+  (61.39mm,40mm),(61.39mm,42.36mm),
+  cubic((61.37mm,43.46mm),(60.83mm,44.32mm),(59.95mm,45.01mm),40um),
+  cubic((53.98mm,49.71mm),(46.83mm,53.41mm),(39.78mm,55.53mm),42um),
+  cubic((38.19mm,56.01mm),(37.59mm,55.81mm),(36.9mm,54.47mm),40um)]
+profile rearStart = [(18mm,0.69mm),(41mm,0.69mm)]
+profile rearEnd = [(18mm,0mm),(41mm,0mm)]
+component ShoulderButton(ink) {
+  lobe = extrude(joint,crest-9.93mm,@horn)
+    |> skin((52.44mm,@rearStart),(56.35mm,@rearEnd)) |> datum(joint) |> color(#353538)
+  heel = extrude(5.74mm,split,@horn) |> color(#28282B)
+  lever = extrude(8mm,19.6mm,@trigger) |> fitRoll(0.12mm,1.08mm,40um) |> color(ink)
+}
+instances rightShoulder = ShoulderButton(#343436) at (0mm,0mm,0mm)
+instances leftShoulder = ShoulderButton(#343436) at (0mm,0mm,0mm)
+group reflectedShoulder {
+  members leftShoulder
+  mirror yes
+}
+
+// Tapered rubber relief terminating just past the last flute. No cable.
+part boot = revolve(solid,mm,(4.49,0),(4.59,0.18),(4.53,1.43),(4.39,1.54),
+  (2.8,1.54),(2.8,3.16),(4.26,3.16),(4.37,3.26),(4.29,4.56),(4.18,4.66),
+  (2.79,4.66),(2.79,6.32),(4.04,6.32),(4.14,6.42),(4.05,7.62),(3.95,7.72),
+  (2.76,7.72),(2.76,9.3),(3.82,9.3),(3.92,9.4),(3.83,10.64),(3.73,10.74),
+  (2.72,10.74),(2.72,12.15),(3.61,12.15),(3.69,12.23),(3.62,12.96),
+  (3.39,13.23),(2.65,13.52)) |> color(#232327)
+profile spine(w) = [(-w+0.1mm,-0.77mm),(w-0.1mm,-0.77mm),(w,-0.49mm),
+  (w,0.49mm),(w-0.1mm,0.77mm),(-w+0.1mm,0.77mm),(-w,0.49mm),(-w,-0.49mm)]
+part web = loft((0.22mm,@spine(4.52mm)),(12.68mm,@spine(3.64mm))) |> color(#232327)
+group relief {
+  members boot web
+  rotate -90deg 0deg 2deg
+  at 0mm 52.1mm 13.47mm
+}
+
+finish molding = surface(0,52,27) |> gradient(y,#404043,#1E1E22) |> coat(25) on #38383A
+finish lower = surface(0,67,48) on #353538 #28282B #333336 #343436 #2F2F32
+finish seamRubber = surface(69,74,34) on #0B0B0E #101014 #111114 #09090B #121215 #141416
+finish channel = surface(37,65,32) on #16161A #171719
+finish carbon = surface(28,41,55) on #18181B #232327 #242427
+finish rocker = surface(10,37,58) |> gradient(z,#09090C,#333335) on #27272A
+finish gloss = surface(0,17,44) |> coat(95) on #141418
+finish terraCotta = surface(0,43,51) |> gradient(z,#4D2014,#B35C36) on #BC6242
+finish silver = surface(0,55,55) |> gradient(z,#636262,#BDBDB9) on #B0B1B0 #B4B5B1
+finish raised = surface(7,38,32) |> gradient(z,#171719,#3C3C3F) on #48484A
+finish paint = surface(0,70,15) on #FAFAF7 #F6F6F4
