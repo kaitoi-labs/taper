@@ -1,0 +1,196 @@
+design Controller
+param span = 44.5mm
+param lever = 22.7mm
+param well = -22.5mm
+param deck = 40mm
+param key = 12.7mm
+// Cross sections at grip toes, through parting line, and into circular decks.
+profile shell(x,y,r,b,c,d) = [
+ (x+cosTurn(r,i,16),y+sinTurn(r,i,16)) for i in [8,9,10,11,12,13,14,15,16]] +
+ [(x+r+(b+d-x-r)/5+0.04mm,y+(c-y)/5)] +
+ [(b+cosTurn(d,j,16),c+sinTurn(d,j,16)) for j in range(9)] +
+ [(x-r+(b-d-x+r)/5-0.04mm,y+(c-y)/5)]
+profile toe = @shell(62mm,-51.5mm,2mm,61mm,-49mm,2mm)
+profile foot = @shell(62mm,-51.5mm,7mm,61mm,-46mm,8mm)
+profile sole = @shell(62mm,-51.5mm,13mm,55mm,-28mm,14mm)
+profile heel = @shell(62mm,-51.5mm,16.8mm,46mm,-6mm,19mm)
+profile low = @shell(61.8mm,-51.5mm,18.6mm,span,-1mm,25mm)
+profile split = @shell(61mm,-51.5mm,19.59mm,span,0mm,26mm)
+profile joint = @shell(61mm,-51.5mm,19.25mm,span,0mm,25.7mm)
+profile roundToe = @shell(60.8mm,-51.5mm,19.37mm,span,0mm,26.2mm)
+profile thumb = @shell(59mm,-48.5mm,18.5mm,span,0mm,26.2mm)
+profile ridge = @shell(56mm,-40mm,17.3mm,span,0mm,26.2mm)
+profile lift = @shell(53mm,-30mm,17.7mm,span,0mm,26mm)
+profile cheek = @shell(48.5mm,-13mm,21.1mm,span,0mm,25.8mm)
+profile face = @shell(span,-2mm,25.7mm,span,0mm,26mm)
+component Grip(ink) {
+  bottom = loft((0mm,@toe),(0.4mm,@foot),(3.2mm,@sole),(7mm,@heel),(12mm,@low),(15.5mm,@split)) |> spline(net) |> color(#232327)
+  gasket = loft((15.5mm,@joint),(15.9mm,@joint)) |> spline(net) |> color(#07070A)
+  shell = loft((15.9mm,@split),(19.5mm,@roundToe),(26mm,@thumb),(31.5mm,@ridge),(35mm,@lift),(38.5mm,@cheek),(deck,@face)) |> spline(net) |> color(ink)
+}
+instances gripR = Grip(#1F1F23) at (0mm,0mm,0mm)
+instances gripL = Grip(#1F1F23) at (0mm,0mm,0mm)
+group left {
+ members gripL
+ mirror yes
+}
+part chassis = box(63mm,49.6mm,11mm) |> round(1.6mm) |> at(0mm,-2.8mm,12mm) |> color(#232327)
+part line = box(62.8mm,49.2mm,0.85mm) |> at(0mm,-2.8mm,22.6mm) |> color(#09090B)
+part bridge = box(63mm,49.6mm,16.7mm) |> round(0.85mm) |> at(0mm,-2.8mm,23.3mm) |> color(#222226)
+// Facepads
+profile cross(w,t) = [(-w,-t),(w,-t),(w,-w),(t,-w),(t,w),(w,w),(w,t),(-w,t),(-w,w),(-t,w),(-t,-w),(-w,-w)]
+component Pad(ink) {
+ plate = cylinder(51.5mm,4.7mm) |> round(0.85mm) |> bed = cutPrism(4.1mm,6mm,@cross(6.9mm,19.4mm)) |> color(ink)
+ groove = extrude(0mm,0.25mm,@cross(6.89mm,19.39mm)) |> at(0mm,0mm,4.1mm) |> color(#101014)
+ inset = extrude(0mm,0.3mm,@cross(6.63mm,19.13mm)) |> round(0.8mm) |> at(0mm,0mm,4.3mm) |> color(#202024)
+}
+instances disks = Pad(#222226) at {left:(-span,0mm,38mm),right:(span,0mm,38mm)}
+component Button(d) {
+ well = cylinder(d+1.3mm,0.5mm) |> color(#08080A)
+ keycap = revolve(solid,mm,(5,0),(5.4,0.3),(5.4,2.5),(5.3,2.9),(5.05,3.15),(4.8,3.2)) |> color(#36363B)
+}
+instances keys = Button(10.7mm) at {up:(span,key,42.4mm),down:(span,-key,42.4mm),left:(span-key,0mm,42.4mm),right:(span+key,0mm,42.4mm)}
+part circle = revolve(mm,(3,0),(3.7,0),(3.7,0.1),(3,0.1)) |> at(span+key,0mm,45.58mm) |> color(#F35B70)
+part square = box(6.6mm,6.6mm,0.1mm) |> core = cutPrism(-1mm,1mm,(-2.6mm,-2.6mm),(2.6mm,2.6mm)) |> at(span-key,0mm,45.58mm) |> color(#E59AD9)
+part triangle = extrude(0mm,0.1mm,(-4mm,-2.8mm),(4mm,-2.8mm),(0mm,4.3mm)) |> core = cutPrism(-1mm,1mm,(-2.9mm,-2.14mm),(2.9mm,-2.14mm),(0mm,3mm)) |> at(span,key,45.58mm) |> color(#45D6CF)
+part a = box(8mm,0.7mm,0.1mm) |> color(#88B1F5)
+part b = box(0.7mm,8mm,0.1mm) |> color(#88B1F5)
+group xmark {
+ members a b
+ at span -key 45.58mm
+ rotate 0deg 0deg 45deg
+}
+profile arrow(w,l,h) = [(0mm,l),(w,l+3.5mm),(w,h),(-w,h),(-w,l+3.5mm)]
+profile tab = [(-2.4mm,15.6mm),(2.4mm,15.6mm),(0mm,18.1mm)]
+profile arrowTop(r) = [(-0.8mm,2mm+r),(0.8mm,2mm+r),(4mm-r,4.9mm),(4.2mm-r,5.7mm),(4.1mm-r,12.4mm-r),(3.5mm-r,12.9mm-r),(-3.5mm+r,12.9mm-r),(-4.1mm+r,12.4mm-r),(-4.2mm+r,5.7mm),(-4mm+r,4.9mm)]
+component Compass(ink) {
+ socket = extrude(0mm,0.5mm,@arrow(4.7mm,1mm,13.4mm)) |> round(1.6mm) |> color(#09090B)
+ keycap = loft((0mm,@arrowTop(0mm)),(2.8mm,@arrowTop(0mm)),(3.25mm,@arrowTop(0.18mm)),(3.5mm,@arrowTop(0.7mm))) |> spline(net) |> color(ink)
+ indicator = extrude(0mm,0.55mm,@tab) |> round(0.4mm) |> color(#15151A)
+}
+instances directions = Compass(#39393F) at ring(z,4)
+group compass {
+ members directions
+ at -span 0mm 42.4mm
+}
+component Stick(ink) {
+ base = revolve(solid,mm,(9,0),(11,0.35),(12.7,1.4),(14,2.9),(14.9,5.5),(15.4,8.4),(15.5,12)) |> at(0mm,0mm,11mm) |> color(#252529)
+ line = cylinder(30.5mm,0.4mm) |> at(0mm,0mm,23mm) |> color(#08080A)
+ flange = revolve(mm,(11.4,0),(15.5,0),(16.1,19.8),(16,20.3),(15.5,20.65),(12,20.65),(11.6,20.5),(11.4,20.15)) |> at(0mm,0mm,23.4mm) |> color(#1F1F23)
+ seat = revolve(mm,(10.4,0),(11.5,0),(11.5,2.94),(10.4,2.94)) |> at(0mm,0mm,40mm) |> color(#08080A)
+ ball = revolve(solid,mm,(11.5,0),(11.4,7.8),(10.9,9.1),(10,10.3),(8.5,11.65),(6.4,12.8),(5.5,13.1),(5.5,17.5)) |> at(0mm,0mm,33mm) |> color(#161619)
+ cap = revolve(solid,mm,(8.9,0),(9.77,0.45),(10.35,1.6),(10.35,2.8),(10.1,3.8),(9.3,4.8),(7.8,5.65),(5.4,6.4),(2.2,6.85)) |> at(0mm,0mm,50mm) |> color(ink)
+}
+instances sticks = Stick(#353539) at {left:(-lever,well,0mm),right:(lever,well,0mm)}
+part selectRing = box(8mm,5.4mm,0.5mm) |> round(0.2mm) |> at(-12.7mm,-2mm,deck) |> color(#08080A)
+part select = box(6.8mm,4.3mm,2.6mm) |> round(0.55mm) |> at(-12.7mm,-2mm,deck) |> color(#343439)
+part startRing = extrude(0mm,0.45mm,(-4.6mm,-3.35mm),(6.1mm,0mm),(-4.6mm,3.35mm)) |> round(0.9mm) |> at(12.7mm,-2mm,deck) |> color(#08080A)
+part start = extrude(0mm,2.6mm,(-4mm,-2.7mm),(5mm,0mm),(-4mm,2.7mm)) |> round(0.6mm) |> at(12.7mm,-2mm,deck) |> color(#343439)
+part home = cylinder(10.8mm,1mm) |> round(0.4mm) |> at(0mm,-10mm,deck) |> color(#08080A)
+part icon = cylinder(9.8mm,1.7mm) |> round(0.6mm) |> at(0mm,-10mm,deck) |> color(#303036)
+// Silver interlocking insignia on the domed home key
+profile pstroke = [(-1mm,-2.6mm),(0.2mm,-3mm),(0.2mm,2.05mm),
+ cubic((0.2mm,2.65mm),(0.94mm,2.05mm),(0.94mm,1.65mm),30um),(0.94mm,-0.35mm),
+ cubic((2mm,-0.85mm),(2.55mm,-0.16mm),(2.39mm,1mm),30um),
+ cubic((2.2mm,2.72mm),(0.8mm,2.86mm),(-1mm,3.45mm),30um)]
+profile sleft = [(-1.28mm,-0.2mm),(-3.4mm,-0.94mm),
+ cubic((-5mm,-1.65mm),(-2.54mm,-2.5mm),(-1.28mm,-2.22mm),40um),(-1.28mm,-1.68mm),
+ cubic((-1.8mm,-1.83mm),(-2.98mm,-1.54mm),(-2.49mm,-1.39mm),40um),(-1.28mm,-0.97mm)]
+profile sright = [(0.5mm,-1.18mm),(0.5mm,-1.74mm),(2mm,-1.25mm),
+ cubic((2.58mm,-1.11mm),(3.68mm,-1.23mm),(2.97mm,-1.56mm),40um),
+ (0.5mm,-2.46mm),(0.5mm,-3.02mm),(3.82mm,-1.84mm),
+ cubic((5.3mm,-1.05mm),(2.43mm,-0.25mm),(0.5mm,-1.18mm),40um)]
+part emblemP = extrude(0mm,0.1mm,@pstroke) |> at(0mm,-10mm,41.68mm) |> color(#B6B6BC)
+part emblemL = extrude(0mm,0.1mm,@sleft) |> at(0mm,-10mm,41.68mm) |> color(#B6B6BC)
+part emblemR = extrude(0mm,0.1mm,@sright) |> at(0mm,-10mm,41.68mm) |> color(#B6B6BC)
+// Wide serif wordmark
+profile letterS = [(-2.65mm,-2.23mm),(-2mm,-2.23mm),(-1.88mm,-1.91mm),
+ cubic((-0.24mm,-2.76mm),(2.65mm,-2.39mm),(2.65mm,-0.99mm),35um),
+ cubic((2.65mm,0.1mm),(1.65mm,0.28mm),(0.16mm,0.49mm),35um),
+ cubic((-1.2mm,0.69mm),(-1.54mm,0.63mm),(-1.54mm,1.1mm),35um),
+ cubic((-1.54mm,1.94mm),(1.47mm,1.84mm),(1.84mm,0.68mm),35um),
+ (2.46mm,0.68mm),(2.46mm,2.2mm),(1.89mm,2.2mm),(1.73mm,1.99mm),
+ cubic((0.61mm,2.5mm),(-2.64mm,2.47mm),(-2.64mm,1.01mm),35um),
+ cubic((-2.64mm,-0.21mm),(-1.47mm,-0.4mm),(-0.37mm,-0.56mm),35um),
+ cubic((0.67mm,-0.74mm),(1.38mm,-0.67mm),(1.38mm,-1.14mm),35um),
+ cubic((1.38mm,-1.94mm),(-1.75mm,-1.85mm),(-2.02mm,-0.58mm),35um),
+ (-2.65mm,-0.58mm)]
+profile letterO = [(cosTurn(3.08mm,i,28),sinTurn(2.34mm,i,28)) for i in range(28)]
+profile counterO = [(cosTurn(1.74mm,i,24),sinTurn(1.65mm,i,24)) for i in range(24)]
+profile letterN = [(-3.12mm,-2.2mm),(-0.7mm,-2.2mm),(-0.7mm,-1.58mm),(-1.51mm,-1.58mm),(-1.51mm,1.06mm),(1.84mm,-2.2mm),(2.38mm,-2.2mm),(2.38mm,1.57mm),(3.08mm,1.57mm),(3.08mm,2.2mm),(0.7mm,2.2mm),(0.7mm,1.57mm),(1.54mm,1.57mm),(1.54mm,-0.5mm),(-1.26mm,2.2mm),(-3.12mm,2.2mm),(-3.12mm,1.58mm),(-2.38mm,1.58mm),(-2.38mm,-1.58mm),(-3.12mm,-1.58mm)]
+profile letterY = [(-1.6mm,-2.2mm),(1.56mm,-2.2mm),(1.56mm,-1.58mm),(0.65mm,-1.58mm),(0.65mm,-0.25mm),(2.45mm,1.58mm),(3.04mm,1.58mm),(3.04mm,2.2mm),(0.64mm,2.2mm),(0.64mm,1.58mm),(1.37mm,1.58mm),(0.12mm,0.29mm),(-1.07mm,1.58mm),(-0.47mm,1.58mm),(-0.47mm,2.2mm),(-3.04mm,2.2mm),(-3.04mm,1.58mm),(-2.49mm,1.58mm),(-0.68mm,-0.28mm),(-0.68mm,-1.58mm),(-1.6mm,-1.58mm)]
+part logoS = extrude(0mm,0.08mm,@letterS) |> at(-9.28mm,15.4mm,deck) |> color(#797980)
+part logoO = extrude(0mm,0.08mm,@letterO) |> eye = cutPrism(-0.1mm,0.2mm,@counterO) |> at(-3.17mm,15.4mm,deck) |> color(#797980)
+part logoN = extrude(0mm,0.08mm,@letterN) |> at(3.32mm,15.4mm,deck) |> color(#797980)
+part logoY = extrude(0mm,0.08mm,@letterY) |> at(9.64mm,15.4mm,deck) |> color(#797980)
+label sel = text("SELECT",2mm,0.08mm,2.16mm) |> at(-12.3mm,4mm,deck) |> color(#929299)
+label sta = text("START",2mm,0.08mm,2.16mm) |> at(12.3mm,4mm,deck) |> color(#929299)
+// Shoulder shells, top switches and two sloped paddles
+profile back(w,y) = [(-w,14mm),(w,14mm),(w,y-5mm),(w-0.4mm,y-2mm),(w-2mm,y-0.8mm),(4mm,y),(-4mm,y),(-w+2mm,y-0.8mm),(-w+0.4mm,y-2mm),(-w,y-5mm)]
+profile switch(w,y) = [(-w,26mm),(w,26mm),(w,y-2.4mm),(w-0.12mm,y-1mm),(w-1mm,y-0.7mm),(3mm,y),(-3mm,y),(-w+1mm,y-0.7mm),(-w+0.12mm,y-1mm),(-w,y-2.4mm)]
+component Shoulder(ink) {
+ cradle = loft((13.8mm,@back(9mm,33mm)),(15mm,@back(11.8mm,35mm)),(21mm,@back(12.4mm,36mm)),(23mm,@back(12.5mm,36mm))) |> spline(net) |> color(#232327)
+ seam = loft((23mm,@back(12.3mm,35.8mm)),(23.4mm,@back(12.3mm,35.8mm))) |> spline(net) |> color(#07070A)
+ top = loft((23.4mm,@back(12.5mm,36mm)),(32mm,@back(12.4mm,36.5mm)),(37.7mm,@back(12mm,36.5mm)),(39.2mm,@back(11.75mm,36mm)),(40mm,@back(11.3mm,32.6mm))) |> spline(net) |> color(#202024)
+ socket = loft((17.7mm,@switch(9.6mm,35.8mm)),(18.5mm,@switch(10.7mm,36.6mm)),(30.2mm,@switch(10.7mm,37mm)),(31mm,@switch(9.7mm,36.5mm))) |> spline(net) |> color(#0B0B0F)
+ bumper = loft((19mm,@switch(8.2mm,36.8mm)),(19.5mm,@switch(9.5mm,38.1mm)),(20.4mm,@switch(9.6mm,38.2mm)),(28.4mm,@switch(9.6mm,38.2mm)),(29.7mm,@switch(9.5mm,38mm)),(30mm,@switch(8.25mm,37mm))) |> spline(net) |> color(ink)
+ heel = box(20mm,15mm,10mm) |> round(2mm) |> at(0mm,26.2mm,7.2mm) |> color(#0B0B0F)
+ trigger = loft((0mm,@switch(7mm,30.2mm)),(1.3mm,@switch(9.2mm,31.6mm)),(5mm,@switch(9.8mm,34.6mm)),(11.1mm,@switch(9.8mm,36.7mm)),(13.2mm,@switch(9.7mm,36.9mm)),(13.8mm,@switch(8.8mm,36.2mm))) |> spline(net) |> color(ink)
+}
+instances shoulders = Shoulder(#303036) at {left:(-span,0mm,0mm),right:(span,0mm,0mm)}
+label l = text("L",3mm,0.15mm) |> at(-span,29mm,40mm) |> color(#131317)
+label r = text("R",3mm,0.15mm) |> at(span,29mm,40mm) |> color(#131317)
+label upperL = text("1",3mm,0.35mm) |> at(span,0mm,0mm) |> color(#111114)
+label upperR = text("1",3mm,0.35mm) |> at(-span,0mm,0mm) |> color(#111114)
+group ones {
+ members upperL upperR
+ rotate 90deg 0deg 180deg
+ at 0mm 37.95mm 24.2mm
+}
+label lowerL = text("2",2.6mm,0.65mm) |> at(span,0mm,0mm) |> color(#111114)
+label lowerR = text("2",2.6mm,0.65mm) |> at(-span,0mm,0mm) |> color(#111114)
+group twos {
+ members lowerL lowerR
+ rotate 111deg 0deg 180deg
+ at 0mm 35.15mm 8mm
+}
+// Mini USB socket and indicator strip on the back of the central bridge
+profile mini(w,h) = [(-w+0.6mm,-h),(w-0.6mm,-h),(w-0.6mm,-0.45mm),(w,0.16mm),(w,h),(-w,h),(-w,0.16mm),(-w+0.6mm,-0.45mm)]
+part jack = box(11mm,5.4mm,1.7mm) |> round(0.8mm) |> color(#09090A)
+part usb = extrude(0mm,0.7mm,@mini(3.95mm,1.75mm)) |> opening = cutPrism(-1mm,1mm,@mini(3.57mm,1.47mm)) |> at(0mm,0mm,1.46mm) |> color(#CCC8BE)
+part tongue = box(5.9mm,0.9mm,0.2mm) |> at(0mm,0.6mm,1.7mm) |> color(#26242A)
+component Pin(ink) {
+ contact = box(0.24mm,0.42mm,0.08mm) |> color(ink)
+}
+instances pins = Pin(#A59062) at [(-1.6mm+0.8mm*i,0.45mm,1.9mm) for i in range(5)]
+part logoStem = box(0.23mm,5.5mm,0.08mm) |> at(0mm,8mm,1mm) |> color(#626268)
+part logoTip = extrude(0mm,0.08mm,(-0.45mm,10.4mm),(0.45mm,10.4mm),(0mm,11.2mm)) |> at(0mm,0mm,1mm) |> color(#626268)
+part logoBase = cylinder(0.9mm,0.08mm) |> at(0mm,5.4mm,1mm) |> color(#626268)
+part logoLeft = extrude(0mm,0.08mm,(0mm,6.4mm),(0mm,6.75mm),(-1mm,7.8mm),(-1mm,8.7mm),(-1.22mm,8.7mm),(-1.22mm,7.7mm)) |> at(0mm,0mm,1mm) |> color(#626268)
+part logoRight = extrude(0mm,0.08mm,(0mm,7.5mm),(1.22mm,8.7mm),(1.22mm,9.65mm),(1mm,9.65mm),(1mm,8.8mm),(0mm,7.85mm)) |> at(0mm,0mm,1mm) |> color(#626268)
+part logoBall = cylinder(0.63mm,0.08mm) |> at(-1.11mm,8.78mm,1mm) |> color(#626268)
+part logoBox = box(0.65mm,0.65mm,0.08mm) |> at(1.11mm,9.67mm,1mm) |> color(#626268)
+label rear = text("DUALSHOCK3",2.85mm,0.08mm,2.26mm) |> at(-16.8mm,8.5mm,1mm) |> color(#1755AA)
+label six = text("SIXAXIS",2mm,0.08mm,2.5mm) |> at(-17mm,-4mm,1mm) |> color(#386282)
+label players = text("1 2 3 4",2.2mm,0.08mm,2.35mm) |> at(19mm,11mm,1mm) |> color(#72727B)
+component Lamp(ink) {
+ light = box(1.6mm,1.6mm,0.5mm) |> round(0.2mm) |> color(ink)
+}
+instances lights = Lamp(#121216) at [(11.95mm+4.7mm*i,7.6mm,1mm) for i in range(4)]
+override lights.i0.light { color #FF173E }
+group rearPanel {
+ members jack usb tongue pins rear six players lights logoStem logoTip logoBase logoLeft logoRight logoBall logoBox
+ rotate 90deg 0deg 180deg
+ at 0mm 21mm 23mm
+}
+finish shellFinish = surface(76,45,52) |> coat(8) on #1F1F23
+finish trimFinish = surface(85,22,45) |> coat(16) on #222226 #202024
+finish lowerFinish = surface(48,40,46) on #232327 #252529
+finish rubber = surface(55,72,50) on #353539
+finish matte = surface(68,52,52) on #39393F #343439
+finish ballFinish = surface(67,28,50) |> coat(18) on #161619
+finish keyFinish = surface(66,25,42) |> coat(13) on #36363B #303036
+finish black = surface(95,46,40) on #08080A #07070A #09090A #09090B #0B0B0F #101014 #111114 #131317 #15151A #121216
+finish led = surface(0,22,30) |> glow(85) on #FF173E
+finish silver = surface(82,20,40) on #CCC8BE #A59062
+finish print = surface(0,50,40) on *

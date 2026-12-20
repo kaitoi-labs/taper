@@ -91,6 +91,24 @@ For a shaped plate with through openings, use one `skin` across the entire outli
 
 For editable CAD, reopen the STEP and select a curved wall. Count its separate faces, then inspect a section or the change in surface normal across the joins. A single face can still have a sharp change of slope at a spline knot. Compare the intended dimensions, minimum wall, part count and per-solid volume against the previous export. If two volume checks disagree on a spline, repeat with integration split at its knots before accepting the edit.
 
+## Recover a failed refinement
+
+Keep the working script and outputs together. Give each retry a fresh directory. Diff the rejected script against that checkpoint. Isolate the failing family on a copy and preserve the other edits. A successful export of the reduced copy is only a diagnostic.
+
+- **Tight spline.** Keep the end knots and section fixed. Nudge one free middle knot a small fraction of the way toward the midpoint of its neighbours. Try the smallest move first. Stop if it changes a required landmark or closes the gap inside a return. Keep constrained knots fixed. A diameter hint is useful only if thickness is flexible.
+- **Repeated wire exceeds the budget.** Multiply triangles per placement by copies. The reported wire is where the budget ran out. Check earlier repeats too. Compare one motif at final scale and then a complete row. Keep freestanding strands, cables and functional sections round. For shallow stamped decoration, draw two edges a half-width either side of the centerline, perpendicular to the local direction. Use matching rows in `sheet`, with a slightly raised center row for a ridge. On turned stock [wrap each row](shapes.md#narrow-strips-on-a-changing-radius) onto the same wall. Preserve the repeat count, gaps and visible width. Disclose any approximation.
+
+Optional helper, in millimetres. It prints candidates and leaves the source untouched.
+
+```sh
+# Three consecutive XYZ knots. Try one returned middle_mm at a time.
+"$py" .agents/skills/model-solids/scripts/recover.py bend 0 0 0 3 1 2 4 0 6
+# Width followed by XY pairs. Use right_mm and left_mm in the same point order.
+"$py" .agents/skills/model-solids/scripts/recover.py strip 0.6 -3 10 0 12 3 10
+```
+
+The edges are sampled in the flat drawing. Split a folded or crossing stroke at a natural break. Check the wrapped result from the side for floating or buried details. Restore all families and retry the full export at the original settings. Compare part paths, materials, counts and close-ups. Repeat one local edit including its trim and check untouched parts. Reopen the new files before replacing the checkpoint. If a family still fails, retain the other verified improvements and report the omission.
+
 ## Repeated detail
 
 For small round fasteners, use a true `round` and adaptive assembly sampling. Check an outside silhouette and a grazing highlight at the closest intended view. The mesh may place a middle ring slightly outside the nominal arc to balance the volume lost between chords. On a small, fully rounded turned section the automatic finish keeps a continuous highlight. If an explicit crease splits the middle ring, inspect a 65° finish and keep the sharper setting on nearby machined parts. Use a finer chord and check the STEP solid for a tight fit. Keep material roughness fixed when comparing profiles. A broad reflection can hide a flattened transition.
