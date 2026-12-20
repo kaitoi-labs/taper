@@ -1,0 +1,595 @@
+// Analogue multimeter. Housing and controls are drawn upright in XY, +Z
+// toward the viewer, then seated in the case. All corner heights refer to
+// the flat bottom of the Bakelite shell.
+design Multavi
+param upper = 163.2mm
+param terminalLevel = 169.8mm
+param pair = 19.74mm
+param ranges = 64.16mm
+param mode = 27.07mm
+param card = 20mm
+param pivot = 91.38mm
+param plate = 27.04mm
+
+// Front and rear shells have separate tooling radii and a thin recessed joint.
+profile well = [
+ (-29.2mm,29.9mm),(29.2mm,29.9mm),
+ cubic((34.723mm,29.9mm),(39.2mm,34.377mm),(39.2mm,39.9mm),34um),
+ (39.2mm,63.1mm),cubic((39.2mm,68.623mm),(34.723mm,73.1mm),(29.2mm,73.1mm),34um),
+ (-29.2mm,73.1mm),cubic((-34.723mm,73.1mm),(-39.2mm,68.623mm),(-39.2mm,63.1mm),34um),
+ (-39.2mm,39.9mm),cubic((-39.2mm,34.377mm),(-34.723mm,29.9mm),(-29.2mm,29.9mm),34um)]
+part back = box(92.3mm,176.8mm,25.4mm) |> round(6.82mm)
+ |> at(0mm,88.4mm,-23.4mm) |> color(#251F1D)
+part gasket = box(90.4mm,161.8mm,6mm) |> fillet(vertical,7.35mm)
+ |> at(0mm,81.6mm,-2.5mm) |> color(#120F0F)
+part body = box(93mm,upper,26mm) |> round(6.78mm)
+ |> window = cutPrism(19mm,27mm,@well)
+ |> at(0mm,upper/2,0mm) |> color(#221E1D)
+part ivory = extrude(19mm,card,@well) |> at(0mm,upper/2,0mm) |> color(#E6E1D4)
+part windowPane = extrude(24.3mm,24.86mm,@well) |> at(0mm,upper/2,0mm) |> color(#FAFCFB)
+part tunnel = box(78.42mm,43.22mm,4.31mm)
+ |> fillet(vertical,10.01mm)
+ |> clear = cutPrism(-1mm,5mm,(-38.55mm,-21.02mm),(38.55mm,21.02mm))
+ |> fillet(clear.vertical,9.45mm) |> at(0mm,133.1mm,20mm) |> color(#161312)
+part seat = box(78.45mm,43.25mm,1.64mm)
+ |> fillet(vertical,10.02mm)
+ |> aperture = cutPrism(-1mm,2mm,(-37.67mm,-19.91mm),(37.67mm,19.91mm))
+ |> fillet(aperture.vertical,9.24mm) |> at(0mm,133.1mm,24.86mm) |> color(#161312)
+// Two continuous U-shaped rolls share endpoints on the straight edges.
+part rimL = rail(3.57mm,(0mm,154.56mm,26.1mm),(-9.3mm,154.56mm,26.1mm),(-18.6mm,154.56mm,26.1mm),(-28.1mm,154.56mm,26.1mm),
+ (-34.3mm,154.56mm,26.1mm),(-39.34mm,149.52mm,26.1mm),(-39.34mm,143.32mm,26.1mm),
+ (-39.34mm,136.7mm,26.1mm),(-39.34mm,129.5mm,26.1mm),(-39.34mm,122.88mm,26.1mm),
+ (-39.34mm,116.68mm,26.1mm),(-34.3mm,111.64mm,26.1mm),(-28.1mm,111.64mm,26.1mm),
+ (-18.6mm,111.64mm,26.1mm),(-9.3mm,111.64mm,26.1mm),(0mm,111.64mm,26.1mm)) |> color(#241F20)
+part rimR = rail(3.57mm,(0mm,154.56mm,26.1mm),(9.3mm,154.56mm,26.1mm),(18.6mm,154.56mm,26.1mm),(28.1mm,154.56mm,26.1mm),
+ (34.3mm,154.56mm,26.1mm),(39.34mm,149.52mm,26.1mm),(39.34mm,143.32mm,26.1mm),
+ (39.34mm,136.7mm,26.1mm),(39.34mm,129.5mm,26.1mm),(39.34mm,122.88mm,26.1mm),
+ (39.34mm,116.68mm,26.1mm),(34.3mm,111.64mm,26.1mm),(28.1mm,111.64mm,26.1mm),
+ (18.6mm,111.64mm,26.1mm),(9.3mm,111.64mm,26.1mm),(0mm,111.64mm,26.1mm)) |> color(#241F20)
+
+group shell {
+ members body gasket back ivory tunnel seat windowPane rimL rimR
+ rotate 90deg 0deg 0deg
+ at 0mm 4mm 0mm
+}
+
+// Sloped terminal ledge. Fluted insulating nuts, open stepped sockets, brass contacts.
+part ledge = box(92.17mm,22.55mm,8.52mm) |> fillet(vertical,6.48mm)
+ |> at(0mm,0mm,-8.52mm) |> color(#312B23)
+profile splines = [polar(6.76mm+cosTurn(0.34mm,16*i,112),i,112) for i in range(112)]
+component Post(d) {
+ limit = revolve(mm,(2.34,0),(6.16,0),(6.32,0.21),(6.32,0.86),(6.13,1.12),(5.58,1.12),
+ (5.58,6.31),(6.3,6.54),(6.3,7.08),(4.1,7.08),(4.1,2.67),(2.34,2.67)) |> color(#1B1814)
+ collar = revolve(mm,(5.57,0),(5.95,0),(5.95,0.4),(5.57,0.4)) |> at(0mm,0mm,1.26mm) |> color(#766653)
+ nut = extrude(7mm,13.34mm,@splines) |> recess = cutCylinder(6.7mm,14mm,0mm,0mm,d) |> color(#1B1715)
+ surround = revolve(mm,(4.06,0),(5.22,0),(5.22,5.98),(5.48,6.42),(5.39,6.58),(5.1,6.58),(4.63,6.11),
+ (4.37,5.12),(4.06,4.97)) |> at(0mm,0mm,7mm) |> color(#201B19)
+ contact = revolve(mm,(2.32,0),(3.08,0),(3.08,6.94),(2.76,7.35),(2.46,7.35),(2.32,7.21))
+ |> at(0mm,0mm,2.67mm) |> color(#998568)
+ throat = revolve(mm,(2.3,0),(2.34,0),(2.34,9.46),(2.3,9.46)) |> color(#33241F)
+ bottom = cylinder(4.68mm,0.06mm) |> color(#0E0906)
+}
+instances sockets = Post(10.42mm) grouped at {
+ millivolt:(-34.65mm,0mm,0mm),ampere:(-11.55mm,0mm,0mm),
+ volt:(11.55mm,0mm,0mm),common:(34.65mm,0mm,0mm)}
+profile topM = [(-1.57mm,-1.53mm),(-1.57mm,0.71mm),(-0.95mm,0.71mm),(-0.95mm,0.56mm),
+ cubic((-0.56mm,0.98mm),(-0.18mm,1.01mm),(0.13mm,0.52mm),18um),
+ cubic((0.81mm,1.27mm),(1.57mm,0.94mm),(1.57mm,-0.11mm),18um),
+ (1.57mm,-1.53mm),(0.95mm,-1.53mm),(0.95mm,-0.06mm),
+ cubic((0.95mm,0.55mm),(0.28mm,0.48mm),(0.28mm,-0.09mm),18um),
+ (0.28mm,-1.53mm),(-0.31mm,-1.53mm),(-0.31mm,-0.06mm),
+ cubic((-0.31mm,0.55mm),(-0.97mm,0.48mm),(-0.97mm,-0.09mm),18um),
+ (-0.97mm,-1.53mm)]
+label markingMv = text("mV",3.56mm,0.1mm,3.26mm) |> style(dial) |> glyph("m",@topM) |> at(-24.37mm,-5.76mm,0mm) |> color(#E6CA84)
+label markingAmp = text("A",4.22mm,0.1mm) |> style(dial) |> at(-2.12mm,-5.43mm,0mm) |> color(#DDBA78)
+label markingV = text("V",4.45mm,0.1mm) |> style(dial) |> at(20.08mm,3.57mm,0mm) |> color(#E6CA84)
+label terminalValue = text("1.5",2.4mm,0.1mm) |> style(dial) |> at(20.57mm,-3.43mm,0mm) |> color(#E6CA84)
+label terminalUnit = text("mA",2.44mm,0.1mm) |> style(panel) |> at(20.57mm,-6.69mm,0mm) |> color(#E6CA84)
+part plusVertical = box(0.78mm,5.35mm,0.12mm) |> at(41.06mm,-4.85mm,0mm) |> color(#E6CA84)
+part plusHorizontal = box(4.28mm,0.81mm,0.11mm) |> at(41.06mm,-4.85mm,0mm) |> color(#E6CA84)
+group binding {
+ members ledge sockets markingMv markingAmp markingV terminalValue terminalUnit plusVertical plusHorizontal
+ rotate 48deg 0deg 0deg
+ at 0mm -6.5mm terminalLevel
+}
+// Shoulders under the terminal board span the gap between the rounded shells.
+profile sideWall = [(-11.3mm,149mm),(13.7mm,149mm),(13.7mm,175.48mm),(2.1mm,175.48mm),(-11.3mm,161.41mm)]
+part saddle = extrude(0mm,89.13mm,@sideWall) |> roll(2.33mm,53um) |> color(#251F1D)
+group shoulders {
+ members saddle
+ rotate 90deg 0deg 90deg
+ at -44.565mm 0mm 0mm
+}
+
+// Movement. The curved mirror and the red upper trace are separate printing
+// layers concentric with the pivot below the edge of the opening.
+profile mirrorStrip = [
+ (-31.89mm,34.00mm),(-30.17mm,32.20mm),
+ cubic((-21.96mm,39.89mm),(-11.29mm,44.13mm),(0mm,44.13mm),29um),
+ cubic((11.29mm,44.13mm),(21.96mm,39.89mm),(30.17mm,32.20mm),29um),
+ (31.89mm,34mm),
+ cubic((23.19mm,42.11mm),(11.92mm,46.61mm),(0mm,46.61mm),29um),
+ cubic((-11.92mm,46.61mm),(-23.19mm,42.11mm),(-31.89mm,34mm),29um)]
+part mirrorBand = extrude(0mm,0.057mm,@mirrorStrip) |> color(#B59977)
+component Cap(d) {
+ tip = cylinder(d,0.056mm) |> color(#B59977)
+}
+instances ends = Cap(2.44mm) at {left:(-31.03mm,33.1mm,0mm),right:(31.03mm,33.1mm,0mm)}
+part scarlet = extrude(0mm,0.078mm,
+ (-31.8mm,34.88mm),(-31.39mm,34.46mm),
+ cubic((-22.79mm,42.28mm),(-11.66mm,46.57mm),(0mm,46.57mm),24um),
+ cubic((11.66mm,46.57mm),(22.79mm,42.28mm),(31.39mm,34.46mm),24um),
+ (31.8mm,34.88mm),
+ cubic((23.09mm,42.79mm),(11.8mm,47.14mm),(0mm,47.14mm),24um),
+ cubic((-11.8mm,47.14mm),(-23.09mm,42.79mm),(-31.8mm,34.88mm),24um)) |> color(#C63224)
+
+// Each eight degree sector has six staggered radial ticks on each track.
+profile aOuter = [(2.67mm,47.05mm),(2.8mm,47.05mm),(2.983mm,50.17mm),(2.853mm,50.17mm)]
+profile bOuter = [(1.59mm,47.10mm),(1.698mm,47.10mm),(1.774mm,49.3mm),(1.666mm,49.3mm)]
+profile cOuter = [(0.485mm,47.13mm),(0.615mm,47.13mm),(0.652mm,50.25mm),(0.522mm,50.25mm)]
+profile dOuter = [(-0.604mm,47.13mm),(-0.496mm,47.13mm),(-0.522mm,49.33mm),(-0.63mm,49.33mm)]
+profile eOuter = [(-1.71mm,47.10mm),(-1.58mm,47.10mm),(-1.688mm,50.22mm),(-1.818mm,50.22mm)]
+profile fOuter = [(-2.79mm,47.05mm),(-2.682mm,47.05mm),(-2.81mm,49.25mm),(-2.918mm,49.25mm)]
+profile aInner = [(2.387mm,42.09mm),(2.517mm,42.09mm),(2.632mm,44.07mm),(2.502mm,44.07mm)]
+profile bInner = [(1.443mm,42.93mm),(1.551mm,42.93mm),(1.592mm,44.12mm),(1.484mm,44.12mm)]
+profile cInner = [(0.426mm,42.16mm),(0.556mm,42.16mm),(0.58mm,44.15mm),(0.45mm,44.15mm)]
+profile dInner = [(-0.554mm,42.96mm),(-0.446mm,42.96mm),(-0.46mm,44.15mm),(-0.568mm,44.15mm)]
+profile eInner = [(-1.537mm,42.13mm),(-1.407mm,42.13mm),(-1.476mm,44.12mm),(-1.606mm,44.12mm)]
+profile fInner = [(-2.551mm,42.88mm),(-2.443mm,42.88mm),(-2.513mm,44.07mm),(-2.621mm,44.07mm)]
+component Sector(c) {
+ oa = extrude(0mm,0.05mm,@aOuter) |> color(c)
+ ob = extrude(0mm,0.05mm,@bOuter) |> color(c)
+ oc = extrude(0mm,0.05mm,@cOuter) |> color(c)
+ od = extrude(0mm,0.05mm,@dOuter) |> color(c)
+ oe = extrude(0mm,0.05mm,@eOuter) |> color(c)
+ of = extrude(0mm,0.05mm,@fOuter) |> color(c)
+ ia = extrude(0mm,0.05mm,@aInner) |> color(c)
+ ib = extrude(0mm,0.05mm,@bInner) |> color(c)
+ ic = extrude(0mm,0.05mm,@cInner) |> color(c)
+ id = extrude(0mm,0.05mm,@dInner) |> color(c)
+ ie = extrude(0mm,0.05mm,@eInner) |> color(c)
+ ifine = extrude(0mm,0.05mm,@fInner) |> color(c)
+}
+instances s0 = Sector(#484139) at (0mm,0mm,0mm)
+instances s1 = Sector(#484139) at (0mm,0mm,0mm)
+instances s2 = Sector(#484139) at (0mm,0mm,0mm)
+instances s3 = Sector(#484139) at (0mm,0mm,0mm)
+instances s4 = Sector(#484139) at (0mm,0mm,0mm)
+instances s5 = Sector(#484139) at (0mm,0mm,0mm)
+instances s6 = Sector(#484139) at (0mm,0mm,0mm)
+instances s7 = Sector(#484139) at (0mm,0mm,0mm)
+instances s8 = Sector(#484139) at (0mm,0mm,0mm)
+instances s9 = Sector(#484139) at (0mm,0mm,0mm)
+instances s10 = Sector(#484139) at (0mm,0mm,0mm)
+group sweep0 {
+ members s0
+ rotate 0deg 0deg 40deg
+}
+group sweep1 {
+ members s1
+ rotate 0deg 0deg 32deg
+}
+group sweep2 {
+ members s2
+ rotate 0deg 0deg 24deg
+}
+group sweep3 {
+ members s3
+ rotate 0deg 0deg 16deg
+}
+group sweep4 {
+ members s4
+ rotate 0deg 0deg 8deg
+}
+group sweep6 {
+ members s6
+ rotate 0deg 0deg -8deg
+}
+group sweep7 {
+ members s7
+ rotate 0deg 0deg -16deg
+}
+group sweep8 {
+ members s8
+ rotate 0deg 0deg -24deg
+}
+group sweep9 {
+ members s9
+ rotate 0deg 0deg -32deg
+}
+group sweep10 {
+ members s10
+ rotate 0deg 0deg -40deg
+}
+component Major(w) {
+ high = box(w,4.11mm,0.065mm) |> at(0mm,49.18mm,0mm) |> color(#342E27)
+ low = box(w,2.71mm,0.065mm) |> at(0mm,42.79mm,0mm) |> color(#342E27)
+}
+instances first = Major(0.156mm) at (0mm,0mm,0mm)
+instances second = Major(0.156mm) at (0mm,0mm,0mm)
+instances third = Major(0.156mm) at (0.55mm,0mm,0mm)
+instances last = Major(0.156mm) at (0.268mm,0mm,0mm)
+label firstOuter = text("0",3.11mm,0.071mm) |> style(dial) |> arc(53.69mm) |> color(#29231F)
+label tenOuter = text("10",3.11mm,0.071mm) |> style(dial) |> arc(53.69mm) |> color(#29231F)
+label twentyOuter = text("20",3.11mm,0.071mm) |> style(dial) |> arc(53.69mm) |> color(#29231F)
+label thirtyOuter = text("30",3.11mm,0.071mm) |> style(dial) |> arc(53.69mm) |> color(#29231F)
+label firstInner = text("0",3.04mm,0.071mm) |> style(dial) |> arc(39.45mm) |> color(#29231F)
+label tenInner = text("10",3.04mm,0.071mm) |> style(dial) |> arc(39.45mm) |> color(#29231F)
+label twentyInner = text("20",3.04mm,0.071mm) |> style(dial) |> arc(39.45mm) |> color(#29231F)
+label thirtyInner = text("30",3.04mm,0.071mm) |> style(dial) |> arc(39.45mm) |> color(#29231F)
+group zero {
+ members first firstOuter firstInner
+ rotate 0deg 0deg 42deg
+}
+group ten {
+ members second tenOuter
+ rotate 0deg 0deg 18deg
+}
+group tenLower {
+ members tenInner
+ rotate 0deg 0deg 16deg
+}
+group twenty {
+ members third twentyOuter
+ rotate 0deg 0deg -8deg
+}
+group twentyLower {
+ members twentyInner
+ rotate 0deg 0deg -9deg
+}
+group thirty {
+ members last thirtyOuter thirtyInner
+ rotate 0deg 0deg -35deg
+}
+group scale {
+ members scarlet mirrorBand ends sweep0 sweep1 sweep2 sweep3 sweep4 s5 sweep6 sweep7 sweep8 sweep9 sweep10 zero ten tenLower twenty twentyLower thirty
+ at 0mm pivot card
+}
+
+// The pointer emerges at the lower sill and passes over the scales below the pane.
+part needle = extrude(0mm,0.16mm,(-0.15mm,27.6mm),(0.15mm,27.6mm),(0.052mm,51.17mm),(-0.052mm,51.17mm))
+ |> color(#261F18)
+group pointer {
+ members needle
+ rotate 0deg 0deg 42deg
+ at 0mm pivot 21.66mm
+}
+profile alternating = [
+ (-2.32mm,-0.23mm),
+ cubic((-1.43mm,2.26mm),(0.53mm,-1.92mm),(2.01mm,0.36mm),18um),
+ (2.38mm,0.22mm),cubic((1.02mm,-2.61mm),(-1.16mm,1.79mm),(-1.89mm,-0.39mm),18um)]
+part redWave = extrude(card,card+0.06mm,@alternating) |> at(0.44mm,146.97mm,0mm) |> color(#B5342F)
+part dc = box(4.11mm,0.39mm,0.06mm) |> at(0.47mm,121.81mm,card) |> color(#29231F)
+label serial = text("3327704",1.61mm,0.054mm,1.25mm) |> style(dial) |> at(-29.71mm,115.2mm,card) |> color(#29231F)
+label classOne = text("1",1.44mm,0.05mm) |> style(dial) |> at(30.73mm,115.8mm,card) |> color(#29231F)
+part coilSymbol = extrude(0mm,0.04mm,(-0.88mm,-1mm),(-0.88mm,0.55mm),(-0.51mm,0.93mm),(0.52mm,0.93mm),(0.88mm,0.55mm),
+ (0.88mm,-1mm),(0.67mm,-1mm),(0.67mm,0.46mm),(0.43mm,0.72mm),(-0.43mm,0.72mm),(-0.67mm,0.46mm),(-0.67mm,-1mm))
+ |> at(28.76mm,115.83mm,card) |> color(#29231F)
+part coilPin = box(0.29mm,1.14mm,0.05mm) |> at(28.76mm,115.41mm,card) |> color(#29231F)
+part bridgeSymbol = extrude(0mm,0.04mm,(-0.93mm,-0.5mm),(-0.93mm,0.5mm),(0.93mm,0.5mm),(0.93mm,-0.5mm),
+ (0.75mm,-0.5mm),(0.75mm,0.29mm),(-0.75mm,0.29mm),(-0.75mm,-0.5mm))
+ |> at(26.7mm,115.27mm,card) |> color(#29231F)
+part star = extrude(0mm,0.04mm,(0mm,0.9mm),(0.26mm,0.28mm),(0.86mm,0.28mm),(0.39mm,-0.13mm),
+ (0.56mm,-0.82mm),(0mm,-0.37mm),(-0.56mm,-0.82mm),(-0.39mm,-0.13mm),(-0.86mm,0.28mm),(-0.26mm,0.28mm))
+ |> at(32.46mm,115.71mm,card) |> color(#29231F)
+
+// Individual sloped strokes for the Multavi signature on the movement.
+profile initial = [
+ (-1.98mm,-1.34mm),(-1.49mm,-1.34mm),(-0.71mm,1.1mm),(-0.72mm,-1.02mm),(-0.44mm,-1.13mm),
+ (1.11mm,1.06mm),(0.32mm,-0.97mm),(0.38mm,-1.29mm),(0.71mm,-1.44mm),(1.34mm,-1.26mm),(1.7mm,-0.92mm),
+ (1.56mm,-0.85mm),(0.95mm,-1.17mm),(0.82mm,-1.02mm),(1.76mm,1.45mm),(1.25mm,1.45mm),
+ (-0.25mm,-0.65mm),(-0.25mm,1.45mm),(-0.83mm,1.45mm),(-1.53mm,1.27mm),(-1.93mm,0.9mm),
+ (-1.85mm,0.58mm),(-1.63mm,0.55mm),(-1.52mm,0.92mm),(-1.17mm,1.17mm)]
+profile uChar = [(-0.85mm,0.37mm),(-0.43mm,0.37mm),(-0.9mm,-0.89mm),(-0.84mm,-1.12mm),
+ (-0.58mm,-1.12mm),(-0.03mm,-0.75mm),(0.44mm,0.38mm),(0.86mm,0.38mm),(0.36mm,-1.03mm),
+ (0.5mm,-1.18mm),(1.06mm,-0.88mm),(1.16mm,-0.99mm),(0.59mm,-1.4mm),(0.23mm,-1.37mm),
+ (0mm,-1.09mm),(-0.65mm,-1.42mm),(-1.09mm,-1.35mm),(-1.24mm,-1.01mm)]
+profile lChar = [(0.17mm,1.43mm),(0.6mm,1.43mm),(-0.33mm,-1.01mm),(-0.22mm,-1.16mm),
+ (0.44mm,-0.84mm),(0.51mm,-0.95mm),(0.01mm,-1.34mm),(-0.5mm,-1.4mm),(-0.77mm,-1.06mm)]
+profile tChar = [(-0.64mm,0.36mm),(-0.11mm,0.36mm),(0.13mm,1.14mm),(0.56mm,1.14mm),
+ (0.31mm,0.36mm),(0.84mm,0.36mm),(0.76mm,0.15mm),(0.22mm,0.15mm),(-0.22mm,-1.04mm),(-0.15mm,-1.15mm),
+ (0.5mm,-0.84mm),(0.6mm,-0.99mm),(0.01mm,-1.37mm),(-0.5mm,-1.4mm),(-0.7mm,-1.07mm),(-0.2mm,0.15mm),(-0.7mm,0.15mm)]
+profile aChar = [(0.57mm,0.11mm),(0.72mm,0.37mm),(1.07mm,0.37mm),(0.57mm,-1.08mm),
+ (0.67mm,-1.18mm),(1.24mm,-0.91mm),(1.32mm,-1.04mm),(0.67mm,-1.42mm),(0.37mm,-1.35mm),(0.18mm,-1.1mm),
+ cubic((-1.56mm,-2.4mm),(-1.45mm,0.75mm),(0.26mm,0.39mm),20um)]
+profile counter = [(0.45mm,0.03mm),(0.12mm,-0.86mm),cubic((-1.05mm,-1.97mm),(-0.71mm,0.31mm),(0.28mm,0.18mm),18um)]
+profile vChar = [(-0.98mm,0.36mm),(-0.51mm,0.36mm),(-0.68mm,-0.67mm),(-0.59mm,-1.11mm),(-0.38mm,-1.18mm),
+ (0.23mm,-0.72mm),(0.6mm,-0.12mm),(0.43mm,0.28mm),(0.69mm,0.48mm),(0.9mm,0.31mm),(0.69mm,-0.35mm),
+ (0.19mm,-0.98mm),(-0.39mm,-1.39mm),(-0.91mm,-1.34mm),(-1.12mm,-1mm)]
+profile iChar = [(-0.11mm,0.36mm),(0.33mm,0.36mm),(-0.15mm,-1.02mm),(-0.03mm,-1.19mm),
+ (0.55mm,-0.91mm),(0.66mm,-1.03mm),(0.04mm,-1.38mm),(-0.38mm,-1.36mm),(-0.59mm,-1.03mm)]
+part M = extrude(0mm,0.07mm,@initial) |> at(-7.04mm,0mm,0mm) |> color(#241F18)
+part U = extrude(0mm,0.07mm,@uChar) |> at(-4.35mm,0mm,0mm) |> color(#241F18)
+part L = extrude(0mm,0.07mm,@lChar) |> at(-2.71mm,0mm,0mm) |> color(#241F18)
+part T = extrude(0mm,0.07mm,@tChar) |> at(-1.35mm,0mm,0mm) |> color(#241F18)
+part A = extrude(0mm,0.07mm,@aChar) |> vowel = cutPrism(-0.1mm,0.12mm,@counter)
+ |> at(0.38mm,0mm,0mm) |> color(#241F18)
+part V = extrude(0mm,0.07mm,@vChar) |> at(2.62mm,0mm,0mm) |> color(#241F18)
+part I = extrude(0mm,0.07mm,@iChar) |> at(4.12mm,0mm,0mm) |> color(#241F18)
+part dot = cylinder(0.52mm,0.07mm) |> at(4.51mm,1.16mm,0mm) |> color(#241F18)
+profile italicFive = [(-0.22mm,1.46mm),(1.19mm,1.46mm),(1.01mm,1.09mm),(-0.23mm,1.09mm),(-0.49mm,0.28mm),
+ cubic((0.64mm,0.88mm),(1.18mm,-0.23mm),(0.31mm,-1.08mm),16um),
+ cubic((-0.07mm,-1.54mm),(-1.16mm,-1.64mm),(-1.18mm,-1.03mm),16um),
+ (-0.92mm,-0.86mm),cubic((-0.68mm,-1.63mm),(0.24mm,-1.01mm),(0.25mm,-0.3mm),16um),
+ cubic((0.32mm,0.17mm),(-0.19mm,0.35mm),(-0.68mm,-0.07mm),16um),(-0.83mm,0.01mm)]
+label five = text("5",2.94mm,0.07mm) |> style(dial) |> glyph("5",@italicFive) |> at(7.46mm,0mm,0mm) |> color(#241F18)
+group script {
+ members M U L T A V I dot five
+ at 0.49mm 115.93mm card
+}
+label initials = text("HB",2.92mm,0.056mm,2.39mm) |> style(dial) |> at(-33.17mm,119.28mm,card) |> color(#29231F)
+part smallKnot = extrude(0mm,0.08mm,(-0.61mm,0mm),(-0.27mm,0.35mm),(-0.36mm,0.62mm),
+ (-0.17mm,0.89mm),(0.28mm,0.89mm),(0.33mm,0.65mm),(-0.03mm,0.61mm),(0.04mm,0.33mm),
+ (0.67mm,-0.39mm),(0.56mm,-0.65mm),(0.33mm,-0.53mm),(0.08mm,-0.71mm),(-0.41mm,-0.63mm))
+ |> at(-33.17mm,119.28mm,card) |> color(#3A322B)
+group display {
+ members scale pointer script initials smallKnot redWave dc serial classOne coilSymbol coilPin bridgeSymbol star
+ rotate 90deg 0deg 0deg
+ at 0mm 4mm 0mm
+}
+
+// Flush slotted pointer adjustment.
+part ferrule = revolve(mm,(3.67,0),(4.32,0),(4.48,0.15),(4.48,0.49),(4.21,0.71),(3.98,0.71),(3.67,0.6)) |> color(#37302B)
+part adjust = cylinder(7.78mm,0.73mm)
+ |> slot = cutPrism(0.28mm,1mm,(-3.15mm,-0.78mm),(3.15mm,0.78mm)) |> color(#211E1A)
+part shadow = box(6.27mm,1.52mm,0.05mm) |> at(0mm,0mm,0.28mm) |> color(#0B0808)
+part slotLip = box(6.62mm,1.88mm,0.09mm) |> fillet(vertical,0.19mm)
+ |> opening = cutPrism(-0.1mm,0.25mm,(-3.15mm,-0.78mm),(3.15mm,0.78mm))
+ |> at(0mm,0mm,0.73mm) |> color(#574F45)
+group trim {
+ members adjust ferrule shadow slotLip
+ at 0mm 100.53mm 26mm
+ rotate 0deg 0deg 29deg
+}
+
+part backing = box(85.63mm,83.06mm,2.42mm) |> fillet(vertical,3.38mm)
+ |> at(0mm,45.28mm,24.62mm) |> color(#1C1816)
+part border = box(84.75mm,82.08mm,0.22mm) |> fillet(vertical,3.07mm)
+ |> recess = cutPrism(-0.1mm,0.5mm,(-41.47mm,-40.14mm),(41.47mm,40.14mm))
+ |> fillet(recess.vertical,2.28mm) |> at(0mm,45.31mm,plate) |> color(#E3D4BB)
+component Rivet(c) {
+ shank = cylinder(3.67mm,0.16mm) |> color(#67594F)
+ dome = revolve(solid,mm,(1.71,0),(1.71,0.17),(1.59,0.49),(1.32,0.79),(0.86,0.99),(0.35,1.07))
+ |> at(0mm,0mm,0.16mm) |> color(c)
+}
+instances bolts = Rivet(#E5E3DC) at {tl:(-37.32mm,81.61mm,plate),tr:(37.32mm,81.61mm,plate),
+ bl:(-37.32mm,9.11mm,plate),br:(37.32mm,9.11mm,plate)}
+component Ring(outer,inner,c) {
+ stripe = revolve((inner,0mm),(outer,0mm),(outer,0.13mm),(inner,0.13mm)) |> color(c)
+}
+instances outlines = Ring(17.99mm,17.26mm,#EEE4D6) at {current:(-pair,ranges,plate),voltage:(pair,ranges,plate),selector:(0mm,mode,plate)}
+instances nameplates = Ring(3.6mm,2.87mm,#EAE1D5) at {amp:(-8.12mm,46.42mm,plate),volt:(8.12mm,46.42mm,plate),
+ low:(-19.62mm,34.91mm,plate),high:(19.62mm,34.91mm,plate)}
+profile alpha = [(-1.02mm,-1.56mm),(-0.41mm,1.56mm),(0.41mm,1.56mm),(1.02mm,-1.56mm),
+ (0.41mm,-1.56mm),(0.31mm,-0.98mm),(-0.31mm,-0.98mm),(-0.41mm,-1.56mm)]
+profile alphaEye = [(-0.21mm,-0.39mm),(0.21mm,-0.39mm),(0mm,0.79mm)]
+profile vee = [(-1.04mm,1.55mm),(-0.38mm,1.55mm),(0mm,-0.54mm),(0.4mm,1.55mm),(1.04mm,1.55mm),(0.38mm,-1.55mm),(-0.38mm,-1.55mm)]
+label amps = text("A",3.09mm,0.08mm) |> style(dial) |> glyph("A",@alpha,@alphaEye) |> at(-8.12mm,46.42mm,plate) |> color(#EEE5D9)
+label volts = text("V",3.09mm,0.08mm) |> style(dial) |> glyph("V",@vee) |> at(8.12mm,46.42mm,plate) |> color(#EEE5D9)
+profile milli = [(-1.07mm,-1.31mm),(-1.07mm,0.76mm),(-0.62mm,0.76mm),(-0.62mm,0.55mm),
+ (-0.29mm,0.79mm),(0.02mm,0.75mm),(0.21mm,0.54mm),(0.49mm,0.79mm),(0.85mm,0.71mm),(1.07mm,0.39mm),
+ (1.07mm,-1.31mm),(0.57mm,-1.31mm),(0.57mm,0.15mm),(0.45mm,0.27mm),(0.25mm,0.15mm),(0.25mm,-1.31mm),
+ (-0.24mm,-1.31mm),(-0.24mm,0.15mm),(-0.4mm,0.27mm),(-0.58mm,0.13mm),(-0.58mm,-1.31mm)]
+label lowMv = text("mV",2.78mm,0.08mm,2.25mm) |> style(dial) |> glyph("m",@milli) |> glyph("V",@vee)
+ |> at(-19.62mm,34.91mm,plate) |> color(#EEE5D9)
+label highMv = text("mV",2.78mm,0.08mm,2.25mm) |> style(dial) |> glyph("m",@milli) |> glyph("V",@vee)
+ |> at(19.62mm,34.91mm,plate) |> color(#EEE5D9)
+// Rounded narrow numerals silkscreened in ivory.
+profile G0 = [(-0.76mm,-0.58mm),cubic((-0.76mm,-1.64mm),(0.76mm,-1.64mm),(0.76mm,-0.58mm),16um),
+ (0.76mm,0.58mm),cubic((0.76mm,1.64mm),(-0.76mm,1.64mm),(-0.76mm,0.58mm),16um)]
+profile C0 = [(-0.26mm,-0.58mm),cubic((-0.26mm,-1.04mm),(0.26mm,-1.04mm),(0.26mm,-0.58mm),14um),
+ (0.26mm,0.58mm),cubic((0.26mm,1.04mm),(-0.26mm,1.04mm),(-0.26mm,0.58mm),14um)]
+profile G1 = [(-0.55mm,0.89mm),(-0.05mm,1.33mm),(0.32mm,1.33mm),(0.32mm,-1.33mm),(-0.19mm,-1.33mm),(-0.19mm,0.68mm),(-0.55mm,0.46mm)]
+profile G3 = [(-0.73mm,0.63mm),cubic((-0.7mm,1.94mm),(1.61mm,1.23mm),(0.39mm,0.03mm),17um),
+ cubic((1.49mm,-1.11mm),(-0.55mm,-2.11mm),(-0.77mm,-0.6mm),17um),(-0.28mm,-0.53mm),
+ cubic((-0.17mm,-1.33mm),(0.82mm,-0.35mm),(-0.21mm,-0.2mm),14um),(-0.21mm,0.23mm),
+ cubic((0.74mm,0.36mm),(-0.11mm,1.37mm),(-0.24mm,0.58mm),14um)]
+profile G5 = [(-0.65mm,1.33mm),(0.64mm,1.33mm),(0.64mm,0.89mm),(-0.22mm,0.89mm),(-0.24mm,0.31mm),
+ cubic((0.88mm,0.76mm),(0.96mm,-0.79mm),(0.45mm,-1.19mm),16um),
+ cubic((0.03mm,-1.54mm),(-0.73mm,-1.3mm),(-0.76mm,-0.65mm),16um),
+ (-0.25mm,-0.61mm),cubic((-0.18mm,-1.23mm),(0.45mm,-0.82mm),(0.18mm,-0.11mm),14um),
+ (0.02mm,-0.05mm),(-0.25mm,-0.21mm),(-0.69mm,-0.18mm)]
+profile G6 = [(-0.73mm,-0.29mm),(-0.09mm,1.33mm),(0.45mm,1.33mm),(0.01mm,0.3mm),
+ cubic((1.11mm,0.48mm),(0.97mm,-1.39mm),(-0.02mm,-1.37mm),14um),
+ cubic((-0.64mm,-1.36mm),(-0.85mm,-0.8mm),(-0.73mm,-0.29mm),15um)]
+profile C6 = [(-0.26mm,-0.49mm),cubic((-0.26mm,-1.09mm),(0.25mm,-1.09mm),(0.25mm,-0.49mm),12um),
+ cubic((0.25mm,0.03mm),(-0.26mm,0.03mm),(-0.26mm,-0.49mm),12um)]
+label limitLow = text("60",3.12mm,0.08mm,1.98mm) |> style(dial) |> glyph("6",@G6,@C6) |> glyph("0",@G0,@C0)
+ |> at(-27mm,34.54mm,plate) |> color(#EEE5D9)
+label limitHigh = text("300",3.12mm,0.08mm,1.98mm) |> style(dial) |> glyph("3",@G3) |> glyph("0",@G0,@C0)
+ |> at(27.83mm,34.54mm,plate) |> color(#EEE5D9)
+profile comma = [(-0.19mm,-0.77mm),(0.21mm,-0.77mm),(0.21mm,-1.11mm),(-0.07mm,-1.47mm),(-0.27mm,-1.46mm),(-0.09mm,-1.04mm),(-0.19mm,-1.04mm)]
+label limitFine = text("0.3 mA",2.09mm,0.08mm,1.68mm) |> style(dial) |> glyph(".",@comma) |> glyph("m",@milli)
+ |> at(-26.7mm,30.83mm,plate) |> color(#EEE5D9)
+part reference = box(1.02mm,0.29mm,0.08mm) |> at(-21.09mm,30.03mm,plate) |> color(#EEE5D9)
+
+// Five scallops under a softly rounded upper cap.
+profile scallop = [polar(10.38mm+cosTurn(1.15mm,5*i,120)+cosTurn(0.35mm,10*i,120),i,120) for i in range(120)]
+component Knob(c) {
+ skirt = revolve(solid,mm,(10.78,0),(11.32,0.33),(11.66,0.95),(11.72,2.13),(11.48,2.63),
+ (10.85,3.28),(9.46,3.87),(9.46,4.46)) |> color(#181619)
+ grip = loft((20.68mm,21.26mm,3.13mm),(22.5mm,23.1mm,4.17mm),
+  (22.58mm,23.13mm,8.81mm),(22.36mm,22.89mm,9.65mm),(21.68mm,22.15mm,10.12mm),
+  (20.78mm,21.31mm,10.5mm),(19.31mm,19.84mm,10.72mm),(16mm,16.45mm,10.87mm))
+  |> outline(@scallop) |> color(c)
+}
+instances leftSelector = Knob(#211F20) at (0mm,0mm,0mm)
+instances rightSelector = Knob(#211F20) at (0mm,0mm,0mm)
+group leftDial {
+ members leftSelector
+ rotate 0deg 0deg -27deg
+ at -pair ranges plate
+}
+group rightDial {
+ members rightSelector
+ rotate 0deg 0deg -24deg
+ at pair ranges plate
+}
+
+// Lettering follows the scale tangent, with the tops facing inward.
+param legend = -14.67mm
+profile smallComma = [(-0.17mm,-0.93mm),(0.2mm,-0.93mm),(0.2mm,-1.34mm),(-0.1mm,-1.73mm),(-0.3mm,-1.7mm),(-0.13mm,-1.31mm),(-0.17mm,-1.31mm)]
+label ampSix = text("6",2.49mm,0.08mm) |> style(dial) |> glyph("6",@G6,@C6) |> at(0mm,legend,0mm) |> color(#E2D7C8)
+label ampOne = text("1.5",2.67mm,0.08mm,1.76mm) |> style(dial) |> glyph(".",@smallComma)
+ |> glyph("1",@G1) |> glyph("5",@G5) |> at(0mm,legend,0mm) |> color(#E2D7C8)
+label ampTenths = text("0.6",2.67mm,0.08mm,1.76mm) |> style(dial) |> glyph(".",@smallComma)
+ |> glyph("0",@G0,@C0) |> glyph("6",@G6,@C6) |> at(0mm,legend,0mm) |> color(#E2D7C8)
+label ampHundred = text("0.15",2.67mm,0.08mm,1.76mm) |> style(dial) |> glyph(".",@smallComma)
+ |> glyph("0",@G0,@C0) |> glyph("1",@G1) |> glyph("5",@G5) |> at(0mm,legend,0mm) |> color(#E2D7C8)
+label ampTens = text("0.06",2.67mm,0.08mm,1.76mm) |> style(dial) |> glyph(".",@smallComma)
+ |> glyph("0",@G0,@C0) |> glyph("6",@G6,@C6) |> at(0mm,legend,0mm) |> color(#E2D7C8)
+label ampMilli = text("0.015",2.67mm,0.08mm,1.73mm) |> style(dial) |> glyph(".",@smallComma)
+ |> glyph("0",@G0,@C0) |> glyph("1",@G1) |> glyph("5",@G5) |> at(0mm,legend,0mm) |> color(#E2D7C8)
+label ampSmall = text("0.006",2.67mm,0.08mm,1.73mm) |> style(dial) |> glyph(".",@smallComma)
+ |> glyph("0",@G0,@C0) |> glyph("6",@G6,@C6) |> at(0mm,legend,0mm) |> color(#E2D7C8)
+group current1 {
+ members ampSix
+ rotate 0deg 0deg -10deg
+}
+group current2 {
+ members ampOne
+ rotate 0deg 0deg 35deg
+}
+group current3 {
+ members ampTenths
+ rotate 0deg 0deg 80deg
+}
+group current4 {
+ members ampHundred
+ rotate 0deg 0deg 125deg
+}
+group current5 {
+ members ampTens
+ rotate 0deg 0deg 170deg
+}
+group current6 {
+ members ampMilli
+ rotate 0deg 0deg -145deg
+}
+group current7 {
+ members ampSmall
+ rotate 0deg 0deg -100deg
+}
+group current {
+ members current1 current2 current3 current4 current5 current6 current7
+ at -pair ranges plate
+}
+label voltSix = text("6",2.49mm,0.08mm) |> style(dial) |> glyph("6",@G6,@C6) |> at(0mm,legend,0mm) |> color(#E2D7C8)
+label voltOne = text("1.5",2.67mm,0.08mm,1.76mm) |> style(dial) |> glyph(".",@smallComma)
+ |> glyph("1",@G1) |> glyph("5",@G5) |> at(0mm,legend,0mm) |> color(#E2D7C8)
+label voltAmp = text("1.5 mA",2.14mm,0.08mm,1.63mm) |> style(dial) |> glyph(".",@comma) |> glyph("m",@milli) |> at(0mm,legend,0mm) |> color(#E2D7C8)
+label voltMax = text("600",2.67mm,0.08mm,1.75mm) |> style(dial)
+ |> glyph("0",@G0,@C0) |> glyph("6",@G6,@C6) |> at(0mm,legend,0mm) |> color(#E2D7C8)
+label voltMid = text("300",2.67mm,0.08mm,1.75mm) |> style(dial)
+ |> glyph("0",@G0,@C0) |> glyph("3",@G3) |> at(0mm,legend,0mm) |> color(#E2D7C8)
+label voltSmall = text("150",2.67mm,0.08mm,1.75mm) |> style(dial)
+ |> glyph("1",@G1) |> glyph("5",@G5) |> glyph("0",@G0,@C0) |> at(0mm,legend,0mm) |> color(#E2D7C8)
+label voltTens = text("30",2.67mm,0.08mm,1.75mm) |> style(dial)
+ |> glyph("0",@G0,@C0) |> glyph("3",@G3) |> at(0mm,legend,0mm) |> color(#E2D7C8)
+part delim1 = box(0.37mm,4.82mm,0.1mm) |> at(0mm,-15.19mm,0mm) |> color(#E2D7C8)
+part delim2 = box(0.37mm,4.82mm,0.1mm) |> at(0mm,-15.19mm,0mm) |> color(#E2D7C8)
+part inner = extrude(0mm,0.1mm,(7.48mm,-10.25mm),(7.79mm,-10.57mm),
+ cubic((10.97mm,-8.29mm),(12.95mm,-4.82mm),(13.07mm,-0.94mm),26um),
+ (12.71mm,-0.93mm),cubic((12.45mm,-4.73mm),(10.54mm,-8.31mm),(7.48mm,-10.25mm),26um)) |> color(#E2D7C8)
+group voltage1 {
+ members voltSix
+ rotate 0deg 0deg -33deg
+}
+group voltage2 {
+ members voltOne
+ rotate 0deg 0deg 12deg
+}
+group voltage3 {
+ members voltAmp
+ rotate 0deg 0deg 60deg
+}
+group voltage4 {
+ members voltMax
+ rotate 0deg 0deg 147deg
+}
+group voltage5 {
+ members voltMid
+ rotate 0deg 0deg -168deg
+}
+group voltage6 {
+ members voltSmall
+ rotate 0deg 0deg -123deg
+}
+group voltage7 {
+ members voltTens
+ rotate 0deg 0deg -78deg
+}
+group sectorStart {
+ members delim1
+ rotate 0deg 0deg 36deg
+}
+group sectorEnd {
+ members delim2
+ rotate 0deg 0deg 86deg
+}
+group voltage {
+ members voltage1 voltage2 voltage3 voltage4 voltage5 voltage6 voltage7 sectorStart sectorEnd inner
+ at pair ranges plate
+}
+
+// Broad scalloped lever on a circular skirt, with a gold index and red wave.
+part wheel = revolve(solid,mm,(15.81,0),(16.35,0.22),(16.61,0.71),(16.66,2.44),
+ (16.59,3.11),(16.25,3.67),(15.65,3.96),(14.97,4.03)) |> color(#1D1A1D)
+profile fin = [
+ (-2.6mm,-15.48mm),(-1.4mm,-16.04mm),(1.4mm,-16.04mm),(2.6mm,-15.48mm),
+ cubic((3.54mm,-10.1mm),(6.65mm,-4.61mm),(6.65mm,0mm),55um),
+ cubic((6.65mm,4.61mm),(3.54mm,10.1mm),(2.6mm,15.48mm),55um),
+ (1.4mm,16.04mm),(-1.4mm,16.04mm),(-2.6mm,15.48mm),
+ cubic((-3.54mm,10.1mm),(-6.65mm,4.61mm),(-6.65mm,0mm),55um),
+ cubic((-6.65mm,-4.61mm),(-3.54mm,-10.1mm),(-2.6mm,-15.48mm),55um)]
+part thumb = loft((14.82mm,32.24mm,3.31mm),(15.02mm,32.3mm,4.44mm),
+ (14.31mm,31.88mm,8.8mm),(13.68mm,31.55mm,9.73mm),(12.88mm,30.87mm,10.36mm),
+ (11.8mm,29.82mm,10.69mm),(11mm,29.1mm,10.75mm))
+ |> outline(@fin) |> color(#242124)
+part bar = box(3.72mm,0.73mm,0.17mm) |> fillet(vertical,0.32mm)
+ |> at(0mm,12.28mm,10.75mm) |> color(#F4C674)
+part sine = extrude(10.75mm,10.84mm,@alternating) |> at(0mm,-12.56mm,0mm) |> color(#AE352B)
+group modeSwitch {
+ members wheel thumb bar sine
+ rotate 0deg 0deg -22deg
+ at 0mm mode plate
+}
+
+// HB monogram with the interposed dark knot.
+profile hLogo = [(-1.91mm,-2.71mm),(-0.73mm,-2.71mm),(-0.73mm,-0.61mm),(0.6mm,-0.61mm),
+ (0.6mm,-2.71mm),(1.91mm,-2.71mm),(1.91mm,2.71mm),(0.6mm,2.71mm),(0.6mm,0.55mm),(-0.73mm,0.55mm),
+ (-0.73mm,2.71mm),(-1.91mm,2.71mm)]
+profile bLogo = [(-1.89mm,-2.71mm),(0.61mm,-2.71mm),
+ cubic((2.29mm,-2.71mm),(2.5mm,-0.43mm),(1.21mm,-0.03mm),19um),
+ cubic((2.38mm,0.64mm),(2.19mm,2.71mm),(0.54mm,2.71mm),19um),(-1.89mm,2.71mm)]
+profile bLow = [(-0.63mm,-1.56mm),(0.16mm,-1.56mm),cubic((0.89mm,-1.56mm),(0.89mm,-0.44mm),(0.16mm,-0.44mm),21um),(-0.63mm,-0.44mm)]
+profile bHigh = [(-0.63mm,0.52mm),(0.16mm,0.52mm),cubic((0.89mm,0.52mm),(0.89mm,1.62mm),(0.16mm,1.62mm),21um),(-0.63mm,1.62mm)]
+label logo = text("HB",5.42mm,0.08mm,4.08mm) |> style(dial) |> glyph("H",@hLogo) |> glyph("B",@bLogo,@bLow,@bHigh)
+ |> at(27.24mm,15.05mm,plate) |> color(#EAE3D8)
+part knotBase = cylinder(3.24mm,0.09mm) |> at(27.24mm,15.05mm,plate) |> color(#EAE3D8)
+part knot = extrude(0mm,0.04mm,
+ (1.14mm,-0.99mm),(0.85mm,-1.21mm),(0.48mm,-0.85mm),
+ cubic((-0.61mm,-2.11mm),(-2.06mm,-0.36mm),(-0.52mm,0.41mm),23um),
+ cubic((-1.23mm,1.38mm),(0.13mm,1.81mm),(0.54mm,1.07mm),21um),
+ (0.32mm,0.91mm),cubic((0.01mm,1.46mm),(-0.63mm,1.04mm),(-0.22mm,0.56mm),21um),
+ (0.56mm,-0.41mm),(0.96mm,0.1mm),(1.19mm,-0.11mm),(0.78mm,-0.65mm))
+ |> eye = cutPrism(-0.02mm,0.06mm,(-0.39mm,0.16mm),(0.32mm,-0.61mm),
+ cubic((-0.36mm,-1.43mm),(-1.33mm,-0.39mm),(-0.39mm,0.16mm),26um))
+ |> at(27.24mm,15.05mm,plate+0.09mm) |> color(#211D1C)
+
+group fascia {
+ members backing border bolts outlines nameplates amps volts lowMv highMv limitLow limitHigh limitFine reference leftDial rightDial current voltage modeSwitch logo knotBase knot trim
+ rotate 90deg 0deg 0deg
+ at 0mm 4mm 0mm
+}
+
+finish bakelite = surface(10,22,53) |> planes |> coat(59) on #221E1D #251F1D #241F20 #201B19 #1B1715
+finish grips = surface(7,22,58) |> coat(59) on #181619 #211F20 #1D1A1D #242124
+finish zeroSet = surface(47,31,34) on #37302B #211E1A #0B0808 #574F45
+finish enamel = surface(5,42,40) |> planes |> texture(grain,box,5mm) on #312B23 #1C1816
+finish paper = surface(0,70,32) |> gradient(y,#FAF9EF,#E0DACF) on #E6E1D4
+finish glaze = surface(0,1,32) |> glass(100) on #FAFCFB
+finish bright = surface(74,24,40) on #E5E3DC #998568 #766653
+finish brass = surface(27,40,37) on #E6CA84 #DDBA78 #F4C674
+finish mirrored = surface(56,45,38) on #B59977
+finish ink = surface(2,59,38) on *

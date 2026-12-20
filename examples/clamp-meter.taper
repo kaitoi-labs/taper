@@ -1,0 +1,268 @@
+// Electrician's clamp meter, case datum at the rear panel. Millimetres.
+design TrueRms
+param split = 15mm
+param shoulder = 33mm
+param ink = 35.68mm
+param selectorX = 13mm
+param selectorY = 130mm
+param windowY = 78.3mm
+param jawTop = 33mm
+
+// Slightly tapered handle. A shadow line separates the halves of the molding.
+profile bodyLine = [(-27.7mm,12mm),cubic((-27.63mm,5.5mm),(-23mm,4.5mm),(-17mm,3.5mm),60um),
+ cubic((-7mm,1.7mm),(7mm,1.7mm),(17mm,3.5mm),60um),cubic((23mm,4.5mm),(27.63mm,5.5mm),(27.7mm,12mm),60um),
+ (30.7mm,169mm),(-30.7mm,169mm)]
+profile sealLine = [(-27.4mm,12mm),cubic((-27.32mm,5mm),(-22mm,5mm),(-17mm,3.8mm),60um),
+ cubic((-7mm,2mm),(7mm,2mm),(17mm,3.8mm),60um),cubic((22mm,5mm),(27.32mm,5mm),(27.4mm,12mm),60um),
+ (30.4mm,169mm),(-30.4mm,169mm)]
+part back = extrude(0mm,split,@bodyLine) |> roll(3.6mm,55um) |> color(#FFAB05)
+part seam = extrude(split-1.95mm,split+1.95mm,@sealLine) |> roll(0.78mm,25um) |> color(#ED8F07)
+part handle = extrude(split+0.35mm,shoulder,@bodyLine) |> roll(2.7mm,50um) |> color(#FFAA00)
+// Continuous rounded safety boot up both edges, interrupted by the wheel.
+profile bootOutline = [(-27.65mm,12mm),cubic((-27.58mm,5.5mm),(-23mm,4.5mm),(-17mm,3.55mm),60um),
+ cubic((-7mm,1.75mm),(7mm,1.75mm),(17mm,3.55mm),60um),cubic((23mm,4.5mm),(27.58mm,5.5mm),(27.65mm,12mm),60um),
+ (29.48mm,112.55mm),(23.1mm,112.55mm),(21.3mm,12mm),
+ cubic((21.23mm,9mm),(19mm,9mm),(14mm,8.5mm),60um),cubic((8mm,7.9mm),(-8mm,7.9mm),(-14mm,8.5mm),60um),
+ cubic((-19mm,9mm),(-21.23mm,9mm),(-21.3mm,12mm),60um),(-24.3mm,169mm),(-30.65mm,169mm)]
+part boot = extrude(27.85mm,35.34mm,@bootOutline) |> roll(2.13mm,35um) |> color(#FFAB00)
+part ear = extrude(27.9mm,35.32mm,(23.75mm,147.6mm),(30.25mm,147.6mm),(30.65mm,169mm),(24.3mm,169mm))
+ |> roll(2.13mm,35um) |> color(#FFAB00)
+profile deckLine = [(-25mm,12mm),cubic((-25mm,7mm),(-20mm,6.3mm),(-15mm,5.8mm),60um),
+ cubic((-5mm,4.2mm),(5mm,4.2mm),(15mm,5.8mm),60um),cubic((20mm,6.3mm),(25mm,7mm),(25mm,12mm),60um),
+ (28.8mm,169mm),(-28.8mm,169mm)]
+profile lcdRim = rounded(0mm,windowY,44.4mm,29.5mm,1.9mm,35um)
+profile lcdPane = rounded(0mm,windowY,44.2mm,29.3mm,1.8mm,35um)
+profile keyZero = [(-21.5mm,49.6mm),(-9.5mm,48.4mm),(-9.5mm,54.45mm),(-21.5mm,54.45mm)]
+profile keyPeak = [(9.5mm,48.4mm),(21.5mm,49.6mm),(21.5mm,54.45mm),(9.5mm,54.45mm)]
+profile keySurge = rounded(0mm,51.25mm,12.4mm,6.6mm,0.85mm,40um)
+part escutcheon = extrude(shoulder,35.4mm,@deckLine)
+ |> dialSeat = cutCylinder(32mm,36mm,selectorX,selectorY,39.65mm)
+ |> displaySeat = cutPrism(32mm,36mm,@lcdRim)
+ |> lightSeat = cutCylinder(32mm,36mm,-18.6mm,106.5mm,6.8mm)
+ |> zeroWell = cutPrism(32mm,36mm,@keyZero)
+ |> peakWell = cutPrism(32mm,36mm,@keyPeak)
+ |> surgeWell = cutPrism(32mm,36mm,@keySurge)
+ |> color(#FFAB00)
+
+// Yellow reinforcing shoulder and the pressure trigger. The upper bead curves
+// down behind the arc of the faceplate.
+profile guardLine = [(-32.55mm,169mm),cubic((-16mm,164.6mm),(16mm,164.6mm),(32.55mm,169mm),50um),
+ (32.55mm,190.7mm),cubic((14mm,185.8mm),(-14mm,185.8mm),(-32.55mm,190.7mm),50um)]
+part shield = extrude(1.4mm,39.25mm,@guardLine) |> roll(3.65mm,35um) |> color(#FFA900)
+profile beadLine = [(-31.7mm,169.4mm),cubic((-14mm,164.8mm),(14mm,164.8mm),(31.7mm,169.4mm),60um),
+ (31.7mm,172.35mm),cubic((14mm,167.75mm),(-14mm,167.75mm),(-31.7mm,172.35mm),60um)]
+part bead = extrude(35mm,39.59mm,@beadLine) |> roll(1.26mm,25um) |> color(#FFB201)
+profile crest = [(-30.85mm,171.65mm),cubic((-16mm,168.05mm),(16mm,168.05mm),(30.85mm,171.65mm),45um),
+ (30.85mm,188.2mm),cubic((14mm,184.45mm),(-14mm,184.45mm),(-30.85mm,188.2mm),45um)]
+profile footCrown = [(-33mm,0mm),(0mm,0.5mm),(33mm,0mm)]
+profile midCrown = [(-33mm,0mm),(0mm,5.6mm),(33mm,0mm)]
+profile topCrown = [(-33mm,0mm),(0mm,-0.35mm),(33mm,0mm)]
+part guardCrown = extrude(36.5mm,38.68mm,@crest) |> skin((168mm,@footCrown),(179mm,@midCrown),(190mm,@topCrown)) |> color(#FFB000)
+profile leverLine = [(-25mm,122mm),cubic((-33mm,122mm),(-43mm,125mm),(-48mm,129mm),45um),
+ cubic((-54mm,133.8mm),(-44mm,148mm),(-30mm,169mm),50um),(-21mm,169mm),(-21mm,123mm)]
+part trigger = extrude(6mm,27.8mm,@leverLine) |> roll(4.25mm,35um) |> color(#D70411)
+part lockTab = box(4.2mm,13mm,7mm) |> round(1.95mm) |> at(29.3mm,154mm,20mm) |> color(#554E48)
+
+// Two mated, swept current jaws and exposed registration marks.
+profile beak = [(-32.55mm,182mm),(-7.5mm,182mm),(-15.4mm,193.6mm),
+ cubic((-15.55mm,203mm),(-15.5mm,212mm),(-14.6mm,217.5mm),50um),
+ cubic((-14.05mm,220.8mm),(-10mm,228.7mm),(-7.25mm,232.85mm),50um),
+ cubic((-5.99mm,234.75mm),(-5.6mm,236.63mm),(-3.7mm,236.63mm),45um),(-0.045mm,236.63mm),
+ (-0.045mm,252mm),(-7mm,251.9mm),
+ cubic((-12.6mm,251.8mm),(-14.2mm,249.7mm),(-16.8mm,246.3mm),40um),
+ cubic((-26.7mm,233.4mm),(-29.23mm,228.1mm),(-30.6mm,217.2mm),50um),
+ cubic((-31.65mm,208.85mm),(-32.55mm,192.5mm),(-32.55mm,182mm),55um)]
+component Half(tone) {
+ core = extrude(4mm,jawTop,@beak) |> roll(2.45mm,45um) |> color(tone)
+ guideMark = box(4.75mm,0.8mm,0.5mm) |> round(0.22mm) |> at(-24.7mm,211.9mm,jawTop-0.12mm) |> color(#D60B19)
+}
+instances pivotJaw = Half(#DA0412) at (0mm,0mm,0mm)
+instances fixedJaw = Half(#D70510) at (0mm,0mm,0mm)
+group rightJaw {
+ members fixedJaw
+ mirror yes
+}
+part returnTongue = box(5.1mm,13.1mm,28.66mm) |> round(0.6mm) |> at(0mm,244.25mm,4.16mm) |> color(#D50510)
+profile keyJoint = [(-0.12mm,237.76mm),(0.12mm,237.76mm),(0.12mm,244.46mm),(2.75mm,245.38mm),
+ (2.75mm,249.66mm),(0.1mm,250.7mm),(-0.08mm,250.7mm),(-0.08mm,250.53mm),(2.52mm,249.51mm),
+ (2.52mm,245.54mm),(-0.12mm,244.63mm)]
+part joint = extrude(32.74mm,33.025mm,@keyJoint) |> color(#AF1016)
+profile bolt = [(0.95mm,0.63mm),(0.1mm,0.35mm),(0.7mm,1.86mm),(-0.15mm,1.86mm),(-0.92mm,-0.55mm),(-0.11mm,-0.27mm),(-0.51mm,-1.82mm)]
+component Caution(hue) {
+ flash = extrude(0mm,0.27mm,@bolt) |> color(hue)
+}
+instances voltage = Caution(#CD0817) at {left:(-9.85mm,246.55mm,jawTop),right:(9.85mm,246.55mm,jawTop)}
+label jawClass = text("CAT III",2.15mm,0.23mm,1.35mm) |> style(dial) |> at(-24.7mm,192.55mm,jawTop) |> color(#B9050E)
+label jawVolt = text("600V",2.2mm,0.23mm) |> style(dial) |> at(24.5mm,194.65mm,jawTop) |> color(#B9050E)
+label jawMax = text("1000A",2.2mm,0.23mm) |> style(dial) |> at(24.5mm,192mm,jawTop) |> color(#B9050E)
+
+// Two banana jack sockets face out through the heel. Bright contact liners.
+profile footLine = rounded(0mm,15.5mm,37.3mm,19.5mm,4.9mm,40um)
+part terminal = extrude(0mm,7mm,@footLine)
+ |> redPort = cutCylinder(-0.5mm,8mm,10.5mm,15.5mm,9.6mm)
+ |> comPort = cutCylinder(-0.5mm,8mm,-10.5mm,15.5mm,9.6mm)
+ |> color(#FFB208)
+component Jack(insulation) {
+ socket = revolve(mm,(3.28,0),(4.78,0),(4.78,6.55),(4.51,6.96),(3.6,6.96),(3.28,6.65)) |> color(insulation)
+ cup = revolve(solid,mm,(3.28,0),(3.28,6.24),(2.36,6.24),(2.12,5.86),(2.12,4.65)) |> color(#191411)
+ sleeve = revolve(mm,(2,0),(2.12,0),(2.12,1.02),(2,1.02)) |> at(0mm,0mm,4.64mm) |> color(#BD8848)
+}
+instances earth = Jack(#252420) at (-10.5mm,15.5mm,0mm)
+instances phase = Jack(#D40C13) at (10.5mm,15.5mm,0mm)
+group inputs {
+ members terminal earth phase
+ rotate 90deg 0deg 0deg
+ at 0mm 7mm 0mm
+}
+
+// Silkscreen field follows the concave circular boundary of the selector.
+profile fascia = [(-23.6mm,58.35mm),(23.6mm,58.35mm),
+ cubic((24.2mm,58.35mm),(24.38mm,58.5mm),(24.42mm,59.4mm),35um),
+ (26.48mm,103.6mm),cubic((26.54mm,104.8mm),(25.96mm,105.3mm),(24.8mm,104.8mm),35um),
+ cubic((21.3mm,103.3mm),(17.4mm,102.7mm),(13mm,102.7mm),35um),
+ cubic((-2.08mm,102.7mm),(-14.3mm,114.92mm),(-14.3mm,130mm),45um),
+ cubic((-14.3mm,145.08mm),(-2.08mm,157.3mm),(13mm,157.3mm),45um),
+ cubic((17.4mm,157.3mm),(22mm,156.2mm),(26.1mm,153.7mm),35um),
+ cubic((26.9mm,153.2mm),(27.55mm,153.6mm),(27.55mm,154.65mm),35um),
+ (27.55mm,165.68mm),cubic((27.55mm,166.25mm),(27.36mm,166.5mm),(26.57mm,166.3mm),35um),
+ cubic((9mm,162.96mm),(-9mm,162.96mm),(-26.57mm,166.3mm),55um),
+ cubic((-27.36mm,166.5mm),(-27.55mm,166.25mm),(-27.55mm,165.68mm),35um),
+ (-27.55mm,143mm),(-26.28mm,100mm),(-24.35mm,59.28mm),
+ cubic((-24.32mm,58.58mm),(-24.1mm,58.35mm),(-23.6mm,58.35mm),35um)]
+part dialPlate = extrude(35.4mm,ink,@fascia)
+ |> screen = cutPrism(35mm,36mm,@lcdRim)
+ |> switch = cutCylinder(35mm,36mm,-18.6mm,106.5mm,8.8mm)
+ |> color(#30251B)
+part selectorWell = cylinder(39.36mm,1.8mm) |> round(0.38mm) |> at(selectorX,selectorY,shoulder) |> color(#9B3708)
+part selectorRim = revolve(mm,(19.3,0),(19.74,0),(19.74,0.87),(19.65,0.95),(19.48,0.95),(19.3,0.75))
+ |> at(selectorX,selectorY,34.68mm) |> color(#FF9600)
+part skirt = revolve(solid,mm,(18.4,0),(18.87,0.3),(19.05,0.74),(19.05,6.3),(18.95,7.3),
+ (18.7,7.93),(18.26,8.4),(17.43,8.8),(15.7,9.05),(10.8,9.3),(5,9.4))
+ |> at(selectorX,selectorY,34.8mm) |> color(#FFAD00)
+part markerBase = revolve(solid,mm,(1.63,0),(1.55,0.68),(1.31,1.1),(0.92,1.22))
+ |> at(10.1mm,144.6mm,43.58mm) |> color(#FFB608)
+part pointer = cylinder(1.83mm,0.14mm) |> at(10.1mm,144.6mm,44.8mm) |> color(#64401E)
+part lightWell = cylinder(6.7mm,1.99mm) |> at(-18.6mm,106.5mm,shoulder) |> color(#853A07)
+part lightKey = cylinder(6.24mm,1.64mm) |> round(0.63mm) |> at(-18.6mm,106.5mm,34.99mm) |> color(#FFA305)
+part lightIcon = revolve(mm,(0.8,0),(1.06,0),(1.06,0.09),(0.8,0.09)) |> at(-18.6mm,106.5mm,36.63mm) |> color(#E27D08)
+component Dash(tint) {
+ ray = box(0.22mm,0.53mm,0.09mm) |> at(0mm,1.67mm,0mm) |> color(tint)
+}
+instances sun = Dash(#E27D08) at ring(z,8)
+group lamp {
+ members sun
+ at -18.6mm 106.5mm 36.63mm
+}
+
+// Fitted protective window over a non-backlit segmented liquid crystal module.
+part surround = extrude(shoulder,33.46mm,@lcdRim) |> color(#100F09)
+part display = box(43.7mm,28.9mm,0.72mm) |> fillet(vertical,1.75mm) |> at(0mm,windowY,33.46mm) |> color(#A68248)
+param crystal = 34.18mm
+part lens = extrude(34.26mm,35.35mm,@lcdPane) |> roll(0.26mm,25um) |> color(#FBFEF7)
+profile digiZero = [(-2.16mm,-6.7mm),(2.16mm,-6.7mm),(3.35mm,-5.65mm),(3.35mm,-0.53mm),(2.74mm,0mm),(3.35mm,0.55mm),(3.35mm,5.65mm),(2.16mm,6.7mm),(-2.16mm,6.7mm),(-3.35mm,5.65mm),(-3.35mm,0.55mm),(-2.74mm,0mm),(-3.35mm,-0.53mm),(-3.35mm,-5.65mm)]
+profile digiCounter = [(-1.48mm,-5.16mm),(1.48mm,-5.16mm),(1.48mm,-0.48mm),(2.14mm,0mm),(1.48mm,0.48mm),(1.48mm,5.16mm),(-1.48mm,5.16mm),(-1.48mm,0.48mm),(-2.14mm,0mm),(-1.48mm,-0.48mm)]
+label zeroes = text("00",10mm,0.08mm,9.35mm) |> glyph("0",@digiZero,@digiCounter) |> at(12.05mm,72.3mm,crystal) |> color(#392813)
+part decimal = box(1.3mm,2.05mm,0.08mm) |> at(12.05mm,66.4mm,crystal) |> color(#392813)
+label amps = text("Amps",2.95mm,0.08mm,2.3mm) |> style(panel) |> at(15.55mm,86.6mm,crystal) |> color(#392813)
+label dcMode = text("DC",3mm,0.08mm) |> style(dial) |> at(8.75mm,82.57mm,crystal) |> color(#392813)
+
+// The scale marks are upright around the selector, not radial.
+profile wave = [(-1.36mm,-0.16mm),
+ cubic((-0.56mm,0.96mm),(0.4mm,-0.95mm),(1.33mm,0.17mm),24um),(1.33mm,-0.17mm),
+ cubic((0.43mm,-1.29mm),(-0.51mm,0.62mm),(-1.36mm,-0.5mm),24um)]
+component Ac(paint) {
+ sign = extrude(0mm,0.075mm,@wave) |> color(paint)
+}
+component Dc(paint) {
+ solidBar = box(2.73mm,0.2mm,0.075mm) |> at(0mm,0.31mm,0mm) |> color(paint)
+ left = box(0.6mm,0.19mm,0.075mm) |> at(-1.04mm,-0.28mm,0mm) |> color(paint)
+ middle = box(0.6mm,0.19mm,0.075mm) |> at(0mm,-0.28mm,0mm) |> color(paint)
+ right = box(0.6mm,0.19mm,0.075mm) |> at(1.04mm,-0.28mm,0mm) |> color(paint)
+}
+instances sine = Ac(#F5F8E8) at {amps:(-6.4mm,155.96mm,ink),volts:(-15.25mm,118.94mm,ink)}
+instances direct = Dc(#F5F8E8) at {amps:(6.1mm,162mm,ink),volts:(-18.1mm,132.83mm,ink)}
+label selectA = text("A",3.04mm,0.075mm) |> at(-6.4mm,153.42mm,ink) |> color(#F5F8E8)
+label selectD = text("A",3.04mm,0.075mm) |> at(6.1mm,159.42mm,ink) |> color(#F5F8E8)
+label selectV = text("V",3.04mm,0.075mm) |> at(-15.25mm,116.23mm,ink) |> color(#F5F8E8)
+label selectU = text("V",3.04mm,0.075mm) |> at(-18.1mm,130mm,ink) |> color(#F5F8E8)
+label freq = text("Hz",2.93mm,0.075mm) |> style(panel) |> at(19.6mm,159.8mm,ink) |> color(#F5F8E8)
+profile offO = rounded(0mm,0mm,2.84mm,3.19mm,1.27mm,22um)
+profile offI = rounded(0mm,0mm,1.52mm,1.98mm,0.68mm,22um)
+profile offF = [(-1.24mm,-1.59mm),(-0.59mm,-1.59mm),(-0.59mm,-0.33mm),(1.03mm,-0.33mm),(1.03mm,0.28mm),(-0.59mm,0.28mm),(-0.59mm,0.97mm),(1.24mm,0.97mm),(1.24mm,1.59mm),(-1.24mm,1.59mm)]
+label off = text("OFF",3.18mm,0.075mm,2.95mm) |> glyph("O",@offO,@offI) |> glyph("F",@offF) |> at(-6.8mm,104.7mm,ink) |> color(#F5F8E8)
+profile ohm = [(-1.51mm,-1.57mm),(-0.32mm,-1.57mm),(-0.32mm,-1mm),
+ cubic((-1.3mm,-0.09mm),(-0.89mm,1.1mm),(0mm,1.1mm),25um),
+ cubic((0.89mm,1.1mm),(1.3mm,-0.09mm),(0.32mm,-1mm),25um),
+ (0.32mm,-1.57mm),(1.51mm,-1.57mm),(1.51mm,-1.04mm),(0.95mm,-1.04mm),
+ cubic((2.17mm,0.25mm),(1.39mm,1.68mm),(0mm,1.68mm),25um),
+ cubic((-1.39mm,1.68mm),(-2.17mm,0.25mm),(-0.95mm,-1.04mm),25um),(-1.51mm,-1.04mm)]
+part resistance = extrude(ink,ink+75um,@ohm) |> at(-15.55mm,142.55mm,0mm) |> color(#F5F8E8)
+profile signal = [(0mm,-1.32mm),cubic((0.34mm,-0.41mm),(0.34mm,0.41mm),(0mm,1.32mm),25um),(-0.35mm,1.24mm),cubic((-0.04mm,0.4mm),(-0.04mm,-0.4mm),(-0.35mm,-1.24mm),25um)]
+component Tone(paint) {
+ radio = extrude(0mm,0.075mm,@signal) |> color(paint)
+}
+instances continuity = Tone(#F5F8E8) at [(-16.1mm+0.7mm*i,146.01mm,ink) for i in range(5)]
+
+// Key bank follows the gentle bow at the bottom of the keypad.
+profile zeroCap = [(-21.38mm,49.74mm),(-9.62mm,48.54mm),(-9.62mm,54.33mm),(-21.38mm,54.33mm)]
+profile peakCap = [(9.62mm,48.54mm),(21.38mm,49.74mm),(21.38mm,54.33mm),(9.62mm,54.33mm)]
+profile surgeCap = rounded(0mm,51.25mm,12.16mm,6.36mm,0.8mm,40um)
+part zeroRubber = extrude(33mm,35.1mm,@keyZero) |> color(#633919)
+part peakRubber = extrude(33mm,35.1mm,@keyPeak) |> color(#633919)
+part surgeRubber = extrude(33mm,35.1mm,@keySurge) |> color(#633919)
+part zeroKey = extrude(35.1mm,36.42mm,@zeroCap) |> roll(0.54mm,20um) |> color(#514F43)
+part peakKey = extrude(35.1mm,36.42mm,@peakCap) |> roll(0.54mm,20um) |> color(#514F43)
+part surgeKey = extrude(35.1mm,36.42mm,@surgeCap) |> roll(0.54mm,20um) |> color(#514F43)
+label zeroText = text("ZERO",1.9mm,0.07mm,1.67mm) |> at(-15.5mm,51.76mm,36.42mm) |> color(#E8EBDF)
+label peakText = text("MIN MAX",1.78mm,0.07mm,1.435mm) |> at(15.5mm,51.76mm,36.42mm) |> color(#E8EBDF)
+label surgeText = text("INRUSH",1.83mm,0.07mm,1.61mm) |> at(0mm,51.66mm,36.42mm) |> color(#E8EBDF)
+
+// Block logotype. The long bars and open counters were traced separately.
+profile Fbar = [(-2.1mm,-1.66mm),(-1.28mm,-1.66mm),(-1.28mm,-0.43mm),(1.93mm,-0.43mm),(1.93mm,0.23mm),(-1.28mm,0.23mm),(-1.28mm,0.91mm),(2.1mm,0.91mm),(2.1mm,1.66mm),(-2.1mm,1.66mm)]
+profile Lbar = [(-2.1mm,-1.66mm),(2.1mm,-1.66mm),(2.1mm,-0.91mm),(-1.28mm,-0.91mm),(-1.28mm,1.66mm),(-2.1mm,1.66mm)]
+profile Ubar = [(-2.1mm,-1.15mm),(-1.59mm,-1.66mm),(1.59mm,-1.66mm),(2.1mm,-1.15mm),(2.1mm,1.66mm),(1.28mm,1.66mm),(1.28mm,-0.89mm),(-1.28mm,-0.89mm),(-1.28mm,1.66mm),(-2.1mm,1.66mm)]
+profile Kbar = [(-2.1mm,-1.66mm),(-1.28mm,-1.66mm),(-1.28mm,-0.25mm),(0.9mm,-1.66mm),(2.37mm,-1.66mm),(-0.39mm,0.06mm),(2.19mm,1.66mm),(0.78mm,1.66mm),(-1.28mm,0.36mm),(-1.28mm,1.66mm),(-2.1mm,1.66mm)]
+profile Ebar = [(-2.1mm,-1.66mm),(2.1mm,-1.66mm),(2.1mm,-0.94mm),(-1.28mm,-0.94mm),(-1.28mm,-0.32mm),(1.93mm,-0.32mm),(1.93mm,0.33mm),(-1.28mm,0.33mm),(-1.28mm,0.94mm),(2.1mm,0.94mm),(2.1mm,1.66mm),(-2.1mm,1.66mm)]
+label brand = text("FLUKE",3.32mm,0.065mm,4.91mm) |> glyph("F",@Fbar) |> glyph("L",@Lbar) |> glyph("U",@Ubar) |> glyph("K",@Kbar) |> glyph("E",@Ebar) |> at(-4.76mm,38.35mm,35.4mm) |> color(#411F0C)
+profile three = [(-1.24mm,-0.64mm),cubic((-1.24mm,-2.17mm),(1.24mm,-2.09mm),(1.24mm,-0.68mm),22um),
+ cubic((1.24mm,-0.32mm),(1.04mm,-0.08mm),(0.74mm,0.08mm),22um),
+ cubic((1.74mm,0.83mm),(0.78mm,1.74mm),(0mm,1.74mm),22um),
+ cubic((-0.77mm,1.74mm),(-1.12mm,1.33mm),(-1.12mm,0.77mm),22um),(-0.49mm,0.77mm),
+ cubic((-0.49mm,1.39mm),(0.46mm,1.39mm),(0.46mm,0.74mm),22um),
+ cubic((0.46mm,0.47mm),(0.25mm,0.33mm),(-0.14mm,0.33mm),22um),(-0.14mm,-0.22mm),
+ cubic((0.36mm,-0.22mm),(0.55mm,-0.38mm),(0.55mm,-0.71mm),22um),
+ cubic((0.55mm,-1.38mm),(-0.55mm,-1.47mm),(-0.55mm,-0.64mm),22um)]
+profile seven = [(-0.92mm,-1.71mm),(-0.19mm,-1.71mm),(1.29mm,1.18mm),(1.29mm,1.71mm),(-1.24mm,1.71mm),(-1.24mm,1.08mm),(0.51mm,1.08mm)]
+label model = text("337",3.45mm,0.065mm,2.89mm) |> glyph("3",@three) |> glyph("7",@seven) |> at(13.15mm,38.35mm,35.4mm) |> color(#411F0C)
+label family = text("TRUE RMS CLAMP METER",2.33mm,0.065mm,1.94mm) |> style(dial) |> at(0mm,33.06mm,35.4mm) |> color(#4C2511)
+profile joinLine = [(-24.4mm,58.33mm),(-22.4mm,29.95mm),cubic((-22.32mm,28.7mm),(-21.94mm,28.23mm),(-20.55mm,28.12mm),30um),
+ cubic((-9mm,27.23mm),(9mm,27.23mm),(20.55mm,28.12mm),50um),
+ cubic((21.94mm,28.23mm),(22.32mm,28.7mm),(22.4mm,29.95mm),30um),(24.4mm,58.33mm),
+ (24.15mm,58.33mm),(22.15mm,29.98mm),cubic((22.07mm,28.94mm),(21.76mm,28.47mm),(20.53mm,28.37mm),30um),
+ cubic((9mm,27.48mm),(-9mm,27.48mm),(-20.53mm,28.37mm),50um),
+ cubic((-21.76mm,28.47mm),(-22.07mm,28.94mm),(-22.15mm,29.98mm),30um),(-24.15mm,58.33mm)]
+part nameplate = extrude(35.4mm,35.48mm,@joinLine) |> color(#DB8305)
+
+label testCommon = text("COM",3.15mm,0.26mm,2.83mm) |> style(dial) |> at(-15.85mm,20.25mm,35.4mm) |> color(#EC8C00)
+label testVolts = text("V",3.15mm,0.26mm) |> style(dial) |> at(15.18mm,20.25mm,35.4mm) |> color(#EC8C00)
+part testOhms = extrude(35.4mm,35.66mm,@ohm) |> at(18.28mm,20.25mm,0mm) |> color(#EC8C00)
+label category = text("CAT III",2.72mm,0.26mm,1.67mm) |> style(dial) |> at(0mm,21.53mm,35.4mm) |> color(#EC8C00)
+label rating = text("600V",4.1mm,0.26mm,3.31mm) |> style(dial) |> at(0mm,16.25mm,35.4mm) |> color(#EC8C00)
+part groundStem = box(0.34mm,2.65mm,0.28mm) |> at(0mm,11.73mm,35.4mm) |> color(#EC8C00)
+part groundFoot = box(3.87mm,0.34mm,0.28mm) |> at(0mm,10.25mm,35.4mm) |> color(#EC8C00)
+part groundMid = box(2.76mm,0.34mm,0.28mm) |> at(0mm,9.36mm,35.4mm) |> color(#EC8C00)
+part groundLow = box(1.62mm,0.34mm,0.28mm) |> at(0mm,8.47mm,35.4mm) |> color(#EC8C00)
+profile portBracket = [(6.91mm,16.3mm),(9.42mm,16.3mm),cubic((10.67mm,16.3mm),(11.35mm,15.8mm),(11.35mm,14.48mm),35um),(11.35mm,7.06mm),(10.99mm,7.06mm),(10.99mm,14.48mm),cubic((10.99mm,15.54mm),(10.41mm,15.94mm),(9.42mm,15.94mm),35um),(6.91mm,15.94mm)]
+part vLead = extrude(35.4mm,35.7mm,@portBracket) |> color(#EC8C00)
+part commonLead = extrude(35.4mm,35.7mm,@portBracket) |> color(#EC8C00)
+group returnPath {
+ members commonLead
+ mirror yes
+}
+finish plastic = surface(0,39,43) |> planes on *
+finish mold = surface(9,43,45) |> planes on #DA0412 #D70510 #D70411
+finish dial = surface(0,35,46) on #FFAD00
+finish rubber = surface(0,64,40) on #514F43 #554E48 #252420 #D40C13
+finish brass = surface(80,26,35) on #BD8848
+finish window = surface(0,8,50) |> glass(100) on #FBFEF7
+finish graphite = surface(0,54,40) |> planes on #30251B #392813 #A68248 #411F0C #4C2511

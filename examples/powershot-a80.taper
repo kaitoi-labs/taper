@@ -1,0 +1,575 @@
+// PowerShot A80, lens stowed, display open. mm, front is -Y.
+design Compact
+param halfDepth = 13.5mm
+param shoulder = 54.65mm
+param roof = 64mm
+param lensX = 16.7mm
+param lensZ = 26.7mm
+param pivotX = 48.8mm
+param pivotY = 13.9mm
+param pivotZ = 31.23mm
+param arm = 6.7mm
+param screenW = 47.6mm
+param screenH = 37.5mm
+param rightEdge = 52.8mm
+length gripX = -38.5mm
+length releaseY = -12mm
+length dialX = -21.8mm
+length dialY = 5.9mm
+length frontY = -halfDepth
+length bayFloor = halfDepth-6.7mm
+length lidLine = shoulder+0.32mm
+
+// Split at the actual oblique alloy to satin grip seam. Same inset at each end.
+profile body(d) = [
+ (-24mm,frontY+d),(rightEdge-6.5mm,frontY+d),
+ (rightEdge-4.01mm-d*3/8,frontY+0.49mm+d*7/8),(rightEdge-1.9mm-d*7/10,frontY+1.9mm+d*7/10),
+ (rightEdge-0.49mm-d*7/8,frontY+4.01mm+d*3/8),(rightEdge-d,frontY+6.5mm),
+ (rightEdge-d,halfDepth-6.5mm),(rightEdge-0.49mm-d*7/8,halfDepth-4.01mm-d*3/8),
+ (rightEdge-1.9mm-d*7/10,halfDepth-1.9mm-d*7/10),(rightEdge-4.01mm-d*3/8,halfDepth-0.49mm-d*7/8),
+ (rightEdge-6.5mm,halfDepth-d),(-13mm,halfDepth-d)]
+profile handle(d) = [
+ (-24mm,frontY+d),(-13mm,halfDepth-d),(-40mm,halfDepth-d),
+ (-43.83mm+d*3/8,halfDepth-0.76mm-d*7/8),(-47.07mm+d*7/10,halfDepth-2.93mm-d*7/10),
+ (-49.24mm+d*7/8,halfDepth-6.17mm-d*3/8),(-50mm+d,halfDepth-10mm),
+ (-50mm+d,releaseY),(-49.61mm+d,releaseY-2.98mm+d/4),(-48.46mm+d*7/8,releaseY-5.75mm+d/2),
+ (-46.63mm+d*7/10,releaseY-8.13mm+d*7/10),(-44.25mm+d/2,releaseY-9.96mm+d*7/8),
+ (-41.48mm+d/4,releaseY-11.11mm+d),(-38.5mm,releaseY-11.5mm+d),
+ (-35.52mm-d/4,releaseY-11.11mm+d),(-32.75mm-d/2,releaseY-9.96mm+d*7/8),
+ (-30.37mm-d*7/10,releaseY-8.13mm+d*7/10),(-28.54mm-d*7/8,releaseY-5.75mm+d/2),
+ (-27.78mm-d*7/8,frontY-2.45mm+d/2),(-27mm-d*7/10,frontY-1.16mm+d*7/10),
+ (-25.75mm-d/2,frontY-0.28mm+d*7/8)]
+// The right edge of the bay rolls into a semi-circular fingertip relief.
+profile bay = [
+ (-42.3mm,pivotZ-19.2mm),(2.56mm,pivotZ-19.2mm),
+ cubic((3.78mm,pivotZ-19.2mm),(4.76mm,pivotZ-18.22mm),(4.76mm,pivotZ-17mm),45um),
+ (4.76mm,pivotZ-5.73mm),
+ cubic((7.84mm,pivotZ-5.52mm),(10.09mm,pivotZ-3.03mm),(10.09mm,pivotZ),45um),
+ cubic((10.09mm,pivotZ+3.03mm),(7.84mm,pivotZ+5.52mm),(4.76mm,pivotZ+5.73mm),45um),
+ (4.76mm,pivotZ+17mm),
+ cubic((4.76mm,pivotZ+18.22mm),(3.78mm,pivotZ+19.2mm),(2.56mm,pivotZ+19.2mm),45um),
+ (-42.3mm,pivotZ+19.2mm),
+ cubic((-43.52mm,pivotZ+19.2mm),(-44.5mm,pivotZ+18.22mm),(-44.5mm,pivotZ+17mm),45um),
+ (-44.5mm,pivotZ-17mm),
+ cubic((-44.5mm,pivotZ-18.22mm),(-43.52mm,pivotZ-19.2mm),(-42.3mm,pivotZ-19.2mm),45um)]
+part shell = loft((0mm,@body(3.4mm)),(0.35mm,@body(1.9mm)),(1.1mm,@body(0.8mm)),(2.2mm,@body(0.21mm)),(3.7mm,@body(0mm)),(shoulder,@body(0mm)))
+ |> pocket(180deg,-bayFloor,@bay) |> color(#C9AA86)
+part grip = loft((0mm,@handle(3.4mm)),(0.35mm,@handle(1.9mm)),(1.1mm,@handle(0.8mm)),(2.2mm,@handle(0.21mm)),(3.7mm,@handle(0mm)),(shoulder,@handle(0mm)))
+ |> color(#947250)
+part keyline = loft((shoulder,@body(0.045mm)),(lidLine,@body(0.045mm))) |> color(#826448)
+part keylineGrip = loft((shoulder,@handle(0.045mm)),(lidLine,@handle(0.045mm))) |> color(#634B37)
+part deck = loft((lidLine,@body(0mm)),(roof-4.5mm,@body(0mm)),(roof-2.8mm,@body(0.34mm)),(roof-1.32mm,@body(1.32mm)),(roof-0.34mm,@body(2.8mm)),(roof,@body(4.5mm)))
+ |> color(#E8D4B2)
+part shoulderGrip = loft((lidLine,@handle(0mm)),(roof-4.5mm,@handle(0mm)),(roof-2.8mm,@handle(0.34mm)),(roof-1.32mm,@handle(1.32mm)),(roof-0.34mm,@handle(2.8mm)),(roof,@handle(4.5mm)))
+ |> color(#AE9D84)
+part trimFace = box(0.23mm,0.15mm,55.4mm) |> at(-24mm,frontY,3.6mm) |> color(#7C6A56)
+part trimBack = box(0.23mm,0.15mm,55.4mm) |> at(13mm,0mm,0mm) |> color(#695641)
+group seamBack {
+ members trimBack
+ rotate 0deg 0deg 180deg
+ at 0mm halfDepth 3.6mm
+}
+
+// Turned objective. Housing, front chrome, black baffle and the two leaves are independent.
+part flange = revolve(solid,mm,(26.45,0),(26.45,0.45),(26.15,0.8),(24.95,1.25),(24.95,1.55),(24.65,1.74))
+ |> color(#D3C2A9)
+part zoomSeat = revolve(mm,(16.95,0),(24.65,0),(24.65,0.28),(24.3,0.62),(24.3,3.8),(23.95,4.18),(16.95,4.18))
+ |> at(0mm,0mm,1.74mm) |> color(#8D7965)
+part mountShadow = revolve(mm,(23.7,0),(24.38,0),(24.38,0.23),(23.7,0.23))
+ |> at(0mm,0mm,2.66mm) |> color(#51463C)
+part rimChrome = revolve(mm,(17.75,0),(24.2,0),(24.53,0.12),(24.66,0.31),(24.66,0.84),(24.61,1.17),(24.39,1.81),(23.93,2.47),(23.17,2.93),(22.5,3.17),(21,3.28),(20.18,3.27),(19.45,3.17),(18.73,2.98),(18.15,2.66),(17.75,2.02))
+ |> at(0mm,0mm,5.92mm) |> color(#E7BA8F)
+part innerEdge = revolve(mm,(17.75,0),(18.23,0.69),(18.42,0.87),(18.22,0.85),(17.89,0.55),(17.73,0.17))
+ |> at(0mm,0mm,7.94mm) |> color(#F5DABE)
+part barrelLip = revolve(mm,(24.28,0),(24.55,0),(24.65,0.1),(24.65,0.45),(24.56,0.54),(24.28,0.54))
+ |> at(0mm,0mm,5.24mm) |> color(#61422F)
+part rimGasket = revolve(mm,(17.03,0),(17.75,0),(17.75,1.83),(17.38,1.95),(17.03,1.95))
+ |> at(0mm,0mm,5.92mm) |> color(#372D27)
+part dialOuter = revolve(mm,(14.25,0),(17.03,0),(17.03,1.87),(16.75,2.13),(14.5,2.13),(14.25,2))
+ |> at(0mm,0mm,5.92mm) |> color(#CFBDA0)
+part dialRule = revolve(mm,(13.92,0),(14.25,0),(14.25,2.08),(13.92,2.08))
+ |> at(0mm,0mm,5.92mm) |> color(#453629)
+part legendRing = revolve(mm,(10.5,0),(13.92,0),(13.92,2.02),(13.72,2.15),(10.55,2.15),(10.5,2.06))
+ |> at(0mm,0mm,5.92mm) |> color(#D6BD99)
+profile gate = rounded(0mm,0mm,14.9mm,11.8mm,1.2mm,35um)
+part baffle = cylinder(21mm,6.27mm) |> opening = cutPrism(3.9mm,7mm,@gate)
+ |> at(0mm,0mm,1.74mm) |> color(#241F1A)
+part blindLower = box(14.16mm,5.51mm,0.85mm) |> round(0.28mm) |> at(0mm,-2.83mm,5.64mm) |> color(#17191A)
+part blindUpper = box(14.16mm,5.51mm,0.91mm) |> round(0.28mm) |> at(0mm,2.83mm,5.64mm) |> color(#211F1D)
+part bladeEdge = box(13.85mm,0.22mm,0.27mm) |> at(0mm,0.11mm,6.34mm) |> color(#292421)
+length printing = 8.07mm
+label lensName = text("CANON ZOOM LENS 3x",2.05mm,0.065mm,1.63mm) |> style(dial) |> arc(12.2mm) |> at(0mm,0mm,printing) |> color(#39281C)
+label rangeA = text("7.",1.76mm,0.065mm,1.32mm) |> style(dial) |> at(0mm,-12.15mm,printing) |> color(#39281C)
+label rangeB = text("8-",1.76mm,0.065mm,1.32mm) |> style(dial) |> at(0mm,-12.15mm,printing) |> color(#39281C)
+label rangeC = text("23",1.76mm,0.065mm,1.32mm) |> style(dial) |> at(0mm,-12.15mm,printing) |> color(#39281C)
+label rangeD = text(".4",1.76mm,0.065mm,1.32mm) |> style(dial) |> at(0mm,-12.15mm,printing) |> color(#39281C)
+label rangeE = text("mm",1.52mm,0.065mm,1.46mm) |> style(panel) |> at(0mm,-12.15mm,printing) |> color(#39281C)
+label rangeF = text("1:",1.76mm,0.065mm,1.36mm) |> style(panel) |> at(0mm,-12.15mm,printing) |> color(#39281C)
+label rangeG = text("2.",1.76mm,0.065mm,1.32mm) |> style(dial) |> at(0mm,-12.15mm,printing) |> color(#39281C)
+label rangeH = text("8-",1.76mm,0.065mm,1.32mm) |> style(dial) |> at(0mm,-12.15mm,printing) |> color(#39281C)
+label rangeI = text("4.",1.76mm,0.065mm,1.32mm) |> style(dial) |> at(0mm,-12.15mm,printing) |> color(#39281C)
+label rangeJ = text("9",1.76mm,0.065mm) |> style(dial) |> at(0mm,-12.15mm,printing) |> color(#39281C)
+group focalA {
+ members rangeA
+ rotate 0deg 0deg -58deg
+}
+group focalB {
+ members rangeB
+ rotate 0deg 0deg -46deg
+}
+group focalC {
+ members rangeC
+ rotate 0deg 0deg -34deg
+}
+group focalD {
+ members rangeD
+ rotate 0deg 0deg -22deg
+}
+group focalE {
+ members rangeE
+ rotate 0deg 0deg -8deg
+}
+group focalF {
+ members rangeF
+ rotate 0deg 0deg 8deg
+}
+group focalG {
+ members rangeG
+ rotate 0deg 0deg 21deg
+}
+group focalH {
+ members rangeH
+ rotate 0deg 0deg 33deg
+}
+group focalI {
+ members rangeI
+ rotate 0deg 0deg 45deg
+}
+group focalJ {
+ members rangeJ
+ rotate 0deg 0deg 54deg
+}
+group lens {
+ members flange zoomSeat mountShadow rimChrome innerEdge barrelLip rimGasket dialOuter dialRule legendRing baffle blindLower blindUpper bladeEdge lensName focalA focalB focalC focalD focalE focalF focalG focalH focalI focalJ
+ rotate 90deg 0deg 0deg
+ at lensX frontY lensZ
+}
+
+// Raised wordmark. Profiles align on one baseline and are shared by both badges.
+profile capitalC = [
+ (2.3mm,-0.84mm),cubic((1.92mm,-1.79mm),(1.23mm,-2.18mm),(0mm,-2.18mm),25um),
+ cubic((-1.47mm,-2.18mm),(-2.46mm,-1.33mm),(-2.46mm,0mm),25um),
+ cubic((-2.46mm,1.29mm),(-1.38mm,2.18mm),(0.03mm,2.18mm),25um),
+ cubic((0.93mm,2.18mm),(1.55mm,1.95mm),(2.04mm,1.47mm),25um),
+ (0.56mm,0.56mm),(1.04mm,1.57mm),cubic((0.23mm,2.14mm),(-1.05mm,1.62mm),(-1.05mm,0.33mm),25um),
+ cubic((-1.05mm,-1.45mm),(0.97mm,-1.87mm),(2.3mm,-0.84mm),25um)]
+profile smallA = [
+ (1.73mm,-2.09mm),(0.46mm,-2.09mm),(0.46mm,-1.81mm),
+ cubic((-0.36mm,-2.58mm),(-1.76mm,-2.08mm),(-1.76mm,-1mm),25um),
+ cubic((-1.76mm,-0.29mm),(-0.99mm,0.11mm),(0.46mm,0.1mm),25um),
+ cubic((0.4mm,1.23mm),(-1.05mm,1mm),(-1.41mm,0.38mm),25um),
+ cubic((-1.21mm,1.72mm),(1.73mm,1.84mm),(1.73mm,0.04mm),25um)]
+profile eyeA = [(cosTurn(0.57mm,i,16)-0.18mm,sinTurn(0.65mm,i,16)-0.93mm) for i in range(16)]
+profile smallN = [
+ (-1.66mm,-2.09mm),(-1.66mm,0.37mm),(-2.05mm,0.37mm),(-0.38mm,1.31mm),(-0.38mm,0.86mm),
+ cubic((0.56mm,1.68mm),(1.69mm,1.18mm),(1.69mm,0.19mm),20um),
+ (1.69mm,-2.09mm),(0.38mm,-2.09mm),(0.38mm,0.15mm),
+ cubic((0.38mm,0.76mm),(-0.38mm,0.75mm),(-0.38mm,0.03mm),20um),(-0.38mm,-2.09mm)]
+profile smallO = [(cosTurn(1.88mm,i,32),sinTurn(1.74mm,i,32)-0.43mm) for i in range(32)]
+profile eyeO = [(cosTurn(0.61mm,i,24)-sinTurn(0.3mm,i,24),sinTurn(1.36mm,i,24)-0.43mm) for i in range(24)]
+component Canon(ink) {
+ c = extrude(0mm,0.16mm,@capitalC) |> at(-7.72mm,0mm,0mm) |> color(ink)
+ a = extrude(0mm,0.16mm,@smallA) |> hole = cutPrism(-1mm,1mm,@eyeA) |> at(-3.45mm,0mm,0mm) |> color(ink)
+ n = extrude(0mm,0.16mm,@smallN) |> at(0.38mm,0mm,0mm) |> color(ink)
+ o = extrude(0mm,0.16mm,@smallO) |> hole = cutPrism(-1mm,1mm,@eyeO) |> at(4.12mm,0mm,0mm) |> color(ink)
+ endN = extrude(0mm,0.16mm,@smallN) |> at(8.12mm,0mm,0mm) |> color(ink)
+}
+instances emblem = Canon(#F4D7B1) at (-10.8mm,50.8mm,0mm)
+
+// Finder, flash and focus lamp in face coordinates.
+profile portal = [
+ (-4.37mm,-5.16mm),(4.37mm,-4.37mm),
+ cubic((8.34mm,-1.24mm),(5.9mm,6.22mm),(0mm,6.22mm),45um),
+ cubic((-5.9mm,6.22mm),(-8.47mm,-1.24mm),(-4.37mm,-5.16mm),45um)]
+profile vfOpening = rounded(0mm,0.15mm,8.93mm,6.74mm,0.56mm,0.03mm)
+part finderShell = extrude(0mm,2.05mm,@portal) |> windowCut = cutPrism(0.6mm,3mm,@vfOpening)
+ |> at(0mm,0mm,-0.38mm) |> color(#6C5B48)
+part finderDark = box(8.72mm,6.52mm,0.65mm) |> round(0.25mm) |> at(0mm,0.15mm,0.22mm) |> color(#161516)
+part finderOptic = box(7.64mm,5.56mm,0.64mm) |> round(0.3mm) |> at(0mm,0.15mm,0.87mm) |> color(#332019)
+part finderGlass = box(8.72mm,6.52mm,0.19mm) |> round(0.075mm) |> at(0mm,0.15mm,1.51mm) |> color(#C2C9BB)
+group finder {
+ members finderShell finderDark finderOptic finderGlass
+ at 9.75mm 55.74mm 0mm
+}
+profile flashBed = rounded(0mm,0mm,20.4mm,6.55mm,0.91mm,0.03mm)
+profile flashCore = rounded(0mm,0mm,19.82mm,6.02mm,0.7mm,0.04mm)
+part flashFrame = extrude(0mm,0.72mm,@flashBed) |> recessLamp = cutPrism(0.18mm,1mm,@flashCore) |> color(#655342)
+part flashPlate = box(19.51mm,5.79mm,0.33mm) |> round(0.15mm) |> at(0mm,0mm,0.18mm) |> color(#765032)
+part flashTube = box(17.2mm,2.1mm,0.39mm) |> round(0.18mm) |> at(0mm,0mm,0.51mm) |> color(#EEBF87)
+part flashStrip = box(17mm,0.45mm,0.14mm) |> at(0mm,0.15mm,0.9mm) |> color(#D6BD95)
+component Prism(w) {
+ prism = box(w,5.75mm,0.67mm) |> round(0.24mm) |> color(#EADBC2)
+ edge = box(0.19mm,5.35mm,0.15mm) |> at(w/2-0.12mm,0mm,0.48mm) |> color(#684529)
+}
+instances fresnel = Prism(1.03mm) at [(-9mm+1.125mm*i,0mm,0.51mm) for i in range(17)]
+group flash {
+ members flashFrame flashPlate flashTube flashStrip fresnel
+ at 35.35mm 54.52mm 0mm
+}
+part lampSeat = revolve(solid,mm,(2.18,0),(2.18,0.17),(1.94,0.4)) |> at(36.1mm,48.53mm,0mm) |> color(#ECD3AD)
+part lamp = cylinder(3.79mm,0.34mm) |> round(0.13mm) |> at(36.1mm,48.53mm,0.4mm) |> color(#221C19)
+part stud = cylinder(1.45mm,0.43mm) |> round(0.18mm) |> at(45.03mm,48.53mm,0mm) |> color(#F0DCC1)
+component Pinhole(d) {
+ rim = revolve(solid,mm,(d/2+0.22mm,0),(d/2+0.22mm,0.07),(d/2+0.15mm,0.14)) |> color(#E2D2B9)
+ hole = cylinder(d,0.12mm) |> at(0mm,0mm,0.14mm) |> color(#37332F)
+}
+instances mic = Pinhole(0.89mm) at {l:(-4.11mm,45.33mm,0mm),r:(-2.72mm,46.58mm,0mm)}
+label resolution = text("4.0",3.26mm,0.07mm,2.32mm) |> style(dial) |> at(43.03mm,7.41mm,0mm) |> color(#342B23)
+label units = text("MEGA PIXELS",1.44mm,0.07mm,1.08mm) |> style(dial) |> at(40.35mm,4.66mm,0mm) |> color(#49392B)
+group face {
+ members emblem finder flash lampSeat lamp stud mic resolution units
+ rotate 90deg 0deg 0deg
+ at 0mm frontY 0mm
+}
+// Hand-lettered PowerShot script on the grip and deck.
+profile scriptP = [
+ (-1.45mm,0.99mm),cubic((-0.73mm,1.63mm),(1.5mm,1.91mm),(1.48mm,0.98mm),22um),
+ cubic((1.44mm,0.2mm),(0.61mm,-0.05mm),(-0.29mm,-0.09mm),22um),
+ (-0.81mm,-1.44mm),(-1.33mm,-1.44mm),(-0.31mm,1.13mm),(-1.37mm,0.71mm)]
+profile scriptCounter = [(-0.16mm,0.24mm),(0.19mm,1.17mm),
+ cubic((0.8mm,1.25mm),(1.14mm,1.08mm),(0.93mm,0.74mm),16um),
+ cubic((0.75mm,0.43mm),(0.31mm,0.3mm),(-0.16mm,0.24mm),16um)]
+profile scriptRound(a,b) = [(cosTurn(a,i,24)+sinTurn(0.29mm,i,24),sinTurn(b,i,24)-0.57mm) for i in range(24)]
+profile scriptW = [
+ (-1.12mm,0.28mm),(-0.61mm,0.28mm),(-0.68mm,-0.85mm),(0.11mm,0.24mm),(0.48mm,0.24mm),
+ (0.36mm,-0.85mm),(1.16mm,0.28mm),(1.55mm,0.28mm),(0.27mm,-1.42mm),
+ (-0.13mm,-1.42mm),(-0.04mm,-0.38mm),(-0.81mm,-1.42mm),(-1.19mm,-1.42mm)]
+profile scriptE = [
+ (-0.52mm,-0.64mm),cubic((-0.7mm,-1.19mm),(0.02mm,-1.33mm),(0.73mm,-0.8mm),22um),
+ (0.77mm,-1.12mm),cubic((-0.16mm,-1.79mm),(-1.39mm,-1.46mm),(-0.92mm,-0.41mm),22um),
+ cubic((-0.45mm,0.58mm),(1.18mm,0.63mm),(0.94mm,-0.1mm),22um),
+ cubic((0.82mm,-0.55mm),(0.16mm,-0.67mm),(-0.52mm,-0.64mm),22um)]
+profile eEye = [(-0.34mm,-0.36mm),(-0.15mm,-0.13mm),(0.16mm,0.02mm),(0.4mm,0.01mm),(0.49mm,-0.1mm),(0.36mm,-0.24mm),(0.05mm,-0.33mm)]
+profile scriptR = [
+ (-0.98mm,-1.43mm),(-0.37mm,0.25mm),(0.03mm,0.25mm),(-0.02mm,-0.02mm),
+ cubic((0.42mm,0.37mm),(0.78mm,0.43mm),(1mm,0.23mm),22um),
+ (0.8mm,-0.14mm),cubic((0.3mm,0.02mm),(0.02mm,-0.29mm),(-0.17mm,-0.75mm),22um),(-0.45mm,-1.43mm)]
+profile scriptS = [
+ (1.5mm,1.14mm),cubic((1.11mm,1.76mm),(-0.67mm,1.7mm),(-1.21mm,0.77mm),22um),
+ cubic((-1.75mm,-0.16mm),(0.89mm,0.04mm),(0.54mm,-0.63mm),22um),
+ cubic((0.32mm,-1.08mm),(-0.9mm,-1.21mm),(-1.35mm,-0.98mm),22um),
+ (-1.52mm,-1.34mm),cubic((-0.78mm,-1.68mm),(0.94mm,-1.36mm),(1.19mm,-0.53mm),22um),
+ cubic((1.52mm,0.58mm),(-1.24mm,0.32mm),(-0.51mm,0.84mm),22um),
+ cubic((-0.14mm,1.13mm),(0.69mm,1.27mm),(1.06mm,0.89mm),22um)]
+profile scriptH = [
+ (-1.12mm,-1.43mm),(-0.05mm,1.35mm),(0.46mm,1.35mm),(-0.06mm,-0.04mm),
+ cubic((0.77mm,0.55mm),(1.28mm,0.24mm),(0.98mm,-0.45mm),22um),
+ (0.59mm,-1.43mm),(0.1mm,-1.43mm),(0.49mm,-0.39mm),
+ cubic((0.68mm,0.12mm),(-0.18mm,-0.39mm),(-0.38mm,-0.84mm),22um),(-0.62mm,-1.43mm)]
+profile scriptT = [
+ (-0.67mm,0.24mm),(-0.12mm,0.24mm),(0.1mm,0.89mm),(0.64mm,0.89mm),(0.4mm,0.24mm),
+ (0.95mm,0.24mm),(0.83mm,-0.09mm),(0.27mm,-0.09mm),(-0.05mm,-0.88mm),
+ cubic((-0.17mm,-1.16mm),(0.21mm,-1.13mm),(0.57mm,-1.01mm),22um),
+ (0.47mm,-1.35mm),cubic((-0.14mm,-1.57mm),(-0.82mm,-1.46mm),(-0.56mm,-0.83mm),22um),
+ (-0.28mm,-0.09mm),(-0.81mm,-0.09mm)]
+component Signature(ink) {
+ capP = extrude(0mm,0.13mm,@scriptP) |> windowP = cutPrism(-1mm,1mm,@scriptCounter) |> at(-8.95mm,0mm,0mm) |> color(ink)
+ firstO = extrude(0mm,0.13mm,@scriptRound(0.99mm,0.9mm)) |> eye = cutPrism(-1mm,1mm,@scriptRound(0.48mm,0.53mm)) |> at(-6.84mm,0mm,0mm) |> color(ink)
+ w = extrude(0mm,0.13mm,@scriptW) |> at(-4.48mm,0mm,0mm) |> color(ink)
+ e = extrude(0mm,0.13mm,@scriptE) |> eye = cutPrism(-1mm,1mm,@eEye) |> at(-2.07mm,0mm,0mm) |> color(ink)
+ r = extrude(0mm,0.13mm,@scriptR) |> at(0mm,0mm,0mm) |> color(ink)
+ capS = extrude(0mm,0.13mm,@scriptS) |> at(2.39mm,0mm,0mm) |> color(ink)
+ h = extrude(0mm,0.13mm,@scriptH) |> at(4.87mm,0mm,0mm) |> color(ink)
+ secondO = extrude(0mm,0.13mm,@scriptRound(0.99mm,0.9mm)) |> eye = cutPrism(-1mm,1mm,@scriptRound(0.48mm,0.53mm)) |> at(7.04mm,0mm,0mm) |> color(ink)
+ t = extrude(0mm,0.13mm,@scriptT) |> at(9.07mm,0mm,0mm) |> color(ink)
+}
+instances gripScript = Signature(#312318) at (-5.49mm,0mm,0mm)
+label gripNumber = text("A80",3.67mm,0.16mm,3.09mm) |> style(dial) |> at(10.43mm,0.21mm,0mm) |> color(#312318)
+group gripInscription {
+ members gripScript gripNumber
+ rotate 0deg 0deg 90deg
+}
+group gripBadge {
+ members gripInscription
+ rotate 90deg 0deg 0deg
+ at gripX -23.45mm 29.45mm
+}
+
+// Shutter button with indexed annular zoom rocker on the nose of the grip.
+part releaseBase = revolve(solid,mm,(11.45,0),(11.45,2.8),(11.29,3.29),(11.12,3.54),(10.45,3.54),(10.45,3.88))
+ |> at(0mm,0mm,-4mm) |> color(#AE9D84)
+part rocker = revolve(mm,(6.04,0),(11.22,0),(11.35,0.32),(11.35,1.81),(11.17,2.2),(10.69,2.54),(6.4,2.62),(6.04,2.4))
+ |> at(0mm,0mm,-0.12mm) |> color(#E2CEAD)
+part releaseShadow = cylinder(12.08mm,2.38mm) |> at(0mm,0mm,-0.12mm) |> color(#544333)
+part releaseCap = revolve(solid,mm,(5.63,0),(5.63,0.53),(5.41,0.86),(5.03,1.05),(4,1.15),(1.8,1.21))
+ |> at(0mm,0mm,2.26mm) |> color(#E4D3B4)
+part zoomLever = box(4.35mm,3.22mm,2.27mm) |> round(0.7mm) |> at(0mm,-10.25mm,0.4mm) |> color(#E2CEAD)
+component ZoomGroove(d) {
+ stripe = box(d,2.24mm,0.14mm) |> at(0mm,-10mm,2.58mm) |> color(#625041)
+}
+instances zoomIndex = ZoomGroove(0.24mm) at [(-1.14mm+0.76mm*i,0mm,0mm) for i in range(4)]
+group release {
+ members releaseBase rocker releaseShadow releaseCap zoomLever zoomIndex
+ at gripX releaseY roof
+}
+
+// Deck labels are oriented towards the photographer.
+instances topScript = Signature(#534739) at (-32.92mm,-0.55mm,0mm)
+label topNumber = text("A80",3.15mm,0.065mm,2.88mm) |> style(dial) |> at(-16.35mm,-0.52mm,0mm) |> color(#534739)
+label autofocus = text("Ai AF",1.83mm,0.065mm,1.56mm) |> style(panel) |> at(-39.64mm,-4.58mm,0mm) |> color(#B53530)
+label onOff = text("ON/OFF",1.74mm,0.064mm,1.32mm) |> style(dial) |> at(5.55mm,-1.58mm,0mm) |> color(#534739)
+group deckLegends {
+ members topScript topNumber autofocus onOff
+ rotate 0deg 0deg 180deg
+ at 0mm 0mm roof
+}
+part powerRim = revolve(solid,mm,(4.48,0),(4.48,0.2),(4.18,0.43),(3.66,0.57),(3.45,0.57),(3.22,0.3),(3.22,0.24),(3.1,0.22))
+ |> at(-5.55mm,-5.6mm,roof) |> color(#9F8E78)
+part powerPad = cylinder(6.05mm,0.86mm) |> round(0.32mm) |> at(-5.55mm,-5.6mm,roof+0.22mm) |> color(#DCC6A6)
+part statusDot = cylinder(2.26mm,0.45mm) |> round(0.21mm) |> at(-15.32mm,-6.86mm,roof) |> color(#EFE1C3)
+part selectorPin = cylinder(3.8mm,1.38mm) |> round(0.45mm) |> at(-9.64mm,5mm,roof) |> color(#E2CEAD)
+instances topGrilleA = Pinhole(0.83mm) at [(-45.1mm+1.62mm*i,4.39mm,roof) for i in range(4)]
+instances topGrilleB = Pinhole(0.83mm) at [(-45.91mm+1.62mm*i,2.98mm,roof) for i in range(5)]
+instances topGrilleC = Pinhole(0.83mm) at [(-45.1mm+1.62mm*i,1.57mm,roof) for i in range(4)]
+part modeSaucer = revolve(solid,mm,(12.22,0),(12.22,1.72),(11.95,2.23),(11.42,2.61),(10.92,2.89),(10.6,2.89),(10.56,2.58))
+ |> at(0mm,0mm,-2.33mm) |> color(#9E8B73)
+part dialGasket = cylinder(21.45mm,0.52mm) |> round(0.2mm) |> at(0mm,0mm,0.25mm) |> color(#47382D)
+profile scallop = [polar(10.44mm,4*i,160),polar(10.43mm,4*i+1,160),polar(10.03mm,4*i+2,160),polar(10.03mm,4*i+3,160) for i in range(40)]
+part modeKnurl = extrude(0.77mm,3.47mm,@scallop) |> color(#BBA88B)
+part modeCap = revolve(solid,mm,(10,0),(10,0.15),(9.76,0.36),(9.43,0.44))
+ |> at(0mm,0mm,3.47mm) |> color(#EADAC0)
+part dialHub = cylinder(3.52mm,0.21mm) |> round(0.1mm) |> at(0mm,0mm,3.91mm) |> color(#DDC9A8)
+label creativeModes = text("M Av Tv P",2.03mm,0.06mm,1.83mm) |> style(panel) |> arc(7.35mm) |> at(0mm,0mm,3.91mm) |> color(#3D3328)
+label automatic = text("AUTO",1.44mm,0.064mm,1.12mm) |> style(dial) |> arc(7.3mm) |> at(0mm,0mm,3.91mm) |> color(#238464)
+group autoMode {
+ members automatic
+ rotate 0deg 0deg -94deg
+}
+profile mountains = [(-1.48mm,-0.91mm),(-0.38mm,0.93mm),(0.17mm,0.01mm),(0.64mm,0.7mm),(1.52mm,-0.91mm)]
+part landscape = extrude(3.91mm,3.97mm,@mountains) |> at(0mm,-7.49mm,0mm) |> color(#3D3328)
+part portraitHead = cylinder(1.52mm,0.06mm) |> at(3.44mm,-6.01mm,3.91mm) |> color(#3D3328)
+part portraitBody = box(2.53mm,1.16mm,0.06mm) |> fillet(vertical,0.5mm) |> at(3.49mm,-7.47mm,3.91mm) |> color(#3D3328)
+part movieBox = box(2.01mm,2.11mm,0.06mm) |> at(-7.2mm,-1.4mm,3.91mm) |> color(#3D3328)
+part movieCone = extrude(3.91mm,3.97mm,(-6.1mm,-1.4mm),(-5.24mm,-0.58mm),(-5.24mm,-2.22mm)) |> color(#3D3328)
+part nightSky = cylinder(2.25mm,0.06mm) |> at(6.07mm,-4.16mm,3.91mm) |> color(#3D3328)
+part nightCrescent = cylinder(1.73mm,0.065mm) |> at(6.55mm,-3.9mm,3.96mm) |> color(#EADAC0)
+part sceneTile = box(2.6mm,2.23mm,0.06mm) |> fillet(vertical,0.24mm) |> at(-3.83mm,-6.77mm,3.91mm) |> color(#3D3328)
+part tileInset = box(1.91mm,1.4mm,0.06mm) |> at(-3.83mm,-6.77mm,3.97mm) |> color(#EADAC0)
+part sports = extrude(3.91mm,3.97mm,@mountains) |> at(-6.16mm,-4.19mm,0mm) |> color(#3D3328)
+group dialPrint {
+ members creativeModes autoMode landscape portraitHead portraitBody movieBox movieCone nightSky nightCrescent sceneTile tileInset sports
+ rotate 0deg 0deg 62deg
+}
+group modeWheel {
+ members modeSaucer dialGasket modeKnurl modeCap dialHub dialPrint
+ at dialX dialY roof-0.73mm
+}
+
+// Back side. Local right is physical -X, local height is Z.
+part ocular = box(17.4mm,10.65mm,2.68mm)
+ |> hole = cutCylinder(1.27mm,3mm,2.85mm,0mm,8.1mm)
+ |> fillet(vertical,5.18mm) |> at(-3.55mm,54.08mm,-0.63mm) |> color(#A38D73)
+part eyeRing = revolve(mm,(3.12,0),(3.98,0),(3.98,1.34),(3.79,1.62),(3.12,1.48))
+ |> at(-0.7mm,54.08mm,0.64mm) |> color(#372E25)
+part eyeDark = cylinder(6.24mm,0.54mm) |> at(-0.7mm,54.08mm,0.64mm) |> color(#131312)
+part eyeGlass = revolve(solid,mm,(3.12,0),(3.12,0.43),(2.89,0.62),(2.17,0.74),(1,0.81))
+ |> at(-0.7mm,54.08mm,1.18mm) |> color(#202628)
+part diopter = cylinder(5.1mm,0.22mm) |> round(0.08mm) |> at(-7.27mm,54.08mm,2.05mm) |> color(#7C6A56)
+part diopterCap = cylinder(4.54mm,0.34mm) |> round(0.12mm) |> at(-7.27mm,54.08mm,2.27mm) |> color(#B8A38A)
+component Pilot(tone) {
+ ring = cylinder(2.55mm,0.45mm) |> round(0.16mm) |> color(#826C56)
+ dot = cylinder(1.94mm,0.32mm) |> round(0.12mm) |> at(0mm,0mm,0.45mm) |> color(tone)
+}
+instances pilots = Pilot(#213130) at {focus:(7.32mm,55.97mm,0mm),flash:(7.32mm,52.35mm,0mm)}
+override pilots.flash.dot { color #4B241B }
+
+// Knurled arcs in the stowage recess, a catch and the two end stops.
+profile ribs(r) = [(cosTurn(r,i-18,144)-50mm,pivotZ+sinTurn(r,i-18,144)) for i in range(37)] +
+ [(cosTurn(r+0.31mm,18-j,144)-50mm,pivotZ+sinTurn(r+0.31mm,18-j,144)) for j in range(37)]
+part bayArcA = extrude(0mm,0.13mm,@ribs(20.8mm)) |> color(#95836B)
+part bayArcB = extrude(0mm,0.13mm,@ribs(21.7mm)) |> color(#95836B)
+part bayArcC = extrude(0mm,0.13mm,@ribs(22.6mm)) |> color(#95836B)
+part bayArcD = extrude(0mm,0.13mm,@ribs(23.5mm)) |> color(#95836B)
+part bayArcE = extrude(0mm,0.13mm,@ribs(24.4mm)) |> color(#95836B)
+part catch = box(4.36mm,1.56mm,4.64mm) |> round(0.42mm) |> at(-2.38mm,pivotZ-18.72mm,0mm) |> color(#4B4338)
+component Buffer(c) {
+ seat = cylinder(3.1mm,0.36mm) |> round(0.12mm) |> color(#83715E)
+ rubber = cylinder(2.65mm,0.69mm) |> round(0.3mm) |> at(0mm,0mm,0.36mm) |> color(c)
+}
+instances stops = Buffer(#A7957D) at {up:(0.42mm,pivotZ+10.18mm,0mm),low:(0.42mm,pivotZ-10.18mm,0mm)}
+profile thumbRelief = [(4.82mm,pivotZ-5.49mm),
+ cubic((7.58mm,pivotZ-5.37mm),(9.9mm,pivotZ-2.87mm),(9.9mm,pivotZ),60um),
+ cubic((9.9mm,pivotZ+2.87mm),(7.58mm,pivotZ+5.37mm),(4.82mm,pivotZ+5.49mm),60um)]
+part thumbFloor = extrude(0mm,3.36mm,@thumbRelief) |> color(#A98B67)
+part qcSeal = cylinder(9.66mm,0.1mm) |> at(-20.9mm,pivotZ+1.42mm,0mm) |> color(#A38664)
+label qcMark = text("QC",1.68mm,0.045mm) |> style(dial) |> at(0mm,1.35mm,0.1mm) |> color(#7E694E)
+label qcPassed = text("PASSED",1.19mm,0.045mm,1.17mm) |> style(dial) |> arc(3.61mm) |> at(0mm,0mm,0.1mm) |> color(#7E694E)
+group inspectionSeal {
+ members qcMark qcPassed
+ rotate 0deg 0deg 161deg
+ at -20.9mm pivotZ+1.42mm 0mm
+}
+group storage {
+ members bayArcA bayArcB bayArcC bayArcD bayArcE catch stops thumbFloor qcSeal inspectionSeal
+ at 0mm 0mm bayFloor-halfDepth
+}
+
+part doorEnd = box(26.1mm,6.94mm,1.62mm) |> fillet(vertical,2.83mm)
+ |> at(-36.23mm,6.38mm,-1.17mm) |> color(#89755C)
+part doorLip = box(18.7mm,0.27mm,0.23mm) |> at(-36.5mm,7.29mm,0.45mm) |> color(#635345)
+component ActionKey(radius,coat) {
+ washer = revolve(solid,mm,(radius,0),(radius,0.64),(radius-0.21mm,1.02),(radius-0.57mm,1.22),(radius-0.94mm,1.27),(radius-1.25mm,0.86))
+  |> color(#BBA88B)
+ groove = cylinder(radius*2-2.4mm,0.33mm) |> at(0mm,0mm,0.86mm) |> color(#473C30)
+ press = cylinder(radius*2-3.1mm,1.03mm) |> round(0.47mm) |> at(0mm,0mm,1.19mm) |> color(coat)
+}
+instances rearMinor = ActionKey(3.67mm,#D9C5A9) at {set:(-16.76mm,5.45mm,0mm),menu:(-7.85mm,5.45mm,0mm)}
+instances rearSide = ActionKey(4.22mm,#D9C5A9) at {func:(22.54mm,13.64mm,0mm),disp:(22.54mm,5.21mm,0mm)}
+label setCaption = text("SET",1.93mm,0.064mm,1.65mm) |> style(dial) |> at(-16.76mm,10.55mm,0mm) |> color(#48382B)
+label menuCaption = text("MENU",1.93mm,0.064mm,1.65mm) |> style(dial) |> at(-7.85mm,10.55mm,0mm) |> color(#48382B)
+label funcCaption = text("FUNC",2.13mm,0.064mm,1.66mm) |> style(dial) |> at(31.16mm,13.68mm,0mm) |> color(#48382B)
+label dispCaption = text("DISP.",2.04mm,0.064mm,1.55mm) |> style(dial) |> at(31.28mm,5.42mm,0mm) |> color(#48382B)
+part bin = box(2.22mm,2.22mm,0.07mm) |> cutPort = cutPrism(-1mm,1mm,(-0.79mm,-0.78mm),(0.79mm,0.79mm)) |> at(36.73mm,13.52mm,0mm) |> color(#48382B)
+part binCover = box(2.57mm,0.34mm,0.07mm) |> at(36.73mm,15.05mm,0mm) |> color(#48382B)
+
+// Stepped directional rocker with concave four-way division lines.
+part padBase = revolve(solid,mm,(11.15,0),(11.15,0.47),(10.89,0.89),(10.46,1.34),(9.96,1.55),(9.43,1.58),(9.05,1.29))
+ |> color(#A89274)
+part padBed = cylinder(18.25mm,0.33mm) |> at(0mm,0mm,1.29mm) |> color(#493A2B)
+part padCap = revolve(solid,mm,(8.46,0),(8.46,0.49),(8.04,1.07),(7.34,1.39),(7.05,1.42))
+ |> at(0mm,0mm,1.62mm) |> color(#C9B395)
+profile crescent = [(-3.83mm,5.51mm),cubic((-1.9mm,2.56mm),(1.9mm,2.56mm),(3.83mm,5.51mm),25um),
+ (3.92mm,5.43mm),cubic((1.95mm,2.29mm),(-1.95mm,2.29mm),(-3.92mm,5.43mm),25um)]
+component Division(ink) {
+ line = extrude(3.04mm,3.1mm,@crescent) |> color(ink)
+}
+instances directions = Division(#8E775D) at ring(z,4)
+profile bolt = [(0.96mm,1.61mm),(-0.37mm,1.61mm),(-1.23mm,-0.17mm),(-0.18mm,-0.17mm),(-0.85mm,-1.69mm),(1.21mm,0.43mm),(0.21mm,0.43mm)]
+part flashSymbol = extrude(3.04mm,3.11mm,@bolt) |> at(0mm,5.17mm,0mm) |> color(#292728)
+label manualFocus = text("MF",1.71mm,0.062mm,1.36mm) |> style(dial) |> at(0.94mm,-5.23mm,3.04mm) |> color(#35302B)
+part flowerHead = cylinder(1.22mm,0.064mm) |> at(-1.57mm,-4.77mm,3.04mm) |> color(#35302B)
+part flowerLeaves = extrude(3.04mm,3.104mm,(-2.68mm,-5.25mm),(-1.57mm,-5.68mm),(-0.46mm,-5.25mm),(-1.57mm,-6.41mm)) |> color(#35302B)
+group rockerPad {
+ members padBase padBed padCap directions flashSymbol manualFocus flowerHead flowerLeaves
+ at 27.2mm 26.9mm 0mm
+}
+part toggleSeat = box(6.71mm,14.32mm,1.81mm) |> fillet(vertical,3.32mm) |> at(18.49mm,43.58mm,0mm) |> color(#B9A488)
+part toggleSlot = box(4.46mm,11.56mm,0.54mm) |> fillet(vertical,2.18mm) |> at(18.49mm,43.58mm,1.81mm) |> color(#4D4030)
+part toggleThumb = box(3.63mm,9.99mm,1.27mm) |> fillet(vertical,1.78mm) |> at(18.49mm,43.58mm,2.35mm) |> color(#D5C09F)
+component Ripple(d) {
+ dome = cylinder(d,0.66mm) |> round(0.3mm) |> color(#ECD4B1)
+}
+instances thumbRidges = Ripple(2.78mm) at {rec:(18.49mm,46.63mm,3.62mm),play:(18.49mm,40.53mm,3.62mm)}
+part recSymbol = box(3.69mm,2.31mm,0.063mm) |> circle = cutCylinder(-1mm,1mm,0mm,0mm,1.66mm) |> at(25.28mm,45.87mm,0mm) |> color(#734334)
+part recHump = box(1.83mm,0.53mm,0.063mm) |> at(25.28mm,47.28mm,0mm) |> color(#734334)
+part playbackSymbol = box(3.77mm,2.62mm,0.065mm) |> area = cutPrism(-1mm,1mm,(-1.52mm,-0.97mm),(1.52mm,0.97mm)) |> at(25.28mm,41.76mm,0mm) |> color(#35494C)
+part playbackArrow = extrude(0mm,0.065mm,(-0.68mm,-0.75mm),(0.75mm,0mm),(-0.68mm,0.75mm)) |> at(25.28mm,41.76mm,0mm) |> color(#35494C)
+component GripDot(d) {
+ dot = revolve(solid,mm,(d/2,0),(d/2,0.19),(d/2-0.07mm,0.39),(d/2-0.19mm,0.51),(d/2-0.32mm,0.58)) |> color(#B9A486)
+}
+instances tactileA = GripDot(1.07mm) at [(29.3mm+2.08mm*i,50.77mm-0.55mm*i,0mm) for i in range(4)]
+instances tactileB = GripDot(1.07mm) at [(28.72mm+2.08mm*i,48.72mm-0.55mm*i,0mm) for i in range(4)]
+part controlEdge = spline(0.23mm,(38.93mm,53.85mm,0mm),(38.85mm,40.94mm,0mm),(38.59mm,34.75mm,0mm),(40.18mm,27.42mm,0mm),(38.64mm,20.95mm,0mm),(38.92mm,3.98mm,0mm)) |> color(#74604D)
+group eyepiece {
+ members ocular eyeRing eyeDark eyeGlass diopter diopterCap pilots
+ at -1.5mm 1.9mm 0mm
+}
+group controls {
+ members rearSide funcCaption dispCaption bin binCover rockerPad toggleSeat toggleSlot toggleThumb thumbRidges recSymbol recHump playbackSymbol playbackArrow tactileA tactileB
+ at -1.65mm 1.24mm 0mm
+}
+group back {
+ members eyepiece storage doorEnd doorLip rearMinor setCaption menuCaption controls controlEdge
+ rotate 90deg 0deg 180deg
+ at 0mm halfDepth 0mm
+}
+
+// Two hinge pins. The translating offset is part of the swing arm.
+// The whole display tilts about its own horizontal spindle after the arm swings.
+part pivotSeat = box(6.6mm,5.2mm,37.7mm) |> round(1.1mm) |> at(pivotX,11.47mm,pivotZ-18.85mm) |> color(#927E65)
+part axle = cylinder(6.85mm,36.64mm) |> at(pivotX,pivotY,pivotZ-18.32mm) |> color(#51473B)
+component HingeEnd(finishColor) {
+ ferrule = cylinder(8.35mm,6.48mm) |> round(0.47mm) |> color(finishColor)
+}
+instances ends = HingeEnd(#CEB899) at {top:(pivotX,pivotY,pivotZ+12.24mm),base:(pivotX,pivotY,pivotZ-18.72mm)}
+part barrel = cylinder(8.08mm,23.88mm) |> round(0.45mm) |> at(0mm,0mm,-11.94mm) |> color(#BCA58A)
+part armSaddle = box(arm-3.31mm,6.47mm,19.7mm) |> round(1.31mm) |> at(arm/2+0.75mm,0mm,-9.85mm) |> color(#B29A7B)
+part spindle = cylinder(7.38mm,arm-2.8mm) |> round(0.34mm) |> color(#75604A)
+part spindleCap = cylinder(8.28mm,1.6mm) |> round(0.31mm) |> at(0mm,0mm,arm-4.3mm) |> color(#CCBCA4)
+group pin {
+ members spindle spindleCap
+ rotate 0deg 90deg 0deg
+ at 3.15mm 0mm 0mm
+}
+component Phillips(d) {
+ well = cylinder(d+0.38mm,0.32mm) |> round(0.12mm) |> color(#453B31)
+ steel = cylinder(d,0.4mm) |> round(0.17mm) |> at(0mm,0mm,0.32mm) |> color(#AE9C83)
+ slot = box(0.37mm,d-0.33mm,0.09mm) |> at(0mm,0mm,0.72mm) |> color(#453B31)
+ cross = box(d-0.33mm,0.37mm,0.09mm) |> at(0mm,0mm,0.72mm) |> color(#453B31)
+}
+instances hingeHeads = Phillips(2.29mm) at {top:(0mm,8.83mm,3.86mm),lower:(0mm,-8.83mm,3.86mm)}
+group pinFasteners {
+ members hingeHeads
+ rotate 90deg 0deg 180deg
+}
+
+part leafBack = box(screenW,screenH,3.05mm) |> round(1.39mm) |> at(0mm,0mm,0.12mm) |> color(#B18D68)
+instances backBadge = Canon(#846241) at (0mm,0mm,3.17mm)
+group rearLeaf {
+ members leafBack backBadge
+ rotate 90deg 0deg 0deg
+}
+profile cutScreen = rounded(-0.44mm,2.17mm,35.54mm,26.7mm,0.84mm,0.035mm)
+part frame = box(screenW,screenH,3.29mm) |> lcd = cutPrism(1.18mm,4mm,@cutScreen) |> round(1.41mm) |> at(0mm,0mm,0.12mm) |> color(#D7C6AA)
+part glassStop = box(35.35mm,26.5mm,0.55mm) |> fillet(vertical,0.79mm) |> at(-0.44mm,2.17mm,1.3mm) |> color(#473B2C)
+part blackMatrix = box(34.98mm,26.11mm,0.31mm) |> fillet(vertical,0.65mm) |> at(-0.44mm,2.17mm,1.85mm) |> color(#141515)
+part lcdScreen = box(33.32mm,24.41mm,0.18mm) |> fillet(vertical,0.31mm) |> at(-0.44mm,2.17mm,2.16mm) |> color(#080D09)
+part coverGlass = box(34.96mm,26.09mm,0.48mm) |> round(0.23mm) |> at(-0.44mm,2.17mm,2.34mm) |> color(#5D624D)
+group bezel {
+ members frame glassStop blackMatrix lcdScreen coverGlass
+ rotate 90deg 0deg 180deg
+}
+part leafSeam = box(screenW-0.64mm,0.24mm,screenH-0.64mm) |> round(0.1mm) |> at(0mm,0mm,-screenH/2+0.32mm) |> color(#6B5949)
+group monitor {
+ members rearLeaf bezel leafSeam
+ at arm+screenW/2 0mm 0mm
+ rotate 14deg 2deg 0deg
+}
+group swing {
+ members barrel armSaddle pin pinFasteners monitor
+ rotate 0deg 0deg 22deg
+ at pivotX pivotY pivotZ
+}
+
+// Strap eye only. Cord and surroundings omitted.
+part eyeTab = box(5.11mm,5.88mm,3.18mm) |> round(1.24mm) |> at(-49.92mm,6.82mm,53.7mm) |> color(#998469)
+part lug = revolve(mm,(1.76,0),(2.59,0),(2.96,0.34),(3.07,0.78),(2.96,1.22),(2.59,1.56),(1.76,1.56),(1.39,1.22),(1.28,0.78),(1.39,0.34))
+ |> color(#B29F82)
+group eyelet {
+ members lug
+ rotate 90deg 0deg 0deg
+ at -51.94mm 7.6mm 55.22mm
+}
+
+// Side terminal cover and the two visible housing fasteners.
+part portSkirt = box(12.28mm,25.84mm,0.6mm) |> fillet(vertical,2.56mm) |> at(-0.46mm,25.9mm,-0.18mm) |> color(#645243)
+part portDoor = box(11.72mm,25.28mm,0.81mm) |> fillet(vertical,2.26mm) |> at(-0.46mm,25.9mm,0.42mm) |> color(#AC9679)
+part fingerCatch = box(5.6mm,1.16mm,0.37mm) |> round(0.15mm) |> at(-0.46mm,14.81mm,1.23mm) |> color(#756251)
+instances sideHeads = Phillips(2.13mm) at {upper:(-3.99mm,46.25mm,0mm),lower:(-3.99mm,6.56mm,0mm)}
+group terminals {
+ members portSkirt portDoor fingerCatch sideHeads
+ rotate 90deg 0deg 90deg
+ at rightEdge 0mm 0mm
+}
+
+finish casing = surface(61,38,48) |> planes on #C9AA86 #D7C6AA #B18D68 #CFBDA0 #D3C2A9
+finish topPlate = surface(65,29,46) on #E8D4B2 #F4D7B1
+finish bronze = surface(60,29,46) |> planes on #947250 #AE9D84 #9F8E78 #BBA88B #B9A488
+finish polish = surface(94,10,42) on #E7BA8F #E2CEAD #F0DCC1 #E4D3B4 #E2D2B9 #B29F82 #F5DABE
+finish dialFinish = surface(41,37,39) on #EADAC0 #C9B395 #D9C5A9 #ECD4B1 #DCC6A6
+finish metal = surface(70,29,45) on #8D7965 #6C5B48 #A89274 #998469 #AE9C83 #61422F #A98B67
+finish optics = surface(37,10,45) |> coat(22) on #332019 #202628 #221C19 #213130 #4B241B
+finish darkOptics = surface(85,11,45) on #080D09 #141515 #17191A #211F1D #241F1A
+finish windows = surface(0,9,44) |> glass(96) on #C2C9BB #5D624D
+finish flashCover = surface(0,19,42) |> glass(78) on #EADBC2
+finish ink = surface(3,61,31) on *

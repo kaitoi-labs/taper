@@ -2,7 +2,7 @@
 import { cp, lstat, readFile, readdir, mkdir, rename, unlink, writeFile } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { join, resolve } from 'node:path'
+import { join, parse, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { createEngine } from './index.mjs'
 const root = fileURLToPath(new URL('.', import.meta.url))
@@ -44,6 +44,10 @@ async function installSkills(target) {
     await cp(from, to, { recursive: true, force: false, errorOnExist: true })
   }
   for (const { file, bytes, installed, conflict } of updates) {
+    if (installed === undefined) {
+      await writeFile(file, bytes, { flag: 'wx' })
+      continue
+    }
     const temp = file + '.' + randomUUID()
     await writeFile(temp, bytes, { flag: 'wx' })
     try {
@@ -57,12 +61,34 @@ async function installSkills(target) {
   for (const directory of directories) console.log(names.join(', ') + ' in ' + directory)
 }
 
+// Only replace byte-for-byte known versions. Preserve local instructions.
+const previousFiles = new Map([
+  ['USAGE.md', ['67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
+  ['SKILL.md', [
+    '5a12d610a2d33b21f39622a42c6fd12b4683e4dfc5bd4ae6f934e79a06145c58',
+    'ece9673844bda4b52c99a80b7ac188b8769f1b3f796714f43207d7bebf8129c2',
+    '85b68f639df523f478c4a5f77a6859dba5c930c572ecda1ef2b616226fd3fa14'
+  ]]
+])
+
 async function checkInstalled(from, to, existing, updates) {
   const conflict = new Error('Move the existing skill aside before installing: ' + to)
   if (!existing.isDirectory()) throw conflict
-  for (const file of await readdir(from, { recursive: true })) {
+  const files = new Set(await readdir(from, { recursive: true }))
+  for (const file of files) {
     const a = join(from, file), b = join(to, file)
-    const local = await lstat(b).catch(() => { throw conflict })
+    const local = await lstat(b).catch(error => {
+      if (error.code !== 'ENOENT') throw conflict
+      // Older installations lack the report helper and gallery script/prompt pairs.
+      if (file === join('scripts', 'report.mjs')) return
+      const { dir, name, ext } = parse(file)
+      if (dir !== 'examples' || !['.md', '.' + id].includes(ext)
+        || !files.has(join(dir, name + (ext === '.md' ? '.' + id : '.md')))) throw conflict
+    })
+    if (!local) {
+      updates.push({ file: b, bytes: await readFile(a) })
+      continue
+    }
     if ((await lstat(a)).isDirectory()) {
       if (!local.isDirectory()) throw conflict
     } else {
@@ -70,10 +96,7 @@ async function checkInstalled(from, to, existing, updates) {
       const bytes = await readFile(a)
       const installed = await readFile(b)
       if (bytes.equals(installed)) continue
-      // The only bundled skill file changed since 0.1.0. Upgrade the original
-      // copy only after every other file at every destination passes preflight.
-      if (file !== 'USAGE.md' || createHash('sha256').update(installed).digest('hex')
-        !== '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a') throw conflict
+      if (!previousFiles.get(file)?.includes(createHash('sha256').update(installed).digest('hex'))) throw conflict
       updates.push({ file: b, bytes, installed, conflict })
     }
   }
@@ -89,8 +112,10 @@ try {
     process.stdout.write(await readFile(join(root, arg ? 'brief.txt' : 'spec.txt')))
   else if (cmd === 'example' && !dest) {
     const examples = join(root, 'examples')
-    const list = (await readdir(examples)).filter(f => f.endsWith('.' + id)).sort()
-    if (!arg) console.log(list.map(f => f.split('.')[0]).join('\n'))
+    const list = (await readdir(examples, { withFileTypes: true }))
+      .filter(f => f.isFile() && parse(f.name).ext === '.' + id)
+      .map(f => f.name).sort()
+    if (!arg) console.log(list.map(f => parse(f).name).join('\n'))
     else if (list.includes(`${arg}.${id}`)) process.stdout.write(await readFile(join(examples, `${arg}.${id}`)))
     else throw Error('Unknown example')
   } else if (cmd === 'view' && arg && dest && process.argv.length === 5) {

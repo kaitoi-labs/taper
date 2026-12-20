@@ -1,0 +1,437 @@
+// Six playing strings and a double rank of boxwood tuning pegs.
+// Local instrument front is -Y. The rim profiles are drawn in X and height.
+// Their group turns the normal towards the player.
+design DoubleViol
+param ribHalf = 17mm
+param bellyGauge = 2.6mm
+param archHeight = 11mm
+param backArch = 4.5mm
+param edgeLine = 2.4mm
+param inlayWidth = 0.72mm
+param stringStop = 139mm
+
+// The outline has separate lower and upper corner turns into the C bouts.
+// d is the inward offset used for the sides, lining and purfling.
+profile mould(d,t) = [
+  (-13mm+d,25mm+d),(13mm-d,25mm+d),
+  cubic((22mm-d,39.5mm+d),(59.3mm-d,57.5mm+d),(59.3mm-d,100mm),t),
+  cubic((59.3mm-d,110mm),(58.4mm-d,119mm-d),(55.5mm-d,126mm-d),t),
+  cubic((37.5mm-d,126mm-d),(30.6mm-d,137mm-d),(30.6mm-d,160mm),t),
+  cubic((30.6mm-d,182mm+d),(36mm-d,190.5mm+d),(51mm-d,190mm+d),t),
+  cubic((52.7mm-d,197mm+d),(53.5mm-d,202mm),(53.5mm-d,210mm),t),
+  cubic((53.5mm-d,254mm),(23mm-d,270mm-d),(20.5mm-d,311mm-d),t),
+  (-20.5mm+d,311mm-d),
+  cubic((-23mm+d,270mm-d),(-53.5mm+d,254mm),(-53.5mm+d,210mm),t),
+  cubic((-53.5mm+d,202mm),(-52.7mm+d,197mm+d),(-51mm+d,190mm+d),t),
+  cubic((-36mm+d,190.5mm+d),(-30.6mm+d,182mm+d),(-30.6mm+d,160mm),t),
+  cubic((-30.6mm+d,137mm-d),(-37.5mm+d,126mm-d),(-55.5mm+d,126mm-d),t),
+  cubic((-58.4mm+d,119mm-d),(-59.3mm+d,110mm),(-59.3mm+d,100mm),t),
+  cubic((-59.3mm+d,57.5mm+d),(-22mm+d,39.5mm+d),(-13mm+d,25mm+d),t)]
+profile arch(h) = [(-60mm,0mm),(0mm,h*4),(60mm,0mm)]
+profile zero = @arch(0mm)
+profile belly = @arch(archHeight)
+profile back = @arch(backArch)
+
+// The mirrored flame sound holes share the profile of the little hook,
+// the change of curvature by the bridge and the pointed upper end.
+profile trebleHole = [
+  (35.5mm,112.2mm),(35.5mm,116.5mm),
+  cubic((42mm,117.1mm),(41.6mm,123.6mm),(36.9mm,123.6mm),65um),
+  cubic((33mm,123.6mm),(32.2mm,121.2mm),(32.5mm,115.4mm),65um),
+  cubic((23.6mm,114.8mm),(23.8mm,124.9mm),(25mm,134.5mm),80um),
+  (25.2mm,138.6mm),(26.2mm,139.5mm),(25mm,140.2mm),
+  cubic((24.6mm,144.3mm),(21.4mm,146.4mm),(21.9mm,151.5mm),75um),
+  cubic((22.5mm,158.8mm),(23.3mm,162.2mm),(16.4mm,165.8mm),75um),
+  cubic((20.2mm,161mm),(19.3mm,159.4mm),(19.6mm,152mm),75um),
+  cubic((19.9mm,144.9mm),(21.3mm,145.2mm),(21.8mm,140.1mm),75um),
+  (20.6mm,139.3mm),(22mm,138.3mm),
+  cubic((21.3mm,124mm),(16.2mm,110.3mm),(35.5mm,112.2mm),75um)]
+profile bassHole = [
+  (-35.5mm,112.2mm),
+  cubic((-16.2mm,110.3mm),(-21.3mm,124mm),(-22mm,138.3mm),75um),
+  (-20.6mm,139.3mm),(-21.8mm,140.1mm),
+  cubic((-21.3mm,145.2mm),(-19.9mm,144.9mm),(-19.6mm,152mm),75um),
+  cubic((-19.3mm,159.4mm),(-20.2mm,161mm),(-16.4mm,165.8mm),75um),
+  cubic((-23.3mm,162.2mm),(-22.5mm,158.8mm),(-21.9mm,151.5mm),75um),
+  cubic((-21.4mm,146.4mm),(-24.6mm,144.3mm),(-25mm,140.2mm),75um),
+  (-26.2mm,139.5mm),(-25.2mm,138.6mm),(-25mm,134.5mm),
+  cubic((-23.8mm,124.9mm),(-23.6mm,114.8mm),(-32.5mm,115.4mm),80um),
+  cubic((-32.2mm,121.2mm),(-33mm,123.6mm),(-36.9mm,123.6mm),65um),
+  cubic((-41.6mm,123.6mm),(-42mm,117.1mm),(-35.5mm,116.5mm),65um)]
+
+part sides = extrude(-ribHalf,ribHalf+0.1mm,@mould(1.25mm,125um))
+  |> cavity = cutPrism(-ribHalf-1mm,ribHalf+1mm,@mould(3.6mm,270um))
+  |> skin((20mm,@zero),(170mm,@belly),(320mm,@zero))
+  |> datum(0mm)
+  |> color(#753411)
+part table = extrude(ribHalf,ribHalf+bellyGauge,@mould(0mm,85um))
+  |> bass = cutPrism(15mm,22mm,@bassHole)
+  |> treble = cutPrism(15mm,22mm,@trebleHole)
+  |> skin((20mm,@zero),(170mm,@belly),(320mm,@zero))
+  |> color(#924319)
+part purfling = extrude(ribHalf+bellyGauge-0.16mm,ribHalf+bellyGauge+0.14mm,@mould(edgeLine,155um))
+  |> field = cutPrism(18mm,21mm,@mould(edgeLine+inlayWidth,260um))
+  |> skin((20mm,@zero),(170mm,@belly),(320mm,@zero))
+  |> color(#2D160D)
+part hairline = extrude(ribHalf+bellyGauge-0.18mm,ribHalf+bellyGauge+0.16mm,@mould(1.18mm,160um))
+  |> inner = cutPrism(18mm,21mm,@mould(1.68mm,250um))
+  |> skin((20mm,@zero),(170mm,@belly),(320mm,@zero))
+  |> color(#46220A)
+part frontEdge = extrude(ribHalf-0.85mm,ribHalf+0.06mm,@mould(0.94mm,130um))
+  |> middle = cutPrism(15mm,19mm,@mould(1.86mm,255um))
+  |> skin((20mm,@zero),(170mm,@belly),(320mm,@zero)) |> color(#4C1E09)
+part backEdge = extrude(-ribHalf,-ribHalf+0.85mm,@mould(0.94mm,130um))
+  |> middle = cutPrism(-19mm,-15mm,@mould(1.86mm,255um))
+  |> color(#4C1E09)
+group soundbox {
+  members sides table purfling hairline frontEdge backEdge
+  rotate 90deg 0deg 0deg
+}
+part mapleBack = extrude(ribHalf,ribHalf+2.8mm,@mould(0mm,90um))
+  |> skin((20mm,@zero),(170mm,@back),(320mm,@zero))
+  |> datum(ribHalf) |> color(#94431C)
+part rearInlay = extrude(ribHalf+2.64mm,ribHalf+2.94mm,@mould(edgeLine,155um))
+  |> field = cutPrism(18mm,21mm,@mould(edgeLine+inlayWidth,260um))
+  |> skin((20mm,@zero),(170mm,@back),(320mm,@zero))
+  |> color(#2D160D)
+group reverse {
+  members mapleBack rearInlay
+  rotate 90deg 0deg 180deg
+}
+
+// The two feet land directly on the arched plate. Openwork under the crown.
+profile bridgePlan = [
+  (-24mm,-52.4mm),
+  cubic((-9mm,-59mm),(9mm,-59mm),(24mm,-52.4mm),45um),
+  (21mm,-45.5mm),cubic((14mm,-46mm),(14mm,-40mm),(20mm,-40.5mm),50um),
+  (17mm,-36mm),(18mm,-31.8mm),(22mm,-30.8mm),(22mm,-28.3mm),
+  (12mm,-29.6mm),(12mm,-32.1mm),(14mm,-33mm),
+  cubic((11mm,-40.3mm),(-11mm,-40.3mm),(-14mm,-33mm),75um),
+  (-12mm,-32.1mm),(-12mm,-29.6mm),(-22mm,-28.3mm),(-22mm,-30.8mm),
+  (-18mm,-31.8mm),(-17mm,-36mm),(-20mm,-40.5mm),
+  cubic((-14mm,-40mm),(-14mm,-46mm),(-21mm,-45.5mm),50um)]
+profile heart = [(0mm,-49mm),cubic((3mm,-54mm),(11mm,-50mm),(5mm,-46mm),60um),
+  (0mm,-42mm),(-5mm,-46mm),cubic((-11mm,-50mm),(-3mm,-54mm),(0mm,-49mm),60um)]
+part mapleBridge = extrude(stringStop-3mm,stringStop+3mm,@bridgePlan)
+  |> throat = cutPrism(135mm,143mm,@heart)
+  |> eyeL = cutCylinder(135mm,143mm,-11.8mm,-46.8mm,5.1mm)
+  |> eyeR = cutCylinder(135mm,143mm,11.8mm,-46.8mm,5.1mm)
+  |> color(#D99654)
+part bridgeCrest = rail(1mm,(-20.5mm,-53.9mm,139mm),(-9mm,-58.2mm,139mm),(9mm,-58.2mm,139mm),(20.5mm,-53.9mm,139mm))
+  |> color(#884019)
+group bridgeLocal {
+  members mapleBridge bridgeCrest
+  at 0mm 56mm -139mm
+}
+group leaningBridge {
+  members bridgeLocal
+  rotate 7deg 0deg 0deg
+  at 0mm -56mm 139mm
+}
+
+// End block, button and slant-cut ebony tail. A little bone tie sits near the tip.
+part saddle = loft((15mm,24mm,11mm),(22mm,31mm,16mm),(26mm,36mm,24mm),(26mm,37mm,26mm))
+  |> crown(72,72) |> fair(yes) |> color(#392115)
+part endButton = revolve(solid,mm,(4.3,0),(5.4,1),(5.4,3),(4.1,4),(3.4,4.3),(3.4,10),(5.3,13),(5.3,16))
+  |> at(0mm,-4mm,0mm) |> color(#161316)
+profile tailShape = [
+  (-3.8mm,0mm),(-1.9mm,0mm),(0mm,2.1mm),(1.9mm,0mm),(3.8mm,0mm),
+  cubic((9mm,0mm),(6.1mm,14.5mm),(11mm,30mm),60um),
+  cubic((15mm,48mm),(23mm,59mm),(21.5mm,85mm),70um),
+  cubic((15mm,84.5mm),(12mm,78mm),(4mm,79mm),55um),
+  cubic((-0.5mm,75mm),(-8mm,78mm),(-14.8mm,71mm),55um),
+  (-21.4mm,74mm),cubic((-22mm,59mm),(-15mm,48mm),(-11mm,30mm),70um),
+  cubic((-6.1mm,14.5mm),(-9mm,0mm),(-3.8mm,0mm),60um)]
+profile tailCurve = [(-23mm,0mm),(0mm,6mm),(23mm,0mm)]
+profile flatTail = [(-23mm,0mm),(0mm,0mm),(23mm,0mm)]
+part tail = extrude(0mm,4.8mm,@tailShape)
+  |> skin((0mm,@flatTail),(88mm,@tailCurve))
+  |> one = cutCylinder(-1mm,6mm,-17.8mm,64mm,2.15mm)
+  |> two = cutCylinder(-1mm,6mm,-10.65mm,64.5mm,2.05mm)
+  |> three = cutCylinder(-1mm,6mm,-3.55mm,66.5mm,1.9mm)
+  |> four = cutCylinder(-1mm,6mm,3.55mm,69mm,1.9mm)
+  |> five = cutCylinder(-1mm,6mm,10.65mm,71.5mm,1.9mm)
+  |> six = cutCylinder(-1mm,6mm,17.8mm,75.2mm,1.8mm)
+  |> color(#161418)
+part tie = spline(1.55mm,(-4mm,9mm,4.8mm),(0mm,8.5mm,5.1mm),(4mm,9mm,4.8mm)) |> color(#FFCA70)
+group tailpiece {
+  members tail tie
+  rotate 100deg 0deg 0deg
+  at 0mm -20.8mm 0.833512mm
+}
+part cordLeft = spline(2mm,(-4mm,-25mm,10mm),(-5mm,-15mm,8mm),(-3mm,-6mm,8mm)) |> color(#281B18)
+part cordRight = spline(2mm,(4mm,-25mm,10mm),(5mm,-15mm,8mm),(3mm,-6mm,8mm)) |> color(#281B18)
+
+// A rounded D-section opens out into the full-depth heel at the shoulder.
+profile grip(w,f,b) = [
+  (-w+2mm,f),(w-2mm,f),(w,f+0.55mm),(w,f+4mm),
+  (w-1mm,b-10mm),(w-5mm,b-3mm),(6mm,b),(-6mm,b),
+  (5mm-w,b-3mm),(1mm-w,b-10mm),(-w,f+4mm),(-w,f+0.55mm)]
+part neck = loft(
+  (289mm,@grip(16.5mm,-32.8mm,-7mm)),
+  (305mm,@grip(19.9mm,-35.5mm,15.7mm)),
+  (311mm,@grip(20.6mm,-35.2mm,18mm)),
+  (319mm,@grip(20mm,-34.8mm,13.5mm)),
+  (330mm,@grip(19.4mm,-34.2mm,-3mm)),
+  (348mm,@grip(18.8mm,-33.25mm,-10.5mm)),
+  (430mm,@grip(16mm,-28.94mm,-9mm)),
+  (458mm,@grip(15mm,-27.5mm,-6mm)),
+  (472mm,@grip(15.1mm,-26.8mm,0mm)),
+  (478mm,@grip(15.3mm,-26.3mm,1.5mm)))
+  |> spline(yes) |> color(#8D431D)
+profile boardShape = [
+  (-22.7mm,18.5mm),
+  cubic((-19mm,18.5mm),(-16.7mm,17.9mm),(-12.8mm,14mm),60um),
+  cubic((-8mm,15.5mm),(-6.7mm,10.7mm),(-1mm,10mm),60um),
+  cubic((3mm,11mm),(5mm,7mm),(8.3mm,8mm),60um),
+  cubic((12mm,4.6mm),(14mm,4mm),(16mm,5.4mm),60um),
+  cubic((18mm,3mm),(19.5mm,0.7mm),(22.7mm,0mm),60um),
+  (14.95mm,252mm),(-14.95mm,252mm)]
+profile boardToe = [(-24mm,0mm),(0mm,8.1mm),(24mm,0mm)]
+profile boardTop = [(-24mm,-3mm),(0mm,7mm),(24mm,-3mm)]
+part board = extrude(0mm,5.1mm,@boardShape)
+  |> skin((0mm,@boardToe),(252mm,@boardTop)) |> datum(0mm)
+  |> color(#161519)
+group fingerboard {
+  members board
+  rotate 87deg 0deg 0deg
+  at 0mm -39.6mm 219.6mm
+}
+part nut = box(30.2mm,10.4mm,4.2mm) |> round(1.2mm)
+  |> at(0mm,-30.6mm,471.2mm) |> color(#292427)
+
+// Open peg cheeks. Positive Y rake moves the upper rank behind the lower.
+profile cheek(x,y,deep) = [
+  (x-4mm,y+0.35mm),(x-3.45mm,y),(x-0.55mm,y),(x,y+0.55mm),
+  (x,y+deep-1mm),(x-1mm,y+deep),(x-3mm,y+deep),(x-4mm,y+deep-1mm)]
+component Cheek(ink) {
+  wall = loft(
+    (471mm,@cheek(15.25mm,-32.5mm,33mm)),
+    (485mm,@cheek(15mm,-31mm,30.5mm)),
+    (573mm,@cheek(12.7mm,-13.6mm,26mm)),
+    (644mm,@cheek(10.6mm,1mm,24.8mm)),
+    (654mm,@cheek(10.7mm,2mm,27mm)))
+    |> fair(yes) |> color(ink)
+  bead = spline(1.55mm,(13.12mm,-31.4mm,483mm),(8.52mm,1.7mm,651mm)) |> color(#492213)
+  stripe = spline(0.68mm,(13.18mm,-32.15mm,483mm),(8.58mm,0.95mm,651mm)) |> color(#CA8449)
+  edge = spline(0.9mm,(14.6mm,-31.2mm,483mm),(10.06mm,1.95mm,651mm)) |> color(#B8723E)
+}
+instances highSide = Cheek(#8A4725) at (0mm,0mm,0mm)
+instances lowSide = Cheek(#8A4725) at (0mm,0mm,0mm)
+group otherSide {
+  members lowSide
+  mirror yes
+}
+part pegHeel = box(28mm,28mm,5mm) |> round(1mm) |> at(0mm,-13mm,474mm) |> color(#663419)
+part rankDivider = box(25.7mm,27mm,5mm) |> round(0.8mm)
+  |> at(0mm,-0.5mm,571.9mm) |> color(#5A270D)
+part rankLip = box(25.8mm,3mm,2.4mm) |> round(0.55mm)
+  |> at(0mm,-14.2mm,574.5mm) |> color(#9A4E25)
+part pegCrown = box(21.7mm,27mm,5.2mm) |> round(1mm)
+  |> at(0mm,15.2mm,647.4mm) |> color(#673319)
+// A pierced rear web is visible in the gaps between the lower barrels.
+profile light(z,w) = rounded(0mm,z,w,7.7mm,3.7mm,100um)
+part pegLiner = extrude(0mm,3mm,(-12.25mm,0mm),(12.25mm,0mm),(9.8mm,96mm),(-9.8mm,96mm))
+  |> lowerLight = cutPrism(-1mm,4mm,@light(17mm,13.1mm))
+  |> secondLight = cutPrism(-1mm,4mm,@light(32mm,13.3mm))
+  |> thirdLight = cutPrism(-1mm,4mm,@light(47mm,13.7mm))
+  |> fourthLight = cutPrism(-1mm,4mm,@light(62mm,13.3mm))
+  |> fifthLight = cutPrism(-1mm,4mm,@light(77mm,12.6mm))
+  |> topLight = cutPrism(-1mm,4mm,@light(89mm,14.2mm))
+  |> color(#2D160D)
+group web {
+  members pegLiner
+  rotate 82deg 0deg 0deg
+  at 0mm -1mm 477mm
+}
+
+// The spindle, turned bead and flattened paddle are common to both ranks.
+component Peg(length,wood) {
+  arbor = revolve(solid,mm,(1.75,0),(2.65,0.75),(2.65,3.8),(3.3,4.5),(3.85,length-3mm),
+    (4.45,length-2.7mm),(4.45,length-2mm),(4.1,length-1.8mm),(4.1,length-1.1mm),
+    (4.7,length-0.85mm),(4.7,length),(4.1,length+0.4mm),(3.8,length+2.1mm))
+    |> color(#AD622C)
+  band = cylinder(9.65mm,0.95mm) |> at(0mm,0mm,length-1.5mm) |> color(#733214)
+  lip = cylinder(9.3mm,0.5mm) |> at(0mm,0mm,length-2.85mm) |> color(#DD8741)
+  paddle = loft((8.4mm,7.9mm,0mm),(9.7mm,7.4mm,3.4mm),(10.9mm,7mm,7.2mm),
+    (15.9mm,7.6mm,11mm),(19.25mm,8mm,15.4mm),(18.6mm,7.4mm,19.1mm),
+    (15.9mm,6mm,21.2mm),(10.7mm,3.8mm,22.4mm),(4.5mm,2mm,22.96mm))
+    |> fair(yes) |> at(0mm,0mm,length) |> color(wood)
+}
+instances discant = Peg(41.9mm,#F9AC44) at {
+  third:(-531mm,-9.1mm,-16.3mm), first:(-561mm,-3.2mm,-16.3mm)}
+instances upperRight = Peg(35.4mm,#F6A542) at {
+  sixth:(-594.5mm,3.2mm,-13.8mm), fourth:(-618.3mm,8mm,-13.8mm), second:(-641.2mm,12.6mm,-13.8mm)}
+group starboardPegs {
+  members discant upperRight
+  rotate 0deg 90deg 0deg
+}
+instances profilePeg = Peg(43mm,#E18A2B) at (0mm,0mm,-16.4mm)
+group lowPeg {
+  members profilePeg
+  rotate 0deg 90deg 0deg
+}
+group edgeOn {
+  members lowPeg
+  rotate 90deg 0deg 0deg
+  at 0mm -15mm 501.7mm
+}
+instances basses = Peg(42.1mm,#F9A33A) at {
+  sixth:(487.6mm,-17.6mm,-16.5mm), fourth:(516.3mm,-12mm,-16.5mm), second:(546.6mm,-6mm,-16.5mm)}
+instances upperLeft = Peg(35.5mm,#FFB054) at {
+  fifth:(582.2mm,0.9mm,-13.8mm), third:(606.8mm,5.8mm,-13.8mm), first:(631mm,10.7mm,-13.8mm)}
+group portPegs {
+  members basses upperLeft
+  rotate 0deg -90deg 0deg
+}
+
+// Open acanthus carving between the two upper cheeks.
+part vine = rail(2.8mm,(0mm,-13mm,577mm),(1.5mm,-11mm,590mm),(-11mm,-8mm,599mm),(-5mm,-6mm,610mm),
+  (-2mm,-5mm,615.5mm),(6.6mm,-2mm,622mm),(5mm,-1mm,633mm),
+  (4.2mm,-0.5mm,638.5mm),(-5mm,0.5mm,640.5mm),(-5.5mm,0.7mm,636mm))
+  |> color(#AC6035)
+part volute = rail(2.1mm,(-5mm,-6.4mm,609mm),(-2mm,-6mm,616mm),(7mm,-6mm,615mm),
+  (7mm,-6.7mm,608mm),(7mm,-7.4mm,601mm),(-0.5mm,-7.7mm,601mm),(-0.5mm,-7.5mm,607mm))
+  |> color(#A35B2B)
+part unfurl = spline(2.2mm,(-4.7mm,-5.4mm,611mm),(-1mm,-4mm,618mm),(3mm,-3mm,620mm),(8.6mm,-3.4mm,619mm))
+  |> color(#B16A37)
+part highLeaf = spline(2.1mm,(3mm,-2.8mm,625.4mm),(-0.1mm,-2.2mm,629mm),(-4.4mm,-1.1mm,630mm),(-8mm,-1mm,632mm))
+  |> color(#A2542C)
+part curl = rail(1.9mm,(-5.5mm,0.7mm,636mm),(-6.1mm,0.1mm,631mm),(-1.8mm,0mm,630mm),(0.3mm,-0.5mm,634mm))
+  |> color(#B26A3C)
+part stalkR = spline(2.65mm,(0mm,-12mm,582mm),(1mm,-10.8mm,590mm),(4mm,-9.8mm,596mm),(9mm,-9mm,595mm))
+  |> color(#A65522)
+component Leaf(ink) {
+  leaf = rail(2.4mm,(0mm,-12mm,583mm),(3.3mm,-11.4mm,591.2mm),(6.2mm,-10.3mm,593.5mm),(9.4mm,-10.3mm,590mm))
+    |> color(ink)
+  root = spline(2.1mm,(0mm,-13mm,580mm),(3mm,-12.3mm,583mm),(6.4mm,-12.1mm,584mm),(9.6mm,-12mm,582mm))
+    |> color(ink)
+  bud = loft((2mm,2mm,0mm),(4.2mm,3.8mm,2.1mm),(3mm,3mm,4mm),(1mm,1mm,6mm))
+    |> at(3mm,-13mm,576mm) |> color(#C5793A)
+}
+instances vineR = Leaf(#AE5923) at (0mm,0mm,0mm)
+instances vineL = Leaf(#AE5923) at (0mm,0mm,0mm)
+group reflectLeaves {
+  members vineL
+  mirror yes
+}
+// Tapered lobes between the piercing and the central cockle-shell.
+profile curlTip = [
+  (-6mm,35mm),cubic((2mm,39mm),(3mm,44mm),(9mm,44mm),50um),
+  cubic((4mm,48mm),(-2mm,42mm),(-6mm,35mm),50um)]
+profile lowTip = [
+  (-0.4mm,11mm),cubic((4mm,17mm),(3mm,23mm),(9mm,21mm),50um),
+  cubic((2.7mm,27mm),(-0.5mm,20mm),(-0.4mm,11mm),50um)]
+profile topTip = [
+  (1.1mm,49mm),cubic((-2mm,51mm),(-1mm,57mm),(-8.8mm,57mm),50um),
+  cubic((-6.5mm,52mm),(-5mm,52mm),(1.1mm,49mm),50um)]
+part acanthus = extrude(0mm,2.15mm,@curlTip) |> color(#AC6134)
+part acanthusLow = extrude(0mm,2.25mm,@lowTip) |> color(#C27D42)
+part acanthusTop = extrude(0mm,2.3mm,@topTip) |> color(#AE632F)
+group flower {
+  members acanthus acanthusLow acanthusTop
+  at 0mm -12.35mm 574.8mm
+  rotate 79deg 0deg 0deg
+}
+
+// Carved scroll rolls forward from the end of the pegbox. Side bosses
+// and successive rounded turns give a legible spiral from either side.
+profile throat = [
+  (1mm,649mm),(27mm,649mm),
+  cubic((25mm,663mm),(25mm,677mm),(23mm,692mm),85um),
+  cubic((21.5mm,705mm),(14mm,710mm),(4mm,710mm),75um),
+  cubic((-7mm,710mm),(-16mm,704mm),(-16mm,692mm),75um),
+  cubic((-16mm,679mm),(-11mm,676mm),(-4mm,672mm),75um),
+  cubic((5mm,667mm),(5mm,660mm),(1mm,649mm),75um)]
+part scroll = extrude(-10.8mm,10.8mm,@throat) |> fitRoll(1.1mm,4.2mm,75um) |> color(#7B361B)
+group crownBlock {
+  members scroll
+  rotate 90deg 0deg 90deg
+}
+component Carving(ink) {
+  disc = revolve(solid,mm,(17.3,0),(18.5,0.8),(18.5,2.2),(17.6,3.5),(16.8,3.7),
+    (16.6,4.2),(15.5,4.55),(13,4.62),(11,4),(9,3.5),(6.8,4.1),(5.7,5.8),(5,6.55),
+    (3.5,6.6),(2.6,6),(1,5.9)) |> color(ink)
+  turn = spline(2.7mm,(14mm,2.5mm,3.4mm),(9mm,-9mm,4.2mm),(-2mm,-13.5mm,4.6mm),
+    (-12mm,-6mm,4.2mm),(-11mm,5mm,4.1mm),(-2mm,10.5mm,4.2mm),(6mm,7mm,4mm),
+    (7mm,-0.2mm,4.5mm),(4mm,-4mm,5.3mm)) |> color(#AC5D29)
+}
+instances scrollRight = Carving(#713619) at (0mm,0mm,10mm)
+group scrollR {
+  members scrollRight
+  rotate 90deg 0deg 90deg
+  at 0mm 4mm 691mm
+}
+instances scrollLeft = Carving(#713619) at (0mm,0mm,10mm)
+group scrollL {
+  members scrollLeft
+  rotate 90deg 0deg 90deg
+  at 0mm 4mm 691mm
+}
+group mirrorScroll {
+  members scrollL
+  mirror yes
+}
+part lip = spline(2.5mm,(-11mm,-11.9mm,681mm),(-6mm,-14.1mm,681mm),(0mm,-14.6mm,681mm),
+  (6mm,-14.1mm,681mm),(11mm,-11.9mm,681mm)) |> color(#A7541A)
+part lowLip = spline(1.4mm,(-11mm,-11mm,678.6mm),(0mm,-12.6mm,678.6mm),(11mm,-11mm,678.6mm))
+  |> color(#8A4324)
+part spine = spline(2.7mm,(0mm,1.7mm,652mm),(0mm,1.7mm,662mm),(0mm,-4.3mm,672mm),(0mm,-12mm,679mm))
+  |> color(#9C5027)
+part ridge = spline(2.4mm,(0mm,-14mm,681mm),(0mm,-16.1mm,690mm),(0mm,-14.7mm,699mm),(0mm,-8.7mm,706mm),(0mm,0mm,708.5mm))
+  |> color(#9C5027)
+component Frond(ink) {
+  stem = rail(2.3mm,(0mm,1.6mm,652mm),(10mm,4mm,657mm),(13mm,-2mm,671mm),(11mm,-13mm,681mm))
+    |> color(ink)
+  scrollLeaf = rail(2.35mm,(1mm,1.5mm,658mm),(9mm,3mm,664mm),(10mm,-5mm,673mm),(3mm,-9.5mm,677mm))
+    |> color(#A25929)
+  bead = spline(1.9mm,(7mm,-14mm,681mm),(7mm,-16mm,690mm),(7mm,-14.6mm,699mm),(7mm,-8.5mm,706mm),(7mm,0mm,708.5mm))
+    |> color(#9C5027)
+}
+instances rightCarve = Frond(#66311B) at (0mm,0mm,0mm)
+instances leftCarve = Frond(#66311B) at (0mm,0mm,0mm)
+group oppositeCarving {
+  members leftCarve
+  mirror yes
+}
+
+// Wound gut strings. Separate lengths give a clean break over the bridge
+// and another over the nut. The sixth string has the red silk winding.
+component String(d,xT,yT,zT,xB,yB,xN,xP,yP,zP,ink,silk) {
+  knot = spline(d+0.87mm,(xT,yT+1.65mm,zT-0.55mm),(xT,yT-0.8mm,zT)) |> color(silk)
+  tieEnd = spline(d+0.26mm,(xT,yT-0.65mm,zT),((xT+xB)/2,(yT+yB)/2-0.325mm,(zT+stringStop)/2)) |> color(silk)
+  afterlength = spline(d,((xT+xB)/2,(yT+yB)/2-0.325mm,(zT+stringStop)/2),(xB,yB,stringStop)) |> color(ink)
+  sounding = spline(d,(xB,yB,stringStop),(xN,-35.96mm,473.6mm)) |> color(ink)
+  leader = spline(d,(xN,-35.96mm,473.6mm),(xP,yP,zP)) |> color(ink)
+}
+instances stringBass = String(1.08mm,-17.8mm,-37.56mm,62.87mm,-19.2mm,-54.53mm,-11.65mm,-4.2mm,-20.8mm,487.6mm,#988574,#C6174A) at (0mm,0mm,0mm)
+instances stringFive = String(1mm,-10.65mm,-38.45mm,63.22mm,-11.52mm,-56.55mm,-6.99mm,-1.9mm,-18.2mm,501.7mm,#47332A,#708069) at (0mm,0mm,0mm)
+instances stringFour = String(0.94mm,-3.55mm,-39.25mm,65.11mm,-3.84mm,-57.56mm,-2.33mm,-1mm,-15.2mm,516.3mm,#D3A04D,#BA852F) at (0mm,0mm,0mm)
+instances stringThree = String(0.88mm,3.55mm,-39.8mm,67.54mm,3.84mm,-57.56mm,2.33mm,1.2mm,-12.3mm,531mm,#D8A858,#B78F4D) at (0mm,0mm,0mm)
+instances stringTwo = String(0.79mm,10.65mm,-39.92mm,70.08mm,11.52mm,-56.55mm,6.99mm,2.35mm,-9.2mm,546.6mm,#CDA469,#BA9056) at (0mm,0mm,0mm)
+instances stringOne = String(0.73mm,17.8mm,-39.63mm,73.88mm,19.2mm,-54.53mm,11.65mm,4.35mm,-6.4mm,561mm,#EAD2A4,#DBBA7A) at (0mm,0mm,0mm)
+component Wrap(ink) {
+  wound = helix(1.4mm,3.8mm,7.2mm,4) |> color(ink)
+}
+instances lowWrap = Wrap(#C50B19) at (-487.6mm,-17.6mm,-5.2mm)
+part silkCore = revolve(mm,(3.2,0),(3.86,0),(3.86,8.7),(3.2,8.7))
+  |> at(-487.6mm,-17.6mm,-5.65mm) |> color(#A60B14)
+instances greyWrap = Wrap(#302322) at (-501.7mm,-15mm,-3.2mm)
+instances gutWraps = Wrap(#F6CB78) at {
+  four:(-516.3mm,-12mm,-5mm), three:(-531mm,-9.1mm,-3mm),
+  two:(-546.6mm,-6mm,-2mm), one:(-561mm,-3.2mm,-1mm)}
+group pegWindings {
+  members lowWrap greyWrap gutWraps silkCore
+  rotate 0deg 90deg 0deg
+}
+
+finish standard = surface(7,38,45) on *
+finish tableVarnish = surface(21,36,55) |> gradient(z,#512005,#A74B10) |> coat(12) on #924319
+finish mapleReverse = surface(60,50,50) |> gradient(z,#080503,#C45516) on #94431C
+finish sideVarnish = surface(15,36,42) |> gradient(z,#562309,#88380B) |> coat(15) on #753411
+finish ebony = surface(39,56,40) on #161418 #161519 #161316 #292427
+finish darkLining = surface(67,50,44) on #2D160D #492213
+finish maple = surface(3,54,52) on #D99654
+finish pegs = surface(0,43,54) |> gradient(z,#DB7721,#FFC471) |> coat(24) on #F9AC44 #F6A542 #F9A33A #FFB054 #E18A2B
+finish scrollwork = surface(12,38,48) |> coat(20) on #7B361B #713619 #A7541A #9C5027 #8A4324 #8A4725 #8D431D
+finish strings = surface(42,42,72) on #988574 #47332A #D3A04D #D8A858 #CDA469 #EAD2A4

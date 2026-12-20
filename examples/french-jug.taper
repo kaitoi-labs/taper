@@ -1,0 +1,433 @@
+// Wheel-thrown jug. Z in millimetres. The pulled strap runs towards -X.
+design AshGlazeJug
+
+param footRadius = 40.5mm
+param lowerJoin = 66mm
+param bellyRadius = 64.6mm
+param shoulderJoin = 178.2mm
+param neckRadius = 38.45mm
+param collarJoin = 230mm
+param lipRadius = 49mm
+param lipHeight = 267mm
+
+// Slightly out of round, with shallow undulations along the throwing lines.
+// x follows the drift of the centre. a and b control unevenness at each height.
+profile clay(r,x,a,b) = [
+ (x+cosTurn(r+sinTurn(0.19mm,3*i,112)+cosTurn(a,5*i,112)+sinTurn(b,11*i,112)+cosTurn(b,23*i,112)+sinTurn(a/2,31*i,112),i,112),
+    sinTurn(r+sinTurn(0.19mm,3*i,112)+cosTurn(a,5*i,112)+sinTurn(b,11*i,112)+cosTurn(b,23*i,112)+sinTurn(a/2,31*i,112),i,112)) for i in range(112)]
+profile heelEdge = @clay(56.1mm,0mm,0.16mm,-0.06mm)
+profile heelInside = @clay(49.2mm,0mm,0.07mm,0mm)
+profile shoulderEdge = @clay(43.4mm,-2.8mm,0.22mm,-0.08mm)
+profile shoulderInside = @clay(35.7mm,-2.8mm,0.1mm,0mm)
+profile collarEdge = @clay(44.1mm,-6.4mm,-0.2mm,0.12mm)
+profile collarInside = @clay(36.9mm,-6.4mm,0.2mm,0mm)
+
+// Each course returns inside. Shared inner and outer rings keep the
+// adjoining courses continuous as the colour of the clay changes.
+part pediment = loft(
+ (0mm,   @clay(footRadius-2.95mm,0mm,0.46mm,-0.18mm)),
+ (0.6mm, @clay(footRadius-1.8mm,0mm,0.58mm,-0.27mm)),
+ (1.8mm, @clay(footRadius-0.75mm,0mm,0.45mm,-0.17mm)),
+ (4.4mm, @clay(footRadius,0mm,0.39mm,-0.12mm)),
+ (7.9mm, @clay(footRadius-0.55mm,0mm,0.22mm,-0.12mm)),
+ (10mm,  @clay(39.4mm,0mm,0.25mm,0.08mm)),
+ (11mm,  @clay(39.35mm,0mm,0.13mm,0.04mm)),
+ (12mm,  @clay(39.03mm,0mm,0.14mm,0.12mm)),
+ (13mm,  @clay(39mm,0mm,0.2mm,0.18mm)),
+ (16.5mm,@clay(38.4mm,0mm,-0.11mm,0.12mm)),
+ (23mm,  @clay(36.6mm,0mm,0.1mm,-0.1mm)),
+ (29.6mm,@clay(35mm,0mm,0.32mm,0.08mm)),
+ (33mm,  @clay(34.4mm,0mm,0.25mm,0.13mm)),
+ (36mm,  @clay(34.84mm,0mm,0.16mm,-0.04mm)),
+ (40mm,  @clay(36.85mm,0mm,-0.09mm,-0.13mm)),
+ (47mm,  @clay(42.42mm,0mm,-0.22mm,0.08mm)),
+ (55mm,  @clay(48.72mm,0mm,0.08mm,0.13mm)),
+ (61mm,  @clay(53.03mm,0mm,0.19mm,-0.06mm)),
+ (64mm,  @clay(54.91mm,0mm,0.21mm,-0.09mm)),
+ (lowerJoin,@heelEdge),
+ (lowerJoin,@heelInside),
+ (58mm,  @clay(43.6mm,0mm,0.1mm,0mm)),
+ (45mm,  @clay(32.9mm,0mm,-0.14mm,0mm)),
+ (38mm,  @clay(28.2mm,0mm,0.05mm,0mm)),
+ (31mm,  @clay(26.2mm,0mm,0.1mm,0mm)),
+ (18mm,  @clay(25.2mm,0mm,0.2mm,0mm)),
+ (13mm,  @clay(23.4mm,0mm,0.1mm,0mm)),
+ (11mm,  @clay(18mm,0mm,0.12mm,0mm)))
+ |> fair(yes) |> color(#B09A70)
+
+part belly = loft(
+ (lowerJoin,@heelEdge),
+ (68mm,  @clay(57.28mm,0mm,0.11mm,-0.03mm)),
+ (72mm,  @clay(59.2mm,0mm,-0.16mm,0.09mm)),
+ (78mm,  @clay(61.25mm,0mm,-0.18mm,0.03mm)),
+ (84mm,  @clay(62.66mm,0mm,-0.09mm,-0.08mm)),
+ (90mm,  @clay(63.65mm,0mm,0.12mm,0.09mm)),
+ (96mm,  @clay(64.15mm,0mm,0.2mm,-0.06mm)),
+ (102mm, @clay(64.4mm,0mm,0.14mm,-0.1mm)),
+ (108mm, @clay(bellyRadius,0mm,-0.1mm,0.09mm)),
+ (114mm, @clay(bellyRadius-0.1mm,0mm,0.13mm,-0.12mm)),
+ (120mm, @clay(64.32mm,0mm,0.02mm,0.06mm)),
+ (126mm, @clay(63.95mm,0mm,-0.17mm,0.09mm)),
+ (132mm, @clay(63.32mm,0mm,-0.21mm,0.02mm)),
+ (138mm, @clay(62.38mm,0mm,0.09mm,-0.12mm)),
+ (144mm, @clay(61.15mm,0mm,0.14mm,0.02mm)),
+ (150mm, @clay(59.6mm,0mm,0.06mm,0.12mm)),
+ (156mm, @clay(57.48mm,0mm,-0.1mm,-0.05mm)),
+ (160mm, @clay(55.7mm,0mm,0.17mm,-0.07mm)),
+ (163mm, @clay(53.88mm,0mm,0.19mm,0.11mm)),
+ (164.2mm,@clay(53.13mm,0mm,-0.09mm,0.16mm)),
+ (164.95mm,@clay(52.77mm,-0.1mm,-0.1mm,0.16mm)),
+ (165.38mm,@clay(51.88mm,-0.15mm,-0.08mm,0.11mm)),
+ (165.9mm,@clay(51.65mm,-0.24mm,-0.01mm,0.05mm)),
+ (168mm, @clay(50.2mm,-0.7mm,0.18mm,-0.1mm)),
+ (173mm, @clay(46mm,-1.9mm,0.19mm,-0.15mm)),
+ (176mm, @clay(44.1mm,-2.5mm,0.12mm,-0.08mm)),
+ (177.45mm,@clay(43.9mm,-2.75mm,0.18mm,-0.02mm)),
+ (shoulderJoin,@shoulderEdge),
+ (shoulderJoin,@shoulderInside),
+ (173mm,@clay(37.6mm,-1.9mm,0.2mm,0mm)),
+ (164mm,@clay(44.5mm,0mm,0.1mm,0mm)),
+ (155mm,@clay(50.4mm,0mm,0.07mm,0mm)),
+ (139mm,@clay(55.1mm,0mm,0.16mm,0mm)),
+ (122mm,@clay(57mm,0mm,-0.18mm,0mm)),
+ (106mm,@clay(57.3mm,0mm,-0.14mm,0mm)),
+ (90mm,@clay(56.35mm,0mm,0.12mm,0mm)),
+ (78mm,@clay(53.9mm,0mm,0.07mm,0mm)),
+ (lowerJoin,@heelInside))
+ |> fair(yes) |> color(#80744E)
+
+part throat = loft(
+ (shoulderJoin,@shoulderEdge),
+ (178.9mm,@clay(43.62mm,-2.96mm,0.24mm,-0.1mm)),
+ (181mm,@clay(42.6mm,-3.5mm,0.32mm,0.08mm)),
+ (186mm,@clay(40.25mm,-4.3mm,0.34mm,0.18mm)),
+ (192mm,@clay(38.84mm,-4.8mm,0.28mm,-0.03mm)),
+ (197mm,@clay(neckRadius,-5.1mm,0.18mm,-0.09mm)),
+ (204mm,@clay(39.02mm,-5.2mm,-0.06mm,0.1mm)),
+ (210mm,@clay(40.07mm,-5.6mm,-0.26mm,0.14mm)),
+ (216mm,@clay(41mm,-5.92mm,-0.19mm,-0.12mm)),
+ (223mm,@clay(42.7mm,-6.2mm,0.23mm,0.08mm)),
+ (228.6mm,@clay(44.15mm,-6.36mm,-0.1mm,0.09mm)),
+ (229.45mm,@clay(44.35mm,-6.4mm,-0.18mm,0.06mm)),
+ (collarJoin,@collarEdge),
+ (collarJoin,@collarInside),
+ (220mm,@clay(33.9mm,-6.18mm,0.12mm,0mm)),
+ (208mm,@clay(32.4mm,-5.3mm,0.15mm,0mm)),
+ (197mm,@clay(31.2mm,-5.1mm,0.14mm,0mm)),
+ (188mm,@clay(32.05mm,-4.5mm,0.1mm,0mm)),
+ (shoulderJoin,@shoulderInside))
+ |> fair(yes) |> color(#646B50)
+
+// The lip is thicker and not quite concentric with the inside.
+profile eroded(r,x,w) = [
+ (x+cosTurn(r+sinTurn(0.28mm,3*i,112)-cosTurn(0.55mm,5*i,112)+sinTurn(0.29mm,11*i,112)+cosTurn(0.3mm,23*i,112)-raisedCos(w,i-86,112,128)-raisedCos(w,i-107,112,110)-raisedCos(w/2,i-74,112,96)-raisedCos(w/2,i-27,112,117),i,112),
+    sinTurn(r+sinTurn(0.28mm,3*i,112)-cosTurn(0.55mm,5*i,112)+sinTurn(0.29mm,11*i,112)+cosTurn(0.3mm,23*i,112)-raisedCos(w,i-86,112,128)-raisedCos(w,i-107,112,110)-raisedCos(w/2,i-74,112,96)-raisedCos(w/2,i-27,112,117),i,112))
+ for i in range(112)]
+part mouth = loft(
+ (collarJoin,@collarEdge),
+ (230.55mm,@clay(44.61mm,-6.42mm,-0.23mm,0.04mm)),
+ (232.1mm,@clay(44.96mm,-6.5mm,-0.2mm,-0.06mm)),
+ (233.3mm,@clay(45.05mm,-6.6mm,-0.17mm,0.02mm)),
+ (234.1mm,@clay(44.87mm,-6.7mm,-0.1mm,0.1mm)),
+ (234.8mm,@clay(45.54mm,-6.78mm,-0.14mm,0.12mm)),
+ (236.5mm,@clay(45.94mm,-6.85mm,-0.08mm,0.11mm)),
+ (238mm,@clay(45.82mm,-6.95mm,-0.13mm,0.04mm)),
+ (238.8mm,@clay(45.44mm,-7mm,-0.14mm,-0.01mm)),
+ (239.8mm,@clay(46.18mm,-7.1mm,-0.14mm,-0.06mm)),
+ (241.3mm,@clay(46.52mm,-7.18mm,-0.21mm,-0.04mm)),
+ (242.6mm,@clay(46.29mm,-7.25mm,-0.22mm,0.03mm)),
+ (243.35mm,@clay(46.1mm,-7.3mm,-0.16mm,0.1mm)),
+ (244.2mm,@clay(46.69mm,-7.35mm,-0.14mm,0.08mm)),
+ (245.8mm,@clay(47.13mm,-7.42mm,-0.13mm,0.06mm)),
+ (247.25mm,@clay(46.95mm,-7.5mm,-0.13mm,-0.03mm)),
+ (248mm,@clay(46.6mm,-7.54mm,-0.1mm,-0.07mm)),
+ (249.1mm,@clay(47.32mm,-7.66mm,-0.09mm,-0.06mm)),
+ (250.55mm,@clay(47.66mm,-7.72mm,-0.08mm,0.01mm)),
+ (252.05mm,@clay(47.46mm,-7.86mm,-0.1mm,0.07mm)),
+ (252.8mm,@clay(47.04mm,-7.96mm,-0.14mm,0.15mm)),
+ (253.7mm,@clay(47.55mm,-8.1mm,-0.19mm,0.11mm)),
+ (255.4mm,@clay(48.03mm,-8.2mm,-0.24mm,0.02mm)),
+ (257mm,@clay(47.98mm,-8.3mm,-0.19mm,-0.09mm)),
+ (258mm,@clay(47.29mm,-8.4mm,-0.21mm,-0.12mm)),
+ (258.65mm,@clay(47.75mm,-8.54mm,-0.28mm,-0.08mm)),
+ (262mm,@clay(48.55mm,-8.78mm,-0.36mm,0.04mm)),
+ (265mm,@eroded(lipRadius-0.1mm,-9mm,0.34mm)),
+ (266.3mm,@eroded(lipRadius+0.27mm,-9.05mm,1.21mm)),
+ (lipHeight,@eroded(lipRadius-0.4mm,-9.03mm,2.3mm)),
+ (lipHeight,@clay(41.95mm,-8.15mm,0.5mm,0.23mm)),
+ (266.55mm,@clay(41.03mm,-8.04mm,0.36mm,0.12mm)),
+ (265.55mm,@clay(40.45mm,-8mm,0.32mm,0.13mm)),
+ (262.1mm,@clay(40.25mm,-8mm,0.28mm,0.12mm)),
+ (257mm,@clay(40.1mm,-7.95mm,0.25mm,0.04mm)),
+ (255.6mm,@clay(39.6mm,-7.85mm,0.19mm,0.12mm)),
+ (252.5mm,@clay(39.7mm,-7.8mm,0.2mm,0.08mm)),
+ (245mm,@clay(38.7mm,-7.15mm,0.16mm,0.07mm)),
+ (237mm,@clay(37.9mm,-6.84mm,0.12mm,0.12mm)),
+ (collarJoin,@collarInside))
+ |> fair(yes) |> color(#AD976F)
+
+finish sandstone = surface(0,83,53) |> ior(1.42) |> gradient(z,#B7A984,#90805D) on #B09A70
+finish ash = surface(0,61,48) |> ior(1.47) |> gradient(z,#90805D,#596758) |> coat(11) on #80744E
+finish moss = surface(0,58,48) |> ior(1.47) |> gradient(z,#596758,#535F47) |> coat(13) on #646B50
+finish ribGlaze = surface(0,72,60) |> ior(1.44) |> gradient(z,#626749,#AD9E7E) on #AD976F
+
+// Pulled strap with a broad, slightly hollowed outer face and spread roots.
+param reach = 89.2mm
+profile strap = [
+ (-10.9mm,-0.2mm),(-10.2mm,-3.2mm),(-8.2mm,-5.1mm),(-4.5mm,-6.26mm),
+ (-0.4mm,-6.7mm),(4.1mm,-6.52mm),(8.1mm,-5.65mm),(10.2mm,-3.55mm),
+ (10.9mm,-0.4mm),(10.45mm,2.7mm),(9.26mm,5.2mm),(7.6mm,6.47mm),
+ (5.15mm,6.92mm),(1.3mm,6.56mm),(-1.6mm,6.42mm),(-5.7mm,7.05mm),
+ (-8.46mm,6.24mm),(-10.18mm,4.34mm),(-10.77mm,2.3mm)]
+part handle = route(
+ (-59.4mm,0mm,140.6mm),(-81.2mm,0mm,146.7mm),(-reach,0mm,160.3mm),(-reach,0mm,187mm),
+ (-reach,0mm,210mm),(-80.6mm,0mm,238.6mm),(-50mm,0mm,235.9mm))
+ |> outline(@strap) |> guide(y) |> tip(23mm,15mm) |> color(#635F42)
+profile pad(x,r,d) = [(x+cosTurn(r,i,32),sinTurn(d,i,32)) for i in range(32)]
+part lowerThumb = loft(
+ (123mm,@pad(-62.9mm,1.2mm,3.5mm)),
+ (126mm,@pad(-63.36mm,2.1mm,8.2mm)),
+ (131mm,@pad(-63.24mm,3.34mm,11.65mm)),
+ (136mm,@pad(-63.75mm,5.65mm,13.2mm)),
+ (140mm,@pad(-64.4mm,6.9mm,13.45mm)),
+ (145mm,@pad(-64.1mm,6.76mm,12.3mm)),
+ (149mm,@pad(-63.4mm,6.51mm,9mm)),
+ (152mm,@pad(-65.6mm,2.51mm,4.1mm)))
+ |> fair(yes) |> color(#736F52)
+part upperThumb = loft(
+ (221.8mm,@pad(-48.3mm,1.4mm,4.6mm)),
+ (225mm,@pad(-51.45mm,4.1mm,9.3mm)),
+ (229mm,@pad(-55.7mm,7.45mm,11.7mm)),
+ (234.5mm,@pad(-61.5mm,12.75mm,12.4mm)),
+ (238.5mm,@pad(-63.76mm,14.71mm,13.23mm)),
+ (241.9mm,@pad(-64.73mm,15.56mm,13.9mm)),
+ (244.2mm,@pad(-64.83mm,15.74mm,13.25mm)),
+ (245.6mm,@pad(-65.2mm,14.5mm,11.2mm)),
+ (246.4mm,@pad(-68.4mm,7.15mm,5.17mm)))
+ |> fair(yes) |> color(#6B6348)
+finish firedStrap = surface(0,72,53) |> ior(1.46) |> gradient(z,#69684B,#4F4F3A) on #635F42
+finish pressedClay = surface(0,69,54) |> ior(1.45) on #736F52 #6B6348
+
+// Individual thumb impressions. The raised ridge rolls back into a low centre.
+profile dab(r) = [
+ (cosTurn(r+sinTurn(0.34mm,3*i,36)-cosTurn(0.19mm,5*i,36)+sinTurn(0.12mm,9*i,36),i,36),
+  sinTurn(r-0.47mm+sinTurn(0.34mm,3*i,36)-cosTurn(0.19mm,5*i,36)+sinTurn(0.12mm,9*i,36),i,36))
+ for i in range(36)]
+component Rosette(size,ink) {
+ disk = loft(
+  (0mm,@dab(size-0.8mm)),(1.2mm,@dab(size)),(2.7mm,@dab(size-0.31mm)),
+  (3.55mm,@dab(size-0.79mm)),(3.95mm,@dab(size-1.3mm)),
+  (3.95mm,@dab(size-1.76mm)),(3.74mm,@dab(size-2.49mm)),
+  (3.55mm,@dab(size-3.8mm)),(3.45mm,@dab(size-6mm))) |> fair(yes) |> color(ink)
+}
+profile thumb(r) = [
+ (cosTurn(r+sinTurn(0.47mm,2*i,36)+cosTurn(0.31mm,4*i,36)+sinTurn(0.17mm,7*i,36),i,36),
+  sinTurn(r-0.43mm+sinTurn(0.47mm,2*i,36)+cosTurn(0.31mm,4*i,36)+sinTurn(0.17mm,7*i,36),i,36))
+ for i in range(36)]
+component Worn(size,ink) {
+ disk = loft(
+  (0mm,@thumb(size-0.85mm)),(1.35mm,@thumb(size)),(2.72mm,@thumb(size-0.38mm)),
+  (3.5mm,@thumb(size-0.94mm)),(3.84mm,@thumb(size-1.36mm)),
+  (3.84mm,@thumb(size-1.86mm)),(3.68mm,@thumb(size-2.43mm)),
+  (3.5mm,@thumb(size-3.8mm)),(3.36mm,@thumb(size-5.5mm))) |> fair(yes) |> color(ink)
+}
+instances clayA = Rosette(10.4mm,#787355) at (0mm,0mm,0mm)
+instances clayB = Rosette(9.8mm,#817B5F) at (0mm,0mm,0mm)
+instances clayC = Worn(10.15mm,#746D51) at (0mm,0mm,0mm)
+instances clayD = Rosette(10.34mm,#767557) at (0mm,0mm,0mm)
+instances clayE = Worn(9.7mm,#716F56) at (0mm,0mm,0mm)
+group highA {
+ members clayA
+ rotate 81deg 0deg 29deg
+ at 29.2mm -52.5mm 134.6mm
+}
+group highB {
+ members clayB
+ rotate 79deg 0deg 105deg
+ at 57mm 15.27mm 140.1mm
+}
+group highC {
+ members clayC
+ rotate 81deg 0deg 176deg
+ at 4.19mm 60mm 134.5mm
+}
+group highD {
+ members clayD
+ rotate 80deg 0deg 241deg
+ at -52.25mm 28.95mm 137mm
+}
+group highE {
+ members clayE
+ rotate 78deg 0deg -37deg
+ at -35.14mm -46.62mm 141mm
+}
+instances clayF = Worn(10.15mm,#857B57) at (0mm,0mm,0mm)
+instances clayG = Rosette(9.9mm,#817651) at (0mm,0mm,0mm)
+instances clayH = Rosette(10.56mm,#837959) at (0mm,0mm,0mm)
+instances clayI = Rosette(10.15mm,#766C4F) at (0mm,0mm,0mm)
+instances clayJ = Worn(9.82mm,#7E7151) at (0mm,0mm,0mm)
+group lowF {
+ members clayF
+ rotate 93deg 0deg 70deg
+ at 57.66mm -20.98mm 98.1mm
+}
+group lowG {
+ members clayG
+ rotate 94deg 0deg 144deg
+ at 36.06mm 49.63mm 95.7mm
+}
+group lowH {
+ members clayH
+ rotate 93deg 0deg 216deg
+ at -36.16mm 49.77mm 99.6mm
+}
+group lowI {
+ members clayI
+ rotate 92deg 0deg 288deg
+ at -58.55mm -19.05mm 101mm
+}
+group lowJ {
+ members clayJ
+ rotate 94deg 0deg -3deg
+ at -3.21mm -61.28mm 97.6mm
+}
+
+instances clayK = Rosette(9.17mm,#616549) at (0mm,0mm,0mm)
+instances clayL = Worn(9.56mm,#7C7A57) at (0mm,0mm,0mm)
+instances clayM = Rosette(9.14mm,#6D704D) at (0mm,0mm,0mm)
+group throatLeft {
+ members clayK
+ rotate 100deg 0deg -8deg
+ at -10.89mm -37.2mm 211.5mm
+}
+group throatRight {
+ members clayL
+ rotate 98deg 0deg 94deg
+ at 31.3mm 2.56mm 207.1mm
+}
+group throatBack {
+ members clayM
+ rotate 101deg 0deg 174deg
+ at -1.64mm 37.27mm 210mm
+}
+finish stampGlaze = surface(0,65,55) |> ior(1.46) |> coat(5) on #787355 #817B5F #746D51 #767557 #716F56 #857B57 #817651 #837959 #766C4F #7E7151 #616549 #7C7A57 #6D704D
+
+// Gridded applied strips. For each bearing, the three long ribs and the
+// transverse teeth follow the changing radius of the belly. The b value
+// tilts the cross sections as they travel around the vessel.
+param ribWidth = 0.43mm
+profile cord(x,r) = [(x+cosTurn(ribWidth,i,10),-r-0.14mm+sinTurn(1.09mm,i,10)) for i in range(10)]
+profile cross(x,r,b,h) = [
+ (x-2.06mm,-r-b-h),(x+2.06mm,-r+b-h),
+ (x+2.06mm,-r+b+1.06mm),(x-2.06mm,-r-b+1.06mm)]
+component Rouletting(tint) {
+ first = loft(
+  (66.9mm,@cord(-12.6mm,55.05mm)),(72mm,@cord(-11.49mm,58.09mm)),
+  (78mm,@cord(-10.14mm,60.41mm)),(84mm,@cord(-8.79mm,62.04mm)),
+  (90mm,@cord(-7.44mm,63.2mm)),(96mm,@cord(-6.09mm,63.86mm)),
+  (102mm,@cord(-4.74mm,64.23mm)),(108mm,@cord(-3.39mm,64.51mm)),
+  (114mm,@cord(-2.04mm,64.46mm)),(120mm,@cord(-0.69mm,64.31mm)),
+  (126mm,@cord(0.66mm,63.96mm)),(132mm,@cord(2.01mm,63.31mm)),
+  (138mm,@cord(3.36mm,62.29mm)),(144mm,@cord(4.71mm,60.97mm)),
+  (150mm,@cord(6.06mm,59.29mm)),(156mm,@cord(7.41mm,57mm)),
+  (160mm,@cord(8.31mm,55.09mm)),(163mm,@cord(8.98mm,53.13mm)),
+  (164.4mm,@cord(9.28mm,51.82mm))) |> fair(yes) |> color(tint)
+ middle = loft(
+  (66mm,@cord(-10.8mm,54.8mm)),(72mm,@cord(-9.45mm,58.45mm)),
+  (78mm,@cord(-8.1mm,60.72mm)),(84mm,@cord(-6.75mm,62.3mm)),
+  (90mm,@cord(-5.4mm,63.42mm)),(96mm,@cord(-4.05mm,64.02mm)),
+  (102mm,@cord(-2.7mm,64.34mm)),(108mm,@cord(-1.35mm,64.58mm)),
+  (114mm,@cord(0mm,64.5mm)),(120mm,@cord(1.35mm,64.3mm)),
+  (126mm,@cord(2.7mm,63.89mm)),(132mm,@cord(4.05mm,63.19mm)),
+  (138mm,@cord(5.4mm,62.15mm)),(144mm,@cord(6.75mm,60.78mm)),
+  (150mm,@cord(8.1mm,59.05mm)),(156mm,@cord(9.45mm,56.7mm)),
+  (160mm,@cord(10.35mm,54.73mm)),(163mm,@cord(11.02mm,52.74mm)),
+  (164.7mm,@cord(11.39mm,51.14mm))) |> fair(yes) |> color(tint)
+ last = loft(
+  (67.3mm,@cord(-8.46mm,55.97mm)),(72mm,@cord(-7.41mm,58.76mm)),
+  (78mm,@cord(-6.06mm,60.98mm)),(84mm,@cord(-4.71mm,62.49mm)),
+  (90mm,@cord(-3.36mm,63.56mm)),(96mm,@cord(-2.01mm,64.12mm)),
+  (102mm,@cord(-0.66mm,64.4mm)),(108mm,@cord(0.69mm,64.59mm)),
+  (114mm,@cord(2.04mm,64.46mm)),(120mm,@cord(3.39mm,64.23mm)),
+  (126mm,@cord(4.74mm,63.77mm)),(132mm,@cord(6.09mm,63.02mm)),
+  (138mm,@cord(7.44mm,61.93mm)),(144mm,@cord(8.79mm,60.5mm)),
+  (150mm,@cord(10.14mm,58.74mm)),(156mm,@cord(11.49mm,56.34mm)),
+  (160mm,@cord(12.39mm,54.32mm)),(163mm,@cord(13.06mm,52.27mm)),
+  (164.1mm,@cord(13.31mm,51.13mm))) |> fair(yes) |> color(tint)
+ impressed = loft(
+  (67mm,@cross(-10.58mm,55.68mm,-0.4mm,-0.3mm)),
+  (68.6mm,@cross(-10.21mm,56.67mm,-0.37mm,0.78mm)),
+  (70.2mm,@cross(-9.85mm,57.51mm,-0.35mm,-0.25mm)),
+  (71.8mm,@cross(-9.49mm,58.37mm,-0.33mm,1.04mm)),
+  (73.4mm,@cross(-9.13mm,59.01mm,-0.32mm,-0.32mm)),
+  (75mm,@cross(-8.77mm,59.69mm,-0.3mm,1.27mm)),
+  (76.6mm,@cross(-8.41mm,60.25mm,-0.28mm,-0.29mm)),
+  (78.2mm,@cross(-8.05mm,60.8mm,-0.27mm,1.3mm)),
+  (79.8mm,@cross(-7.69mm,61.28mm,-0.26mm,-0.3mm)),
+  (81.4mm,@cross(-7.33mm,61.74mm,-0.25mm,1.22mm)),
+  (83mm,@cross(-6.97mm,62.1mm,-0.23mm,-0.31mm)),
+  (84.6mm,@cross(-6.61mm,62.44mm,-0.22mm,1.22mm)),
+  (86.2mm,@cross(-6.25mm,62.86mm,-0.21mm,-0.34mm)),
+  (87.8mm,@cross(-5.89mm,63.09mm,-0.19mm,1.19mm)),
+  (89.4mm,@cross(-5.53mm,63.31mm,-0.18mm,-0.31mm)),
+  (91mm,@cross(-5.17mm,63.54mm,-0.17mm,1.13mm)),
+  (92.6mm,@cross(-4.81mm,63.71mm,-0.16mm,-0.32mm)),
+  (94.2mm,@cross(-4.45mm,63.86mm,-0.15mm,0.94mm)),
+  (95.8mm,@cross(-4.09mm,64mm,-0.13mm,-0.25mm)),
+  (97.4mm,@cross(-3.73mm,64.11mm,-0.12mm,0.72mm)),
+  (99mm,@cross(-3.37mm,64.2mm,-0.11mm,-0.22mm)),
+  (100.6mm,@cross(-3.01mm,64.28mm,-0.1mm,1.16mm)),
+  (102.2mm,@cross(-2.65mm,64.36mm,-0.09mm,-0.3mm)),
+  (103.8mm,@cross(-2.29mm,64.42mm,-0.08mm,1.28mm)),
+  (105.4mm,@cross(-1.93mm,64.48mm,-0.06mm,-0.29mm)),
+  (107mm,@cross(-1.57mm,64.56mm,-0.05mm,1.21mm)),
+  (108.6mm,@cross(-1.21mm,64.59mm,-0.04mm,-0.32mm)),
+  (110.2mm,@cross(-0.85mm,64.57mm,-0.03mm,0.72mm)),
+  (111.8mm,@cross(-0.49mm,64.55mm,-0.02mm,-0.32mm)),
+  (113.4mm,@cross(-0.13mm,64.52mm,0mm,0.15mm)),
+  (115mm,@cross(0.23mm,64.48mm,0.01mm,-0.3mm)),
+  (116.6mm,@cross(0.59mm,64.44mm,0.02mm,0.76mm)),
+  (118.2mm,@cross(0.95mm,64.38mm,0.03mm,-0.25mm)),
+  (119.8mm,@cross(1.31mm,64.31mm,0.04mm,1.28mm)),
+  (121.4mm,@cross(1.67mm,64.23mm,0.06mm,-0.34mm)),
+  (123mm,@cross(2.03mm,64.14mm,0.07mm,1.29mm)),
+  (124.6mm,@cross(2.39mm,64.03mm,0.08mm,-0.29mm)),
+  (126.2mm,@cross(2.75mm,63.9mm,0.09mm,1.33mm)),
+  (127.8mm,@cross(3.11mm,63.74mm,0.1mm,-0.32mm)),
+  (129.4mm,@cross(3.47mm,63.55mm,0.11mm,1.3mm)),
+  (131mm,@cross(3.83mm,63.34mm,0.13mm,-0.31mm)),
+  (132.6mm,@cross(4.19mm,63.11mm,0.14mm,1.28mm)),
+  (134.2mm,@cross(4.55mm,62.85mm,0.15mm,-0.29mm)),
+  (135.8mm,@cross(4.91mm,62.58mm,0.16mm,1.29mm)),
+  (137.4mm,@cross(5.27mm,62.27mm,0.18mm,-0.28mm)),
+  (139mm,@cross(5.63mm,61.92mm,0.19mm,1.32mm)),
+  (140.6mm,@cross(5.99mm,61.58mm,0.2mm,-0.34mm)),
+  (142.2mm,@cross(6.35mm,61.21mm,0.21mm,1.25mm)),
+  (143.8mm,@cross(6.71mm,60.83mm,0.23mm,-0.25mm)),
+  (145.4mm,@cross(7.07mm,60.42mm,0.24mm,1.11mm)),
+  (147mm,@cross(7.43mm,59.98mm,0.25mm,-0.32mm)),
+  (148.6mm,@cross(7.79mm,59.48mm,0.27mm,1.28mm)),
+  (150.2mm,@cross(8.15mm,58.99mm,0.28mm,-0.32mm)),
+  (151.8mm,@cross(8.51mm,58.42mm,0.3mm,1.29mm)),
+  (153.4mm,@cross(8.87mm,57.8mm,0.32mm,-0.29mm)),
+  (155mm,@cross(9.23mm,57.15mm,0.33mm,1.21mm)),
+  (156.6mm,@cross(9.59mm,56.45mm,0.35mm,-0.3mm)),
+  (158.2mm,@cross(9.95mm,55.7mm,0.37mm,1.23mm)),
+  (159.8mm,@cross(10.31mm,54.87mm,0.39mm,-0.27mm)),
+  (161.4mm,@cross(10.67mm,53.89mm,0.41mm,1.17mm)),
+  (163mm,@cross(11.03mm,52.74mm,0.43mm,-0.32mm)),
+  (164mm,@cross(11.25mm,51.99mm,0.45mm,0.88mm)),
+  (164.6mm,@cross(11.39mm,51.43mm,0.45mm,-0.35mm))) |> color(tint)
+}
+instances rising = Rouletting(#837B56) at ring(z,5)
+instances falling = Rouletting(#837B56) at ring(z,5)
+group rightSides {
+ members rising
+ rotate 0deg 0deg 46deg
+}
+group leftSides {
+ members falling
+ mirror yes
+ rotate 0deg 0deg 10deg
+}
+finish rouletteGlaze = surface(0,67,50) |> ior(1.46) |> gradient(z,#827655,#6E7459) on #837B56

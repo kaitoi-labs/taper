@@ -1,0 +1,615 @@
+// Pocket console. XY is the front elevation. The assembly at the end stands it upright.
+design Handheld
+param depth = 30mm
+param buttonTravel = 2.45mm
+param thumbTravel = 2.35mm
+length division = depth/2
+length front = depth
+length seat = front-2.7mm
+length over = front+1mm
+length padX = -26.5mm
+length padY = 48.8mm
+length functionY = 26.55mm
+length leftKey = -12.1mm
+length rightKey = 3.34mm
+length actionX = 26.22mm
+length actionY = 50.16mm
+length abPitch = 16.48mm
+length abX = scale(abPitch,453154,1000000)
+length abY = scale(abPitch,211309,1000000)
+length ventX = 15.71mm
+length ventY = 10.03mm
+length ventDX = 4.5mm
+length ventDY = 2.54mm
+length phoneX = -4.38mm
+length phoneY = 4.78mm
+
+// Common corner centers. A 19.7 mm sweep below the speaker, tight bends elsewhere.
+profile shell(s) =
+  [(25.3mm+cosTurn(19.7mm-s,i-12,48),19.7mm+sinTurn(19.7mm-s,i-12,48)) for i in range(13)]
+  + [(41.7mm+cosTurn(3.3mm-s,i,24),144.7mm+sinTurn(3.3mm-s,i,24)) for i in range(7)]
+  + [(-41.7mm+cosTurn(3.3mm-s,i+6,24),144.7mm+sinTurn(3.3mm-s,i+6,24)) for i in range(7)]
+  + [(-41.7mm+cosTurn(3.3mm-s,i+12,24),3.3mm+sinTurn(3.3mm-s,i+12,24)) for i in range(7)]
+profile apron(s,t) =
+  [(25.3mm+cosTurn(19.7mm-s,i-12,48),19.7mm+sinTurn(19.7mm-s,i-12,48)) for i in range(13)]
+  + [(45mm-s,141mm-t),(-45mm+s,141mm-t)]
+  + [(-41.7mm+cosTurn(3.3mm-s,i+12,24),3.3mm+sinTurn(3.3mm-s,i+12,24)) for i in range(7)]
+  + [(-4.4mm,s),(-4.32mm,2.35mm+s/5),(-3.5mm,2.35mm+s/5),(-3.42mm,s),
+     (-2.36mm,s),(-2.28mm,2.35mm+s/5),(-1.46mm,2.35mm+s/5),(-1.38mm,s),
+     (-0.32mm,s),(-0.24mm,2.35mm+s/5),(0.58mm,2.35mm+s/5),(0.66mm,s)]
+
+// A rolled front case with a return wall. The face plate fits the full shallow opening.
+part foreCase = loft(
+  (division+0.28mm,@apron(0.38mm,0.2mm)),
+  (division+0.68mm,@apron(0mm,0mm)),
+  (front-2.1mm,@apron(0mm,0mm)),
+  (front-1.3mm,@apron(0.16mm,0mm)),
+  (front-0.61mm,@apron(0.61mm,0mm)),
+  (front-0.16mm,@apron(1.3mm,0.04mm)),
+  (front,@apron(2.1mm,0.2mm)),
+  (front,@apron(2.25mm,0.3mm)),
+  (seat,@apron(2.25mm,0.3mm)))
+  |> color(#F5EFEC)
+part parting = extrude(division-0.28mm,division+0.28mm,@shell(0.76mm)) |> color(#BCB5B2)
+
+// Profiles for the face apertures. Coordinates stay tied to their controls.
+profile lens(s) =
+  [(26.65mm+cosTurn(11.65mm-s,i-8,32),91.9mm+sinTurn(11.65mm-s,i-8,32)) for i in range(9)]
+  + [(35.18mm+cosTurn(3.12mm-s,i,16),133.53mm+sinTurn(3.12mm-s,i,16)) for i in range(5)]
+  + [(-35.18mm+cosTurn(3.12mm-s,i+4,16),133.53mm+sinTurn(3.12mm-s,i+4,16)) for i in range(5)]
+  + [(-35.18mm+cosTurn(3.12mm-s,i+8,16),83.37mm+sinTurn(3.12mm-s,i+8,16)) for i in range(5)]
+profile cross(x,y,h,w,c) = [
+  (x-w+c,y-h),(x+w-c,y-h),(x+w,y-h+c),(x+w,y-w),
+  (x+h-c,y-w),(x+h,y-w+c),(x+h,y+w-c),(x+h-c,y+w),
+  (x+w,y+w),(x+w,y+h-c),(x+w-c,y+h),(x-w+c,y+h),
+  (x-w,y+h-c),(x-w,y+w),(x-h+c,y+w),(x-h,y+w-c),
+  (x-h,y-w+c),(x-h+c,y-w),(x-w,y-w),(x-w,y-h+c)]
+profile ABslot(x,y,r) =
+  [(x+abX+cosTurn(r,9*i-26,144),y+abY+sinTurn(r,9*i-26,144)) for i in range(9)]
+  + [(x-abX+cosTurn(r,9*i+46,144),y-abY+sinTurn(r,9*i+46,144)) for i in range(9)]
+profile tube(x,y,r) =
+  [(x+3.64mm+cosTurn(r,6*i-13,72),y+1.7mm+sinTurn(r,6*i-13,72)) for i in range(7)]
+  + [(x-3.64mm+cosTurn(r,6*i+23,72),y-1.7mm+sinTurn(r,6*i+23,72)) for i in range(7)]
+profile grille(x,y,r) =
+  [(x+3.48mm+cosTurn(r,18*i-76,180),y-6.22mm+sinTurn(r,18*i-76,180)) for i in range(6)]
+  + [(x-3.48mm+cosTurn(r,18*i+14,180),y+6.22mm+sinTurn(r,18*i+14,180)) for i in range(6)]
+profile audio(x,y,r) =
+  [(x+5.34mm+cosTurn(r,i-3,12),y+sinTurn(r,i-3,12)) for i in range(7)]
+  + [(x-5.34mm+cosTurn(r,i+3,12),y+sinTurn(r,i+3,12)) for i in range(7)]
+part deck = extrude(seat,front,@apron(2.25mm,0.3mm))
+  |> optics = cutPrism(seat-1mm,over,@lens(0mm))
+  |> compass = cutPrism(seat-1mm,over,@cross(padX,padY,11.38mm,4.15mm,0.79mm))
+  |> fire = cutPrism(seat-1mm,over,@ABslot(actionX,actionY,6.94mm))
+  |> selectWell = cutPrism(seat-1mm,over,@tube(leftKey,functionY,2.69mm))
+  |> startWell = cutPrism(seat-1mm,over,@tube(rightKey,functionY,2.69mm))
+  |> first = cutPrism(seat-1mm,over,@grille(ventX,ventY,0.81mm))
+  |> second = cutPrism(seat-1mm,over,@grille(ventX+ventDX,ventY+ventDY,0.81mm))
+  |> third = cutPrism(seat-1mm,over,@grille(ventX+ventDX*2,ventY+ventDY*2,0.81mm))
+  |> fourth = cutPrism(seat-1mm,over,@grille(ventX+ventDX*3,ventY+ventDY*3,0.81mm))
+  |> fifth = cutPrism(seat-1mm,over,@grille(ventX+ventDX*4,ventY+ventDY*4,0.81mm))
+  |> sixth = cutPrism(seat-1mm,over,@grille(ventX+ventDX*5,ventY+ventDY*5,0.81mm))
+  |> phonePanel = cutPrism(front-0.36mm,over,@audio(phoneX,phoneY,1.88mm))
+  |> stripeOne = cutPrism(front-0.44mm,over,(-4.42mm,1.8mm),(-3.4mm,3.12mm))
+  |> stripeTwo = cutPrism(front-0.44mm,over,(-2.38mm,1.8mm),(-1.36mm,3.12mm))
+  |> stripeThree = cutPrism(front-0.44mm,over,(-0.34mm,1.8mm),(0.68mm,3.12mm))
+  |> color(#F5EFEC)
+// Continue the three grooves below PHONES over the radius and onto the base.
+profile fluting = [(0.5mm,division+0.28mm),(2.35mm,division+0.28mm),
+ (2.35mm,front-2.1mm),(2.382mm,front-1.3mm),(2.472mm,front-0.61mm),
+ (2.52mm,front-0.45mm),(2.24mm,front-0.45mm),(1.59mm,front-0.58mm),
+ (1.02mm,front-0.94mm),(0.62mm,front-1.55mm),(0.5mm,front-2.1mm)]
+component BaseGroove(tone) {
+  relief = extrude(0mm,0.82mm,@fluting) |> color(tone)
+}
+instances troughs = BaseGroove(#D5CCC8) at [(0mm,0mm,-4.32mm+2.04mm*i) for i in range(3)]
+group underLip {
+  members troughs
+  rotate 90deg 0deg 90deg
+}
+group fascia {
+  members foreCase parting deck underLip
+}
+
+// Header is interrupted by two vertical slots with narrow, set-back floors.
+length capBase = division+0.28mm
+part gutter = extrude(capBase,front-0.68mm,(-44.12mm,141mm),(44.12mm,141.95mm)) |> color(#DAD2CD)
+part grooveL = extrude(capBase,front-0.71mm,(-38.24mm,141.95mm),(-37.08mm,147.38mm)) |> color(#D6CDC9)
+part grooveR = extrude(capBase,front-0.71mm,(37.08mm,141.95mm),(38.24mm,147.38mm)) |> color(#D6CDC9)
+profile shoulder(s) = [(38.24mm,141.95mm),(45mm-s,141.95mm)]
+   + [(41.7mm+cosTurn(3.3mm-s,i,24),144.7mm+sinTurn(3.3mm-s,i,24)) for i in range(7)]
+   + [(38.24mm,148mm-s)]
+component Corner(tone) {
+  wing = loft((capBase,@shoulder(0.38mm)),(capBase+0.4mm,@shoulder(0mm)),
+    (front-2.1mm,@shoulder(0mm)),(front-1.3mm,@shoulder(0.16mm)),
+    (front-0.61mm,@shoulder(0.61mm)),(front-0.16mm,@shoulder(1.3mm)),(front,@shoulder(2.1mm)))
+    |> color(tone)
+}
+instances endR = Corner(#F5EFEC) at (0mm,0mm,0mm)
+instances endL = Corner(#F5EFEC) at (0mm,0mm,0mm)
+group leftShoulder {
+  members endL
+  mirror yes
+}
+length powerX = -25.92mm
+length powerY = 144.83mm
+profile inscription = rounded(powerX,powerY,17.22mm,3.35mm,1.665mm,42um)
+part crown = extrude(capBase,front,(-37.08mm,141.95mm),(37.08mm,148mm))
+  |> power = cutPrism(front-0.35mm,over,@inscription)
+  |> upperLip = cutPrism(front-2.12mm,over,(-38mm,146.7mm),(38mm,149.4mm))
+  |> tabOne = cutPrism(front-0.44mm,over,(-33.02mm,146.12mm),(-32.04mm,149mm))
+  |> tabTwo = cutPrism(front-0.44mm,over,(-31.05mm,146.12mm),(-30.07mm,149mm))
+  |> tabThree = cutPrism(front-0.44mm,over,(-29.08mm,146.12mm),(-28.1mm,149mm))
+  |> switch = cutPrism(division+2.2mm,division+9.7mm,(-34.67mm,146.68mm),(-17.65mm,149mm))
+  |> color(#F5EFEC)
+profile powerTurn = [(146.7mm,front-2.12mm),(148mm,front-2.12mm),(148mm,front-1.3mm),
+  (147.9mm,front-0.8mm),(147.62mm,front-0.38mm),(147.2mm,front-0.1mm),(146.7mm,front)]
+part crownRadius = extrude(0mm,74.16mm,@powerTurn)
+  |> channelA = cutPrism(4.06mm,5.04mm,(146.5mm,front-0.44mm),(149mm,over))
+  |> channelB = cutPrism(6.03mm,7.01mm,(146.5mm,front-0.44mm),(149mm,over))
+  |> channelC = cutPrism(8mm,8.98mm,(146.5mm,front-0.44mm),(149mm,over))
+  |> color(#F5EFEC)
+group roundedHeader {
+  members crownRadius
+  at -37.08mm 0mm 0mm
+  rotate 90deg 0deg 90deg
+}
+component ChannelFloor(tone) {
+  floor = box(0.96mm,1.09mm,0.04mm) |> color(tone)
+}
+instances channels = ChannelFloor(#D5CCC8) at [(-32.53mm+1.97mm*i,147.03mm,front-0.44mm) for i in range(3)]
+part gate = box(16.96mm,0.38mm,7.45mm) |> at(-26.16mm,146.87mm,division+2.23mm) |> color(#A8A09A)
+part slider = box(9.6mm,0.7mm,6.5mm) |> round(0.27mm) |> at(-29.26mm,147.41mm,division+2.7mm) |> color(#DFDAD4)
+component ThumbRib(tone) {
+  flute = box(0.65mm,0.24mm,5.9mm) |> round(0.1mm) |> color(tone)
+}
+instances thumbRibs = ThumbRib(#F5EFEC) at [(-33.16mm+1.3mm*i,147.88mm,division+3mm) for i in range(7)]
+part powerSeat = extrude(front-0.35mm,front-0.29mm,@inscription) |> color(#E3DDD9)
+label off = text("OFF",1.74mm,0.25mm,1.61mm) |> at(-28.57mm,powerY,front-0.29mm) |> color(#FFFAF3)
+label on = text("ON",1.74mm,0.25mm,1.75mm) |> at(-23.11mm,powerY,front-0.29mm) |> color(#FFFAF3)
+part divider = cylinder(0.59mm,0.25mm) |> at(-25.68mm,powerY,front-0.29mm) |> color(#FFFAF3)
+part offArrow = extrude(front-0.29mm,front-0.04mm,(-33.29mm,powerY),(-31.53mm,powerY-0.96mm),(-31.53mm,powerY+0.96mm)) |> color(#FFFAF3)
+part onArrow = extrude(front-0.29mm,front-0.04mm,(-20.4mm,powerY-0.96mm),(-18.64mm,powerY),(-20.4mm,powerY+0.96mm)) |> color(#FFFAF3)
+group head {
+  members gutter grooveL grooveR leftShoulder endR crown roundedHeader channels gate slider thumbRibs powerSeat off on divider offArrow onArrow
+}
+
+// The two apertures go all the way through the smoked face. A recessed
+// olive polarizer and the dark tell-tale both sit behind the protective lens.
+length windowX = 0.52mm
+length windowY = 108.63mm
+length windowW = 48.05mm
+length windowH = 42.96mm
+length batteryX = -32.08mm
+length batteryY = 115.18mm
+length printHeight = front+0.19mm
+part seal = extrude(seat,front-2.5mm,@lens(0mm)) |> color(#211E26)
+part mask = extrude(front-2.5mm,printHeight,@lens(0.41mm))
+  |> lcd = cutPrism(seat,over,(windowX-windowW/2,windowY-windowH/2),(windowX+windowW/2,windowY+windowH/2))
+  |> lamp = cutCylinder(seat,over,batteryX,batteryY,2.68mm)
+  |> color(#383642)
+part screenEdge = loft((front-2.5mm,@lens(0.12mm)),(front-0.1mm,@lens(0.12mm)),
+  (front+0.08mm,@lens(0.2mm)),(printHeight,@lens(0.37mm)),
+  (printHeight,@lens(0.41mm)),(front-2.5mm,@lens(0.41mm))) |> color(#383642)
+part reflector = box(windowW,windowH,0.58mm) |> at(windowX,windowY,front-2.5mm) |> color(#5C6805)
+profile polarEdge(s,t) = [
+  (s-windowW/2,scale(t,56,100)-windowH/2),(windowW/2-s,scale(t,56,100)-windowH/2),
+  (windowW/2-s,windowH/2-t),(s-windowW/2,windowH/2-t)]
+part matrix = loft((0mm,@polarEdge(0mm,0mm)),(0.065mm,@polarEdge(0.97mm,1.16mm)),
+  (0.21mm,@polarEdge(2.12mm,2.32mm)),(0.27mm,@polarEdge(3.34mm,3.62mm)))
+  |> at(windowX,windowY,front-1.92mm) |> color(#869D02)
+part glassPanel = box(windowW,windowH,0.49mm) |> at(windowX,windowY,printHeight-0.49mm) |> color(#B4CC01)
+part tell = revolve(solid,mm,(1.27,0),(1.27,2.38),(1.18,2.55),(0.88,2.61),(0.43,2.64))
+  |> at(batteryX,batteryY,front-2.5mm) |> color(#221C16)
+length legendY = 132.89mm
+profile lightO = [(cosTurn(0.64mm,i,20),sinTurn(0.8mm,i,20)) for i in range(20)]
+profile openLightO = [(cosTurn(0.436mm,i,20),sinTurn(0.59mm,i,20)) for i in range(20)]
+profile lightD = [(-0.55mm,-0.79mm),(-0.14mm,-0.79mm),
+  cubic((0.81mm,-0.79mm),(0.81mm,0.79mm),(-0.14mm,0.79mm),12um),(-0.55mm,0.79mm)]
+profile openLightD = [(-0.34mm,-0.59mm),(-0.16mm,-0.59mm),
+  cubic((0.54mm,-0.59mm),(0.54mm,0.59mm),(-0.16mm,0.59mm),12um),(-0.34mm,0.59mm)]
+profile lightA = [(-0.6mm,-0.8mm),(-0.4mm,-0.8mm),(-0.28mm,-0.42mm),
+  (0.28mm,-0.42mm),(0.4mm,-0.8mm),(0.6mm,-0.8mm),(0.04mm,0.8mm),(-0.04mm,0.8mm)]
+profile openLightA = [(-0.21mm,-0.22mm),(0.21mm,-0.22mm),(0mm,0.36mm)]
+profile lightM = [(-0.64mm,-0.79mm),(-0.44mm,-0.79mm),(-0.37mm,0.16mm),
+  (0mm,-0.6mm),(0.37mm,0.16mm),(0.44mm,-0.79mm),(0.64mm,-0.79mm),
+  (0.52mm,0.79mm),(0.44mm,0.79mm),(0mm,-0.15mm),(-0.44mm,0.79mm),(-0.52mm,0.79mm)]
+profile lightU = [(-0.55mm,0.79mm),(-0.55mm,-0.18mm),
+  cubic((-0.55mm,-1.02mm),(0.55mm,-1.02mm),(0.55mm,-0.18mm),12um),
+  (0.55mm,0.79mm),(0.34mm,0.79mm),(0.34mm,-0.19mm),
+  cubic((0.34mm,-0.74mm),(-0.34mm,-0.74mm),(-0.34mm,-0.19mm),12um),(-0.34mm,0.79mm)]
+label stereo = text("DOT MATRIX WITH STEREO SOUND",1.61mm,0.034mm,1.34mm)
+  |> glyph("O",@lightO,@openLightO) |> glyph("D",@lightD,@openLightD)
+  |> glyph("A",@lightA,@openLightA) |> glyph("M",@lightM) |> glyph("U",@lightU)
+  |> at(5.91mm,legendY,printHeight) |> color(#D9E0E1)
+label battery = text("BATTERY",1.61mm,0.034mm,1.265mm)
+  |> glyph("A",@lightA,@openLightA)
+  |> at(-31.1mm,110.54mm,printHeight) |> color(#D9E0E1)
+component Stripes(span) {
+  upper = box(span,0.53mm,0.036mm) |> at(0mm,0.68mm,0mm) |> color(#390925)
+  lower = box(span,0.51mm,0.036mm) |> at(0mm,-0.67mm,0mm) |> color(#0D0C18)
+}
+instances stripeL = Stripes(20.09mm) at (-24.64mm,legendY,printHeight)
+instances stripeR = Stripes(8.75mm) at (30.51mm,legendY,printHeight)
+group monitor {
+  members seal mask screenEdge reflector matrix glassPanel tell stereo battery stripeL stripeR
+}
+
+// Roll up to a thin face on the four-way control, then dish its thumb rest.
+length padTop = front+thumbTravel
+profile softCross(h,w,c,k) = [
+  (-w+c,-h),(w-c,-h),(w-k,-h+k),(w,-h+c),(w,-w),
+  (h-c,-w),(h-k,-w+k),(h,-w+c),(h,w-c),(h-k,w-k),(h-c,w),(w,w),
+  (w,h-c),(w-k,h-k),(w-c,h),(-w+c,h),(-w+k,h-k),(-w,h-c),(-w,w),
+  (-h+c,w),(-h+k,w-k),(-h,w-c),(-h,-w+c),(-h+k,-w+k),(-h+c,-w),
+  (-w,-w),(-w,-h+c),(-w+k,-h+k)]
+part padSeal = extrude(seat,front-0.31mm,@cross(0mm,0mm,11.38mm,4.15mm,0.79mm)) |> color(#111114)
+part rocker = loft(
+  (front-0.31mm,@softCross(10.75mm,3.52mm,1mm,0.293mm)),
+  (padTop-0.8mm,@softCross(10.75mm,3.52mm,1mm,0.293mm)),
+  (padTop-0.44mm,@softCross(10.66mm,3.43mm,0.86mm,0.252mm)),
+  (padTop-0.2mm,@softCross(10.45mm,3.22mm,0.65mm,0.19mm)),
+  (padTop-0.04mm,@softCross(10.22mm,2.99mm,0.46mm,0.135mm)),
+  (padTop,@softCross(10.04mm,2.81mm,0.33mm,0.097mm)),
+  (padTop,@softCross(9.98mm,2.75mm,0.33mm,0.097mm)),
+  (padTop-1.15mm,@softCross(9.98mm,2.75mm,0.33mm,0.097mm)))
+  |> color(#222124)
+part rockerFace = extrude(padTop-1.15mm,padTop,@softCross(9.98mm,2.75mm,0.33mm,0.097mm))
+  |> dimple = cutCylinder(padTop-1.3mm,padTop+1mm,0mm,0mm,5.6mm)
+  |> color(#222124)
+part thumbDish = revolve(solid,mm,(2.72,0),(2.72,1.15),(2.60,1.09),(2.47,0.95),
+  (2.21,0.71),(1.83,0.48),(1.51,0.32),(0.96,0.18),(0.39,0.10))
+  |> at(0mm,0mm,padTop-1.15mm) |> color(#262529)
+profile direction = [(-0.95mm,12.15mm),(0.95mm,12.15mm),(0mm,13.64mm)]
+component Axis(tone) {
+  inner = box(4.06mm,0.23mm,0.115mm) |> round(0.05mm) |> at(0mm,4.25mm,padTop) |> color(tone)
+  middle = box(4.06mm,0.23mm,0.115mm) |> round(0.05mm) |> at(0mm,6.39mm,padTop) |> color(tone)
+  outer = box(4.06mm,0.23mm,0.115mm) |> round(0.05mm) |> at(0mm,8.53mm,padTop) |> color(tone)
+  triangle = extrude(front,front+0.16mm,@direction) |> color(#FFFBF8)
+}
+instances spokes = Axis(#343337) at ring(z,4)
+group directional {
+  members padSeal rocker rockerFace thumbDish spokes
+  at padX padY 0mm
+}
+
+// The two action buttons share one inclined seat but have individual bores.
+part bowl = extrude(seat,front-0.52mm,@ABslot(0mm,0mm,6.94mm))
+  |> aHole = cutCylinder(seat-1mm,front,abX,abY,11.56mm)
+  |> bHole = cutCylinder(seat-1mm,front,-abX,-abY,11.56mm)
+  |> color(#F1EBE9)
+component Fire(tone) {
+  bed = cylinder(11.46mm,1.72mm) |> color(#2E1620)
+  button = revolve(solid,
+    (5.54mm,0mm),(5.54mm,buttonTravel+0.06mm),
+    (5.48mm,buttonTravel+0.42mm),(5.26mm,buttonTravel+0.73mm),
+    (4.96mm,buttonTravel+0.93mm),(4.51mm,buttonTravel+0.99mm),
+    (3.68mm,buttonTravel+1.04mm),(1.24mm,buttonTravel+1.11mm))
+    |> at(0mm,0mm,1.72mm) |> color(tone)
+}
+instances buttons = Fire(#B11E5D) grouped at {aa:(abX,abY,seat),bb:(-abX,-abY,seat)}
+profile printA = [(-1.24mm,-0.9mm),(-0.72mm,-0.9mm),(-0.72mm,-0.39mm),(0.72mm,-0.39mm),(0.72mm,-0.9mm),(1.24mm,-0.9mm),(1.24mm,0.48mm),(0.85mm,0.9mm),(-0.85mm,0.9mm),(-1.24mm,0.48mm)]
+profile eyeA = [(-0.72mm,0.04mm),(0.72mm,0.04mm),(0.72mm,0.32mm),(0.6mm,0.46mm),(-0.6mm,0.46mm),(-0.72mm,0.32mm)]
+profile printB = [(-1.16mm,-0.9mm),(0.85mm,-0.9mm),(1.2mm,-0.64mm),(1.2mm,-0.24mm),(0.93mm,0mm),(1.14mm,0.21mm),(1.14mm,0.63mm),(0.8mm,0.9mm),(-1.16mm,0.9mm)]
+profile eyeB(y) = [(-0.64mm,y-0.145mm),(0.56mm,y-0.145mm),(0.68mm,y),(0.56mm,y+0.145mm),(-0.64mm,y+0.145mm)]
+label aMark = text("A",1.8mm,0.039mm) |> glyph("A",@printA,@eyeA) |> at(abPitch/2,-10.38mm,front) |> color(#433F99)
+profile eyeBT = @eyeB(0.36mm)
+profile eyeBL = @eyeB(-0.36mm)
+label bMark = text("B",1.8mm,0.039mm) |> glyph("B",@printB,@eyeBT,@eyeBL) |> at(-abPitch/2,-10.38mm,front) |> color(#433F99)
+group firePrint {
+  members aMark bMark
+  rotate 0deg 0deg 25deg
+}
+group action {
+  members buttons bowl firePrint
+  at actionX actionY 0mm
+}
+
+// Molded grey bars in individual sloped bezels.
+component Option(tone) {
+  slope = loft((0mm,@tube(0mm,0mm,2.69mm)),(2.7mm,@tube(0mm,0mm,2.69mm)),
+    (2.7mm,@tube(0mm,0mm,2.43mm)),(2.23mm,@tube(0mm,0mm,1.77mm)))
+    |> color(#E6DFDB)
+  rubberSeat = extrude(2.23mm,2.33mm,@tube(0mm,0mm,1.73mm)) |> color(#453C3B)
+  bar = loft((2.33mm,@tube(0mm,0mm,1.48mm)),(3.45mm,@tube(0mm,0mm,1.48mm)),
+    (3.83mm,@tube(0mm,0mm,1.38mm)),(4.14mm,@tube(0mm,0mm,1.08mm)),
+    (4.29mm,@tube(0mm,0mm,0.58mm)),(4.34mm,@tube(0mm,0mm,0.16mm))) |> color(tone)
+}
+instances optionKeys = Option(#A59D9E) grouped at {selectKey:(leftKey,functionY,seat),startKey:(rightKey,functionY,seat)}
+// Wide, squared captions under the rubber keys.
+profile keyS = [(-0.96mm,-0.82mm),(0.68mm,-0.82mm),(0.98mm,-0.54mm),
+ (0.98mm,-0.11mm),(0.68mm,0.17mm),(-0.44mm,0.17mm),(-0.56mm,0.26mm),
+ (-0.56mm,0.38mm),(-0.44mm,0.47mm),(0.93mm,0.47mm),(0.93mm,0.82mm),
+ (-0.68mm,0.82mm),(-0.97mm,0.54mm),(-0.97mm,0.11mm),(-0.68mm,-0.17mm),
+ (0.44mm,-0.17mm),(0.56mm,-0.26mm),(0.56mm,-0.38mm),(0.44mm,-0.47mm),(-0.96mm,-0.47mm)]
+profile keyE = [(-0.73mm,-0.82mm),(0.95mm,-0.82mm),(0.95mm,-0.49mm),
+ (-0.42mm,-0.49mm),(-0.53mm,-0.37mm),(-0.53mm,-0.17mm),(0.87mm,-0.17mm),
+ (0.87mm,0.17mm),(-0.53mm,0.17mm),(-0.53mm,0.49mm),(0.95mm,0.49mm),
+ (0.95mm,0.82mm),(-0.95mm,0.82mm),(-0.95mm,-0.54mm)]
+profile keyL = [(-0.66mm,-0.82mm),(0.92mm,-0.82mm),(0.92mm,-0.46mm),
+ (-0.38mm,-0.46mm),(-0.49mm,-0.34mm),(-0.49mm,0.82mm),(-0.91mm,0.82mm),(-0.91mm,-0.56mm)]
+profile keyC = [(-0.63mm,-0.82mm),(0.9mm,-0.82mm),(0.9mm,-0.46mm),
+ (-0.37mm,-0.46mm),(-0.52mm,-0.31mm),(-0.52mm,0.31mm),(-0.37mm,0.46mm),
+ (0.9mm,0.46mm),(0.9mm,0.82mm),(-0.63mm,0.82mm),(-0.94mm,0.49mm),(-0.94mm,-0.49mm)]
+profile keyT = [(-0.22mm,-0.82mm),(0.22mm,-0.82mm),(0.22mm,0.46mm),
+ (0.93mm,0.46mm),(0.93mm,0.82mm),(-0.93mm,0.82mm),(-0.93mm,0.46mm),(-0.22mm,0.46mm)]
+profile keyA = [(-1.01mm,-0.82mm),(-0.58mm,-0.82mm),(-0.58mm,-0.3mm),
+ (0.58mm,-0.3mm),(0.58mm,-0.82mm),(1.01mm,-0.82mm),(1.01mm,0.47mm),
+ (0.68mm,0.82mm),(-0.68mm,0.82mm),(-1.01mm,0.47mm)]
+profile keyEye = [(-0.58mm,0.04mm),(0.58mm,0.04mm),(0.58mm,0.32mm),
+ (0.44mm,0.46mm),(-0.44mm,0.46mm),(-0.58mm,0.32mm)]
+profile keyR = [(-1.01mm,-0.82mm),(-0.58mm,-0.82mm),(-0.58mm,-0.3mm),
+ (0.45mm,-0.3mm),(0.58mm,-0.43mm),(0.58mm,-0.82mm),(1.01mm,-0.82mm),
+ (1.01mm,-0.4mm),(0.84mm,-0.17mm),(1.01mm,0.04mm),(1.01mm,0.49mm),
+ (0.68mm,0.82mm),(-1.01mm,0.82mm)]
+label choose = text("SELECT",1.64mm,0.036mm,2.28mm)
+  |> glyph("S",@keyS) |> glyph("E",@keyE) |> glyph("L",@keyL)
+  |> glyph("C",@keyC) |> glyph("T",@keyT)
+  |> at(0mm,-4.72mm,0mm) |> color(#433F99)
+label runGame = text("START",1.64mm,0.036mm,2.4mm)
+  |> glyph("S",@keyS) |> glyph("T",@keyT) |> glyph("A",@keyA,@keyEye)
+  |> glyph("R",@keyR,@keyEye)
+  |> at(0mm,-4.72mm,0mm) |> color(#433F99)
+group chooseCaption {
+  members choose
+  rotate 0deg 0deg 25deg
+  at leftKey functionY front
+}
+group runCaption {
+  members runGame
+  rotate 0deg 0deg 25deg
+  at rightKey functionY front
+}
+group controls {
+  members directional action optionKeys chooseCaption runCaption
+}
+
+// Each pale trough has a physical wall. Five open a second time into the
+// narrower, offset dark slot. The leftmost trough has an uninterrupted floor.
+profile aperture = [
+ (1.12mm,-2.92mm),(1.1mm,-2.76mm),(-3.83mm,6.04mm),(-4.04mm,6.09mm),
+ (-4.12mm,5.91mm),(-4.07mm,5.73mm),(0.78mm,-2.95mm),(0.95mm,-3.01mm)]
+part blind = extrude(seat,front-1.2mm,@grille(ventX,ventY,0.81mm)) |> color(#C5BCBA)
+component Sound(tone) {
+  mesh = extrude(0mm,0.13mm,@grille(0mm,0mm,0.81mm)) |> color(#1D191A)
+  land = extrude(0.13mm,1.5mm,@grille(0mm,0mm,0.81mm))
+    |> slit = cutPrism(0mm,1.9mm,@aperture) |> color(tone)
+}
+instances speaker = Sound(#C0B5B1) at [(ventX+ventDX*i,ventY+ventDY*i,seat) for i in [1,2,3,4,5]]
+component Mouth(tone) {
+  flare = loft((0mm,@grille(0mm,0mm,0.81mm)),(1.2mm,@grille(0mm,0mm,0.81mm)),
+    (1.2mm,@grille(0mm,0mm,0.79mm)),(1.12mm,@grille(0mm,0mm,0.76mm)),
+    (0mm,@grille(0mm,0mm,0.73mm))) |> color(tone)
+}
+instances speakerRim = Mouth(#DBD2CE) at [(ventX+ventDX*i,ventY+ventDY*i,front-1.2mm) for i in range(6)]
+part phonesBadge = extrude(front-0.36mm,front-0.31mm,@audio(phoneX,phoneY,1.88mm)) |> color(#E5DFDB)
+label phones = text("PHONES",1.67mm,0.29mm,1.53mm) |> at(-2.97mm,phoneY,front-0.31mm) |> color(#FFFAF3)
+profile headset =
+ [(cosTurn(1.08mm,i,24),sinTurn(1.08mm,i,24)) for i in range(13)]
+ + [(-1.08mm,-0.78mm),(-0.73mm,-0.78mm),(-0.73mm,-0.04mm)]
+ + [(cosTurn(0.82mm,12-i,24),sinTurn(0.82mm,12-i,24)) for i in range(13)]
+ + [(0.73mm,-0.04mm),(0.73mm,-0.78mm),(1.08mm,-0.78mm)]
+part headsetIcon = extrude(front-0.31mm,front-0.02mm,@headset) |> at(-9.36mm,phoneY-0.1mm,0mm) |> color(#FFFAF3)
+group audioControls {
+  members blind speaker speakerRim phonesBadge phones headsetIcon
+}
+
+// Inferred rear. The opening for a cartridge continues down from the top.
+// Depth, wheel pockets and cover are distinct from the front control seats.
+profile recess(s) =
+  [(25.3mm+cosTurn(19.7mm-s,i-12,48),19.7mm+sinTurn(19.7mm-s,i-12,48)) for i in range(13)]
+  + [(41.7mm+cosTurn(3.3mm-s,i,24),144.7mm+sinTurn(3.3mm-s,i,24)) for i in range(7)]
+  + [(30.3mm+s,148mm-s),(30.3mm+s,111.4mm-s),(-30.3mm-s,111.4mm-s),(-30.3mm-s,148mm-s)]
+  + [(-41.7mm+cosTurn(3.3mm-s,i+6,24),144.7mm+sinTurn(3.3mm-s,i+6,24)) for i in range(7)]
+  + [(-41.7mm+cosTurn(3.3mm-s,i+12,24),3.3mm+sinTurn(3.3mm-s,i+12,24)) for i in range(7)]
+length spine = division-0.28mm
+length wheelBase = division-5.65mm
+length wheelEnd = division-2.87mm
+length cardBase = division-5.75mm
+// Shallow grip channels follow the battery-door pitch. Leave the jack surround intact.
+length ribPitch = 2.17mm
+profile sideLeft(y) =
+  [(-46mm,y-0.18mm),(-45.44mm,y-0.18mm)]
+  + [(-45.44mm,y+ribPitch*i),(-44.69mm,y+ribPitch*i),
+     (-44.69mm,y+0.42mm+ribPitch*i),(-45.44mm,y+0.42mm+ribPitch*i) for i in range(9)]
+  + [(-45.44mm,y+ribPitch*8+0.6mm),(-46mm,y+ribPitch*8+0.6mm)]
+profile sideRight(y) =
+  [(46mm,y+0.6mm),(45.44mm,y+0.6mm)]
+  + [(45.44mm,y+0.42mm-ribPitch*i),(44.69mm,y+0.42mm-ribPitch*i),
+     (44.69mm,y-ribPitch*i),(45.44mm,y-ribPitch*i) for i in range(15)]
+  + [(45.44mm,y-ribPitch*14-0.18mm),(46mm,y-ribPitch*14-0.18mm)]
+part hindCase = extrude(2.82mm,spine,@shell(0mm))
+  |> cartridge = cutPrism(0mm,cardBase,(-30.3mm,111.4mm),(30.3mm,150mm))
+  |> contactBar = cutPrism(0mm,cardBase+1.1mm,(-25mm,111.4mm),(25mm,115mm))
+  |> contrast = cutPrism(wheelBase,wheelEnd,(-46mm,107.75mm),(-36.8mm,124.25mm))
+  |> volume = cutPrism(wheelBase,wheelEnd,(36.8mm,88.75mm),(46mm,105.25mm))
+  |> accessory = cutPrism(division-9.8mm,division-1.74mm,(43.68mm,114.7mm),(46mm,128.9mm))
+  |> supply = cutPrism(division-10mm,division-1.9mm,(-46mm,25mm),(-43.68mm,33.1mm))
+  |> jack = cutPrism(division-8.64mm,division-2.16mm,(-5.09mm,-1mm),(1.39mm,1.32mm))
+  |> lowerGrip = cutPrism(2.2mm,spine-0.52mm,@sideLeft(5.6mm))
+  |> upperGrip = cutPrism(2.2mm,spine-0.52mm,@sideLeft(33.81mm))
+  |> outerGrip = cutPrism(2.2mm,spine-0.52mm,@sideRight(51.17mm))
+  |> color(#EFEAE6)
+part rearBend = loft((0.52mm,@recess(2.3mm)),(0.69mm,@recess(1.42mm)),
+  (1.19mm,@recess(0.67mm)),(1.94mm,@recess(0.17mm)),(2.82mm,@recess(0mm)))
+  |> color(#EFEAE6)
+profile access = rounded(-3.6mm,32.6mm,59.6mm,56.8mm,2.2mm,50um)
+part rearDeck = extrude(0mm,0.52mm,@recess(2.3mm))
+  |> cellBay = cutPrism(-1mm,1mm,@access)
+  |> fastenerA = cutCylinder(-1mm,1mm,-37.6mm,138mm,4.3mm)
+  |> fastenerB = cutCylinder(-1mm,1mm,37.6mm,138mm,4.3mm)
+  |> fastenerC = cutCylinder(-1mm,1mm,-37.6mm,69.8mm,4.3mm)
+  |> fastenerD = cutCylinder(-1mm,1mm,37.6mm,69.8mm,4.3mm)
+  |> color(#EFEAE6)
+component Screw(tone) {
+  shadow = cylinder(4.08mm,0.12mm) |> at(0mm,0mm,0.4mm) |> color(#484443)
+  headCap = cylinder(2.86mm,0.28mm) |> round(0.1mm) |> at(0mm,0mm,0.12mm) |> color(tone)
+}
+instances closures = Screw(#827E71) at {
+ topL:(-37.6mm,138mm,0mm),topR:(37.6mm,138mm,0mm),midL:(-37.6mm,69.8mm,0mm),midR:(37.6mm,69.8mm,0mm)
+}
+part shadowLip = extrude(0.38mm,0.52mm,@access) |> color(#8A837D)
+profile hatch = rounded(-3.6mm,32.6mm,59mm,56.2mm,2mm,50um)
+part door = extrude(0mm,0.38mm,@hatch) |> color(#F4EFEB)
+component Ridging(span) {
+  line = box(span,0.99mm,0.52mm) |> round(0.24mm) |> color(#F4EFEB)
+}
+instances grip = Ridging(56mm) at [(-3.6mm,6.88mm+ribPitch*i,-0.52mm) for i in range(22)]
+part catch = box(15.7mm,4.7mm,0.56mm) |> round(0.22mm) |> at(-3.6mm,56.9mm,-0.56mm) |> color(#CCC7BF)
+part cardSocket = box(49.98mm,3.54mm,1.4mm) |> at(0mm,113.2mm,cardBase-0.3mm) |> color(#454347)
+component Contact(tone) {
+  pin = box(0.74mm,2.4mm,0.14mm) |> color(tone)
+}
+instances pins = Contact(#B99857) at [(-23.25mm+1.5mm*i,113.35mm,cardBase-0.44mm) for i in range(32)]
+group rear {
+  members hindCase rearBend rearDeck closures shadowLip door grip catch cardSocket pins
+}
+
+// Short, serrated thumb wheels sit inside actual side cuts.
+profile wheel =
+ [(cosTurn(7.93mm,2*i-24,96),sinTurn(7.93mm,2*i-24,96)),
+  (cosTurn(7.6mm,2*i-23,96),sinTurn(7.6mm,2*i-23,96)) for i in range(24)]
+ + [(0mm,7.93mm)]
+component Knob(tone) {
+  socket = box(0.22mm,16.48mm,2.77mm) |> at(36.91mm,0mm,0mm) |> color(#29282C)
+  dial = extrude(0.18mm,2.6mm,@wheel) |> at(37.02mm,0mm,0mm) |> color(tone)
+}
+instances vol = Knob(#37363C) at (0mm,97mm,wheelBase)
+instances contrastWheel = Knob(#37363C) at (0mm,116mm,wheelBase)
+group contrastMount {
+  members contrastWheel
+  mirror yes
+}
+part port = box(8.02mm,14.16mm,1.32mm)
+  |> portHole = cutPrism(0.15mm,1.9mm,(-2.53mm,-5.52mm),(2.53mm,5.52mm))
+  |> fillet(vertical,0.7mm) |> fillet(portHole.vertical,0.56mm) |> color(#C1BDB6)
+part link = box(4.96mm,10.96mm,0.55mm) |> at(0mm,0mm,0.15mm) |> color(#363338)
+part linkTongue = box(0.78mm,8.65mm,0.61mm) |> at(0mm,0mm,0.7mm) |> color(#8E8A83)
+group sidePort {
+  members port link linkTongue
+  rotate 0deg 90deg 0deg
+  at 43.68mm 121.8mm division-5.77mm
+}
+part adapter = box(8.1mm,8.1mm,1.32mm)
+  |> socketCut = cutCylinder(0.12mm,1.5mm,0mm,0mm,6.64mm) |> color(#EFEAE6)
+part dcRing = revolve(mm,(2.24,0),(3.29,0),(3.29,1.14),(3.19,1.2),(2.24,1.2)) |> at(0mm,0mm,0.12mm) |> color(#242326)
+part dcBack = cylinder(4.48mm,0.15mm) |> at(0mm,0mm,0.12mm) |> color(#120F11)
+part dcPost = cylinder(1.67mm,1.0mm) |> at(0mm,0mm,0.27mm) |> color(#B5AB99)
+group dc {
+  members adapter dcRing dcBack dcPost
+  rotate 0deg -90deg 0deg
+  at -43.68mm 29.05mm division-5.95mm
+}
+part audioSocket = box(6.48mm,6.48mm,1.32mm)
+  |> jackHole = cutCylinder(0.11mm,1.6mm,0mm,0mm,5.91mm) |> color(#EFEAE6)
+part jackRim = revolve(mm,(1.78,0),(2.94,0),(2.94,1.19),(1.78,1.19)) |> at(0mm,0mm,0.11mm) |> color(#484343)
+part jackFloor = cylinder(3.56mm,0.08mm) |> at(0mm,0mm,0.11mm) |> color(#181719)
+group audioJack {
+  members audioSocket jackRim jackFloor
+  rotate 90deg 0deg 0deg
+  at -1.85mm 1.32mm division-5.4mm
+}
+group connections {
+  members vol contrastMount sidePort dc audioJack
+}
+
+// Small bold wordmark. Each profile is measured about its own letter center.
+profile makerN = [(-1.39mm,-1.4mm),(-0.6mm,-1.4mm),(-0.6mm,0.31mm),(0.57mm,-1.4mm),
+ (1.39mm,-1.4mm),(1.39mm,1.4mm),(0.6mm,1.4mm),(0.6mm,-0.27mm),(-0.57mm,1.4mm),(-1.39mm,1.4mm)]
+profile makeri = [(-0.44mm,-1.4mm),(0.44mm,-1.4mm),(0.44mm,0.54mm),(-0.44mm,0.54mm)]
+profile dot = [(-0.44mm,0.84mm),(0.44mm,0.84mm),(0.44mm,1.41mm),(-0.44mm,1.41mm)]
+profile makern = [
+ (-1.18mm,-1.4mm),(-0.32mm,-1.4mm),(-0.32mm,-0.24mm),
+ cubic((-0.32mm,0.38mm),(0.32mm,0.38mm),(0.32mm,-0.24mm),20um),
+ (0.32mm,-1.4mm),(1.18mm,-1.4mm),(1.18mm,-0.32mm),
+ cubic((1.18mm,0.65mm),(0.32mm,0.96mm),(-0.32mm,0.4mm),20um),
+ (-0.32mm,0.57mm),(-1.18mm,0.57mm)]
+profile makert = [(-0.44mm,-1.4mm),(0.44mm,-1.4mm),(0.44mm,0.16mm),
+ (0.79mm,0.16mm),(0.79mm,0.58mm),(0.44mm,0.58mm),(0.44mm,1.21mm),
+ (-0.44mm,1.21mm),(-0.44mm,0.58mm),(-0.79mm,0.58mm),(-0.79mm,0.16mm),(-0.44mm,0.16mm)]
+profile makere = [(0.32mm,-0.76mm),
+ cubic((0.27mm,-1.36mm),(-0.36mm,-1.31mm),(-0.36mm,-0.54mm),20um),(1.2mm,-0.54mm),
+ cubic((1.2mm,1.03mm),(-1.2mm,0.96mm),(-1.2mm,-0.45mm),20um),
+ cubic((-1.2mm,-1.81mm),(0.93mm,-1.66mm),(1.11mm,-0.76mm),20um)]
+profile makerEye = [(-0.36mm,-0.21mm),(0.33mm,-0.21mm),cubic((0.33mm,0.49mm),(-0.36mm,0.49mm),(-0.36mm,-0.21mm),12um)]
+profile makerd = [(1.2mm,-1.4mm),(1.2mm,1.4mm),(0.34mm,1.4mm),(0.34mm,0.4mm),
+ cubic((-0.37mm,0.93mm),(-1.23mm,0.41mm),(-1.23mm,-0.46mm),20um),
+ cubic((-1.23mm,-1.34mm),(-0.41mm,-1.79mm),(0.34mm,-1.24mm),20um),
+ (0.34mm,-1.4mm)]
+profile oShape(rx,ry) = [(cosTurn(rx,i,20),-0.43mm+sinTurn(ry,i,20)) for i in range(20)]
+profile makerCounter = @oShape(0.31mm,0.66mm)
+profile makerOval = @oShape(1.22mm,1.03mm)
+label maker = text("Nintendo",2.8mm,0.04mm,2.55mm)
+  |> glyph("N",@makerN)
+  |> glyph("i",@makeri) |> glyph("i",@dot)
+  |> glyph("n",@makern)
+  |> glyph("t",@makert)
+  |> glyph("e",@makere,@makerEye)
+  |> glyph("d",@makerd,@makerCounter)
+  |> glyph("o",@makerOval,@makerCounter)
+  |> at(-28.42mm,75.02mm,front) |> color(#433F99)
+
+// GAME BOY. Right-leaning strokes, curved bowls and cut-through counters.
+profile italicG = [(2.0mm,2.14mm),(3.69mm,2.14mm),(3.37mm,0.22mm),
+ cubic((0.89mm,-0.63mm),(-0.43mm,0.88mm),(0.26mm,2.99mm),24um),
+ cubic((0.72mm,4.36mm),(2.08mm,5.18mm),(4.09mm,4.74mm),24um),
+ (3.98mm,4.1mm),cubic((2.25mm,4.49mm),(1.21mm,3.8mm),(0.9mm,2.72mm),24um),
+ cubic((0.49mm,1.32mm),(1.14mm,0.34mm),(2.78mm,0.75mm),24um),
+ (2.92mm,1.51mm),(1.91mm,1.51mm)]
+profile italicA = [(0mm,0mm),(0.75mm,0mm),(1.38mm,1.25mm),(2.66mm,1.25mm),
+ (2.88mm,0mm),(3.58mm,0mm),(2.67mm,4.8mm),(2.35mm,4.8mm)]
+profile italicAEye = [(1.69mm,1.89mm),(2.56mm,1.89mm),(2.34mm,3.29mm)]
+profile italicM = [(0mm,0mm),(0.71mm,0mm),(1.73mm,3.12mm),(2.49mm,0mm),
+ (4.16mm,3.05mm),(4.46mm,0mm),(5.14mm,0mm),(4.71mm,4.81mm),
+ (4.34mm,4.81mm),(2.72mm,1.88mm),(2.01mm,4.81mm),(1.62mm,4.81mm)]
+profile italicE = [(0mm,0mm),(2.9mm,0mm),(3mm,0.62mm),(0.82mm,0.62mm),
+ (1.04mm,1.98mm),(2.77mm,1.98mm),(2.87mm,2.6mm),(1.13mm,2.6mm),
+ (1.35mm,4.11mm),(3.33mm,4.11mm),(3.43mm,4.75mm),(0.77mm,4.75mm)]
+profile italicB = [(0mm,0mm),(1.37mm,0mm),
+ cubic((2.98mm,0mm),(3.74mm,1.99mm),(2.46mm,2.56mm),20um),
+ cubic((3.31mm,3.28mm),(3.15mm,4.75mm),(1.68mm,4.75mm),20um),(0.76mm,4.75mm)]
+profile upperBowl = [(1.12mm,2.89mm),(1.59mm,2.89mm),
+ cubic((2.39mm,2.89mm),(2.43mm,4.11mm),(1.67mm,4.11mm),14um),(1.33mm,4.11mm)]
+profile lowerBowl = [(0.82mm,0.66mm),(1.46mm,0.66mm),
+ cubic((2.58mm,0.66mm),(2.66mm,2.25mm),(1.55mm,2.25mm),14um),(1.06mm,2.25mm)]
+profile italicO = [(1.54mm,-0.04mm),
+ cubic((-1.07mm,-0.04mm),(-0.07mm,4.83mm),(2.45mm,4.83mm),21um),
+ cubic((4.97mm,4.83mm),(4.02mm,-0.04mm),(1.54mm,-0.04mm),21um)]
+profile openO = [(1.61mm,0.62mm),
+ cubic((0.12mm,0.62mm),(0.81mm,4.15mm),(2.41mm,4.15mm),20um),
+ cubic((3.89mm,4.15mm),(3.26mm,0.62mm),(1.61mm,0.62mm),20um)]
+profile italicY = [(0.96mm,0mm),(1.68mm,0mm),(2.05mm,2.4mm),(3.92mm,4.75mm),
+ (3.04mm,4.75mm),(1.77mm,3.15mm),(0.81mm,4.75mm),(0mm,4.75mm),(1.32mm,2.4mm)]
+part gType = extrude(0mm,0.04mm,@italicG) |> color(#433F99)
+part aType = extrude(0mm,0.04mm,@italicA) |> counter = cutPrism(-0.1mm,0.1mm,@italicAEye) |> at(3.88mm,0mm,0mm) |> color(#433F99)
+part mType = extrude(0mm,0.04mm,@italicM) |> at(7.83mm,0mm,0mm) |> color(#433F99)
+part eType = extrude(0mm,0.04mm,@italicE) |> at(13.36mm,0mm,0mm) |> color(#433F99)
+part bType = extrude(0mm,0.04mm,@italicB)
+  |> counterUpper = cutPrism(-0.1mm,0.1mm,@upperBowl)
+  |> counterLower = cutPrism(-0.1mm,0.1mm,@lowerBowl)
+  |> at(18.06mm,0mm,0mm) |> color(#433F99)
+part oType = extrude(0mm,0.04mm,@italicO) |> counter = cutPrism(-0.1mm,0.1mm,@openO) |> at(21.28mm,0mm,0mm) |> color(#433F99)
+part yType = extrude(0mm,0.04mm,@italicY) |> at(25.37mm,0mm,0mm) |> color(#433F99)
+label tm = text("TM",1.53mm,0.04mm,1.76mm) |> at(30.31mm,0.76mm,0mm) |> color(#433F99)
+group inscriptionFace {
+  members gType aType mType eType bType oType yType tm
+  at -17.57mm 73.2mm front
+}
+
+group console {
+  members fascia head monitor controls audioControls rear connections maker inscriptionFace
+  rotate 90deg 0deg 0deg
+  at 0mm division 0mm
+}
+finish plastic = surface(0,61,46) on *
+finish dpadFinish = surface(20,20,57) |> coat(38) on #222124 #343337
+finish thumbFinish = surface(5,16,56) |> coat(92) on #262529
+finish printed = surface(9,58,22) on #433F99 #D9E0E1
+finish buttonFinish = surface(8,19,48) |> coat(59) on #B11E5D
+finish tint = surface(28,34,36) |> coat(23) on #383642
+finish ink = surface(79,54,25) on #0D0C18 #390925 #111114 #211E26 #1D191A #2E1620 #221C16
+finish screen = surface(98,79,25) |> gradient(z,#535002,#88A303) on #869D02
+finish board = surface(85,67,24) on #5C6805
+finish polarizer = surface(0,12,20) |> glass(100) on #B4CC01
+finish rubber = surface(0,72,63) on #A59D9E
+finish grilleWall = surface(2,69,35) |> gradient(z,#8D827C,#EAE3DF) on #DBD2CE
+finish metal = surface(78,38,40) on #B99857 #827E71 #B5AB99 #C1BDB6

@@ -33,6 +33,12 @@ instances keys = Key(21mm) at [(-22mm+22mm*i,0mm,0mm) for i in range(3)]
 
 For agent-assisted modeling, start with the [model-solids skill](../.agents/skills/model-solids/SKILL.md). It includes shape recipes, a mesh report and an edit workflow. Agents without skill discovery can read the same file directly.
 
+For detailed photo reconstruction, we recommend **GPT-6.3 Astra** with **at least High reasoning**. We used **Max** for the gallery examples. In Kaitoi Desktop, choose the native Codex provider and Build mode. Attach the clearest original photo you have. Include one measured dimension if scale matters.
+
+The skill asks the agent to compare each major revision with the photo from the same angle, correct the biggest visible mismatch and check the result again. A second view helps catch problems with depth. Tell the agent which details matter most to you.
+
+On longer builds the [report helper](../.agents/skills/model-solids/scripts/report.mjs) updates one local HTML page as the agent saves checkpoints. Open `index.html` to compare each timestamped capture with the photo, read the highlighted script and access the exported files. Keep the folder together when sharing. The native preview stays visible until a Blender Cycles render is ready. The report runs on Node.js 20.11 or newer with no dependencies or separate Python installation. Blender runs the optional render script with its bundled Python.
+
 
 ### Repeat a detail around an axis
 
@@ -50,7 +56,11 @@ Place one tick 14 mm from the center. `ring(z,12)` rotates the entire component 
 
 ## Script files and examples
 
-Use the full package name from `Cargo.toml` as the script extension. The CLI creates that filename automatically with `example SLUG DIRECTORY`. Use `example` for the catalog or `example SLUG` to print just the source. Choose an existing directory. All complete designs in `examples/` use this suffix. The old `.model` suffix remains valid for saved scripts and existing revision archives. The reader accepts source by content.
+Run `example` to list bundled scripts, one name per line. Use `example SLUG` to print the source. The native CLI also accepts `example SLUG DIRECTORY` to save a copy in an existing directory without overwriting a file.
+
+Both CLIs discover scripts directly inside the package’s `examples/` folder. Use the package name from `Cargo.toml` as the file extension. Cargo embeds the scripts in the native executable at build time. Run `cargo build --release` after adding, changing or removing one. The npm CLI reads the files in the installed package.
+
+The old `.model` suffix remains valid for saved scripts and existing revision archives. The reader accepts source by content.
 
 ## Make a mounting plate
 
