@@ -25,10 +25,10 @@ Turn a description or reference photo into an editable 3D model. Refine dimensio
 
 ## Quick start
 
-With **Node.js 20.11 or newer**, run these commands in an empty folder. They install the package and agent skills, then build the keyboard above locally using WebAssembly.
+With **Node.js 20.11 or newer**, open an empty folder and run these commands to build the keyboard above locally. `--prefix .` keeps the install in this folder even if a parent folder already has a `package.json`.
 
 ```sh
-npm install @kaitoi/taper
+npm install --prefix . @kaitoi/taper
 npx taper skills install
 npx taper example synth > synth.taper
 npx taper deliver synth.taper ./synth-output
@@ -272,9 +272,15 @@ echo "$out"
 
 ## Install the agent skills
 
-Run the installed CLI with `skills install` from the project root. It puts the same skills in `.agents/skills/` for [Codex](https://learn.chatgpt.com/docs/build-skills) and [Gemini CLI](https://geminicli.com/docs/cli/skills/), and in `.claude/skills/` for [Claude Code](https://code.claude.com/docs/en/skills). Reload your agent to discover them.
+Run `skills install` from the project root to install the same skills for each agent.
 
-Use `skills install --global` to install under your home directory, or pass a custom skills directory for another agent. The command preserves local edits.
+| Agent | Project folder |
+| --- | --- |
+| Kaitoi Code and Desktop | `.kaitoi/skills/` |
+| [Codex](https://learn.chatgpt.com/docs/build-skills) and [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `.agents/skills/` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` |
+
+For all projects, run `skills install --global`. It uses the same folders under your home directory, including `~/.kaitoi/skills/` on macOS and Linux or `%USERPROFILE%\.kaitoi\skills` on Windows. Pass a directory instead to install only there. The installer preserves local edits. Start a new agent session to pick up the skills.
 
 ## Render and inspect
 

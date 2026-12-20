@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { cp, lstat, readFile, readdir, mkdir, writeFile } from 'node:fs/promises'
+import { cp, lstat, readFile, readdir, mkdir, rename, unlink, writeFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { join, resolve } from 'node:path'
 import { homedir } from 'node:os'
@@ -21,9 +22,10 @@ async function installSkills(target) {
   const global = target === '--global'
   const rootDir = global ? homedir() : process.cwd()
   const directories = target && !global ? [resolve(target)]
-    : ['.agents', '.claude'].map(dir => join(rootDir, dir, 'skills'))
+    : ['.agents', '.claude', '.kaitoi'].map(dir => join(rootDir, dir, 'skills'))
   const source = join(root, 'skills')
   const pending = []
+  const updates = []
   const names = (await readdir(source)).sort()
   for (const slug of names) {
     const from = join(source, slug)
@@ -34,17 +36,28 @@ async function installSkills(target) {
         if (error.code !== 'ENOENT') throw error
       })
       if (!existing) pending.push({ from, to, directory })
-      else await checkInstalled(from, to, existing)
+      else await checkInstalled(from, to, existing, updates)
     }
   }
   for (const { from, to, directory } of pending) {
     await mkdir(directory, { recursive: true })
     await cp(from, to, { recursive: true, force: false, errorOnExist: true })
   }
+  for (const { file, bytes, installed, conflict } of updates) {
+    const temp = file + '.' + randomUUID()
+    await writeFile(temp, bytes, { flag: 'wx' })
+    try {
+      if (!(await lstat(file)).isFile() || !(await readFile(file)).equals(installed)) throw conflict
+      await rename(temp, file)
+    } catch (error) {
+      await unlink(temp)
+      throw error
+    }
+  }
   for (const directory of directories) console.log(names.join(', ') + ' in ' + directory)
 }
 
-async function checkInstalled(from, to, existing) {
+async function checkInstalled(from, to, existing, updates) {
   const conflict = new Error('Move the existing skill aside before installing: ' + to)
   if (!existing.isDirectory()) throw conflict
   for (const file of await readdir(from, { recursive: true })) {
@@ -52,7 +65,17 @@ async function checkInstalled(from, to, existing) {
     const local = await lstat(b).catch(() => { throw conflict })
     if ((await lstat(a)).isDirectory()) {
       if (!local.isDirectory()) throw conflict
-    } else if (!local.isFile() || !(await readFile(a)).equals(await readFile(b))) throw conflict
+    } else {
+      if (!local.isFile()) throw conflict
+      const bytes = await readFile(a)
+      const installed = await readFile(b)
+      if (bytes.equals(installed)) continue
+      // The only bundled skill file changed since 0.1.0. Upgrade the original
+      // copy only after every other file at every destination passes preflight.
+      if (file !== 'USAGE.md' || createHash('sha256').update(installed).digest('hex')
+        !== '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a') throw conflict
+      updates.push({ file: b, bytes, installed, conflict })
+    }
   }
 }
 
