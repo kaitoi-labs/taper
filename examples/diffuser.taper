@@ -1,0 +1,5 @@
+design Adapter
+profile base = [(32mm,0mm),(32mm,18mm),(-32mm,18mm),(-32mm,-18mm),(32mm,-18mm)]
+profile socket = [polar(19mm,i,48) for i in range(48)]
+part reducer = loft((0mm,@base),(36mm,@socket)) |> color(#3C807F)
+finish satin = surface(72,32,38) on #3C807F

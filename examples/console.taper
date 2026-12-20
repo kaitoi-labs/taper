@@ -1,0 +1,110 @@
+// Coordinates locate the center of each bottom face.
+design Console
+length width = 300mm
+length inner = width - 18mm
+length edge = width - 9mm
+length side = edge / 2
+length dialSize = 18mm
+length shaftSize = 6mm
+length radialGap = 0.5mm
+length relief = radialGap * 2
+length drillSize = shaftSize + relief
+
+row dials {
+  keys gain low mid high drive mix time level
+  span width
+  center 0mm 47mm
+  margin 16mm
+  diameter dialSize
+  gap 6mm
+}
+
+plate base {
+  size inner 148mm 21mm
+  at 0mm 0mm 0mm
+  color 18252A
+}
+plate left {
+  size 9mm 148mm 25mm
+  at -side 0mm 0mm
+  color AB653D
+}
+plate right {
+  size 9mm 148mm 25mm
+  at side 0mm 0mm
+  color AB653D
+}
+plate panel {
+  size inner 148mm 2mm
+  at 0mm 0mm 21mm
+  bevel 4mm
+  bore dials drillSize
+  color 254D54
+}
+plate display {
+  bevel 2mm
+  size 84mm 28mm 1.5mm
+  at 0mm 11mm 23mm
+  color 071C21
+}
+cylinder shaft {
+  on dials
+  at 0mm 0mm 21mm
+  diameter shaftSize
+  height 3mm
+  color BAC4C5
+}
+cylinder skirt {
+  on dials
+  at 0mm 0mm 24mm
+  diameter dialSize
+  height 2mm
+  color 101A1D
+}
+cylinder dial {
+  on dials
+  at 0mm 0mm 26mm
+  diameter 16mm
+  height 10mm
+  color 162123
+}
+cylinder cap {
+  on dials
+  at 0mm 0mm 36mm
+  diameter 15.2mm
+  height 0.5mm
+  color E7DFCB
+  tint gain F1603D
+}
+plate mark {
+  on dials
+  at 0mm 4.2mm 36.5mm
+  size 1.1mm 5.6mm 0.25mm
+  color 122022
+}
+plate tick {
+  on dials
+  at 0mm 13mm 23mm
+  size 0.65mm 2mm 0.2mm
+  color EDE5CF
+}
+
+fit mounting {
+  plate panel
+  pins shaft
+  clearance radialGap
+  tolerance 1um
+}
+
+group controls {
+  members panel shaft skirt dial cap mark tick
+  at 0mm 0mm 0mm
+  rotate 0deg 0deg 0deg
+  mirror no
+}
+group assembly {
+  members controls base left right display
+  at 0mm 0mm 0mm
+  rotate 0deg 0deg 0deg
+  mirror no
+}

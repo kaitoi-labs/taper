@@ -1,0 +1,18 @@
+// Each site has a movable base and lens. The spare shares the geometry.
+design Beacons
+param height = 9mm
+component Light(h,ink) {
+  base = box(12mm,12mm,3mm) |> color(#304359)
+  lens = cylinder(8mm,h) |> at(0mm,0mm,3mm) |> color(ink)
+}
+instances rail = Light(height,#E0CA45) grouped at {
+  port: (-15mm,0mm,0mm),
+  starboard: (15mm,0mm,0mm)
+}
+override rail.port.lens { color #EA6758 }
+instances spare = Light(height,#24AE89) grouped at (0mm,22mm,0mm)
+group rack {
+  members rail spare
+  at 0mm 10mm 0mm
+  rotate 0deg 0deg 90deg
+}

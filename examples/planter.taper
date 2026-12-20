@@ -1,0 +1,14 @@
+design Planter
+param height = 90mm
+param lip = 20mm
+param drain = 6mm
+param groove = 12mm
+
+part pot = revolve(
+  (drain,0mm), (36mm,0mm),
+  (52mm,height - lip), (58mm,height - lip),
+  (60mm,height), (56mm,height),
+  (33mm,7mm), (drain,7mm))
+  |> radial(4,45deg)
+  |> cut(diameter:groove, z:-2mm)
+  |> color(#AC573E)

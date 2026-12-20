@@ -1,0 +1,8 @@
+design Pour
+param reach = 14mm
+part vessel = revolve(mm,(0,0),(37,0),(39,1),(40,3),(40,98),(39.7,98.7),(39,99),(38.3,98.7),(38,98),(38,4),(36,2),(0,2))
+  |> pull(180deg,23deg,75mm,95mm,reach,8mm)
+  |> at(0mm,0mm,3mm) |> color(#FAFCFC)
+part mat = box(122mm,110mm,3mm) |> round(1.2mm) |> color(#47746C)
+finish clear = surface(0,1,48) |> glass(100) on #FAFCFC
+finish cloth = surface(0,88,48) |> planes |> texture(weave,box,24mm) on #47746C

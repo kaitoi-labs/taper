@@ -1,0 +1,69 @@
+// Walnut cabinet. Open the middle drawer by increasing travel.
+design Sideboard
+param travel = 105mm
+param span = 1440mm
+param stock = 26mm
+
+component Leg(h) {
+  shoe = revolve(solid,mm,(14,0),(16,2),(18,38),(17,40)) |> color(#C68B44)
+  post = revolve(solid,(17mm,0mm),(25mm,h - 26mm),(31mm,h - 21mm),(31mm,h))
+    |> at(0mm,0mm,40mm) |> color(#58301F)
+}
+instances legs = Leg(162mm) grouped at {
+  a:(-598mm,-166mm,0mm),b:(598mm,-166mm,0mm),
+  c:(-598mm,166mm,0mm),d:(598mm,166mm,0mm)
+}
+part base = box(1300mm,402mm,36mm) |> round(8mm) |> at(0mm,0mm,202mm) |> color(#4C2C21)
+part skirt = box(span,486mm,stock) |> round(7mm) |> at(0mm,0mm,238mm) |> color(#814526)
+component Cheek(w,depth) {
+  gable = box(w,depth,488mm) |> round(4mm) |> color(#804323)
+}
+instances sides = Cheek(stock,478mm) at {left:(-span/2+13mm,0mm,264mm),right:(span/2 - 13mm,0mm,264mm)}
+instances dividers = Cheek(18mm,454mm) at {left:(-242mm,0mm,264mm),right:(242mm,0mm,264mm)}
+part back = box(span - 52mm,12mm,488mm) |> at(0mm,233mm,264mm) |> color(#442617)
+component Board(w,ink) {
+  slab = box(w,83mm,stock) |> round(3mm) |> color(ink)
+}
+instances top = Board(span+16mm,#A65F38) at [(0mm,-207.5mm+83mm*i,752mm) for i in range(6)]
+override top.i1.slab { color #96502E }
+override top.i3.slab { color #B06B41 }
+override top.i4.slab { color #9E5936 }
+
+component Door(w) {
+  face = box(w,18mm,476mm) |> round(4mm) |> color(#502815)
+}
+instances doors = Door(432mm) at {left:(-472mm,-223mm,270mm),right:(472mm,-223mm,270mm)}
+component Slat(ink) {
+  reed = box(16mm,14mm,472mm) |> round(6mm) |> color(ink)
+}
+instances west = Slat(#97522D) at [(-678mm+19mm*i,-239mm,272mm) for i in range(23)]
+instances east = Slat(#97522D) at [(260mm+19mm*i,-239mm,272mm) for i in range(23)]
+component Loop(w) {
+  bar = box(w,13mm,164mm) |> round(5mm) |> color(#E6AF5D)
+  foot = box(w,18mm,12mm) |> round(3mm) |> at(0mm,15.5mm,12mm) |> color(#AD6A32)
+  cap = box(w,18mm,12mm) |> round(3mm) |> at(0mm,15.5mm,140mm) |> color(#AD6A32)
+}
+instances pulls = Loop(12mm) grouped at {left:(-298mm,-270.5mm,426mm),right:(298mm,-270.5mm,426mm)}
+
+component Drawer(w,ink) {
+  tray = box(w - 24mm,428mm,115mm) |> hollow(12mm,10mm) |> at(0mm,225mm,12mm) |> color(#C18A5B)
+  front = box(w,22mm,154mm) |> round(5mm) |> color(ink)
+  inset = box(w - 31mm,8mm,123mm) |> round(3mm) |> at(0mm,-15mm,15.5mm) |> color(#894526)
+}
+instances drawers = Drawer(454mm,#A45E37) grouped at {
+  bottom:(0mm,-229mm,270mm),middle:(0mm,-229mm - travel,431mm),top:(0mm,-229mm,592mm)
+}
+override drawers.top.inset { color #975334 }
+override drawers.middle.inset { color #8F4D2C }
+component Knob(d) {
+  rose = cylinder(d,4mm) |> round(1.2mm) |> color(#925D2E)
+  button = revolve(solid,mm,(10,0),(8,4),(7,13),(16,18),(18,20),(18,24),(16,26),(10,28),(4,29))
+    |> at(0mm,0mm,4mm) |> color(#E9B567)
+}
+instances brass = Knob(40mm) grouped at {
+  bottom:(0mm,347mm,248mm),middle:(0mm,508mm,248mm+travel),top:(0mm,669mm,248mm)
+}
+group hardware {
+  members brass
+  rotate 90deg 0deg 0deg
+}

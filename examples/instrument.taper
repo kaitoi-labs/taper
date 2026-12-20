@@ -1,0 +1,9 @@
+design Receiver
+param radius = 14mm
+profile grip = [polar(radius+cosTurn(0.8mm,12*i,96),i,96) for i in range(96)]
+part housing = loft((110mm,74mm,0mm),(115mm,78mm,5mm),(102mm,67mm,36mm),(97mm,62mm,39mm))
+  |> centers((0mm,0mm),(0mm,0mm),(0mm,7mm),(0mm,7mm))
+  |> color(#135452)
+part tuning = extrude(0mm,8mm,@grip) |> at(25mm,7mm,39mm) |> color(#DDA458)
+part handle = spline(3mm,(-38mm,31mm,39mm),(-31mm,31mm,57mm),(0mm,31mm,60mm),(31mm,31mm,57mm),(38mm,31mm,39mm)) |> color(#BFCBCB)
+label band = text("FM 96",6mm,0.4mm) |> at(-19mm,7mm,39mm) |> color(#FFF4DE)

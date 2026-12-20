@@ -1,0 +1,348 @@
+//! Typed inputs. Integers keep comparisons exact at the supported 1 nanometre grid.
+use crate::Result;
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Length(i64);
+impl Length {
+    pub fn nanometres(n: i64) -> Result<Self> {
+        if n.unsigned_abs() > 10_000_000_000 {
+            return Err("length outside ±10 m".into());
+        }
+        Ok(Self(n))
+    }
+    pub fn nm(self) -> i64 {
+        self.0
+    }
+    pub fn mm(self) -> f64 {
+        self.0 as f64 / 1_000_000.
+    }
+    pub fn positive(self, field: &str) -> Result<Self> {
+        if self.0 < 1000 {
+            Err(format!("{field} must be at least 1 um"))
+        } else {
+            Ok(self)
+        }
+    }
+}
+pub(crate) fn checked_degrees(value: i16) -> Result<i16> {
+    if value.unsigned_abs() > 720 {
+        return Err("angle outside ±720deg".into());
+    }
+    Ok(value)
+}
+
+pub type Color = [u8; 3];
+
+/// One optional optical treatment per surface. Intensities are percentages.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum Effect {
+    Glass,
+    Opacity,
+    Glow,
+    Coat,
+}
+
+/// A repeating diffuse tile projected in the part's local coordinates.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum Pattern {
+    Weave,
+    Brush,
+    Grain,
+}
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Texture {
+    pub pattern: Pattern,
+    /// Fixed local axes, or choose the least foreshortened plane per face.
+    pub axes: Option<[usize; 2]>,
+    pub repeat: Length,
+}
+
+/// Two sRGB stops at the extrema of a local axis, mixed in linear light.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Gradient {
+    pub axis: usize,
+    pub low: Color,
+    pub high: Color,
+    /// Interior percentage and color pairs, terminated by zero.
+    pub stops: [(u8, Color); 6],
+    /// Angular periods and amplitude in percent of the axial span.
+    pub wave: [u8; 2],
+}
+
+/// Linear metalness and roughness in percent, smooth edge threshold in degrees.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Finish {
+    /// Index of refraction in thousandths. The glTF default is 1500.
+    pub ior_milli: u16,
+    pub metallic: u8,
+    pub roughness: u8,
+    pub crease: u8,
+    pub planes: bool,
+    pub gradient: Option<Gradient>,
+    pub texture: Option<Texture>,
+    pub effect: Option<(Effect, u8)>,
+}
+pub type Point = [f64; 3];
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Row {
+    pub keys: Vec<String>,
+    pub span: Length,
+    pub center: [Length; 2],
+    pub margin: Length,
+    pub diameter: Length,
+    pub gap: Length,
+}
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Copy)]
+pub enum Boolean {
+    Start,
+    Union,
+    Subtract,
+    Intersect,
+}
+pub const MAX_NODES: usize = 64;
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Operand {
+    pub name: String,
+    pub profile: Profile,
+    pub at: [Length; 3],
+    pub degrees: [i16; 3],
+}
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum RailCut {
+    /// Mill a bounded opening from local -Y, after rotation about Z.
+    Pocket {
+        angle: i16,
+        floor: Length,
+        fillet: Length,
+        outline: Vec<[Length; 2]>,
+    },
+    /// Several disjoint outlines share one tool axis, depth and fillet.
+    Pockets {
+        angle: i16,
+        floor: Length,
+        fillet: Length,
+        outlines: Vec<Vec<[Length; 2]>>,
+    },
+    /// A shared through projection on opposite visible loft walls.
+    Pierce {
+        angle: i16,
+        outlines: Vec<Vec<[Length; 2]>>,
+    },
+    /// A piece of the parent surface, backed by the pocket floor. Lift
+    /// translates the outer face along the tool axis, leaving the back fixed.
+    Inlay {
+        angle: i16,
+        floor: Length,
+        lift: Length,
+        outline: Vec<[Length; 2]>,
+    },
+    /// Follow the inner radius between two section landmarks.
+    Recess { rails: [u8; 2], floor: u8 },
+    /// Keep only the strip between two radii, optionally retreating along both end edges.
+    Band {
+        rails: [u8; 2],
+        radii: [u8; 2],
+        margin: u8,
+    },
+}
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Profile {
+    Panel {
+        stock: crate::turn::Blank,
+        prisms: std::collections::BTreeMap<String, crate::turn::Prism>,
+        form: crate::turn::Form,
+    },
+    Compose(Vec<(Boolean, Operand)>),
+    Shell(crate::turn::wall::Plan),
+    Revolve(crate::turn::Revolve),
+    Extrude {
+        stock: crate::turn::Blank,
+        prisms: std::collections::BTreeMap<String, crate::turn::Prism>,
+    },
+    Plate {
+        size: [Length; 3],
+        bore: Option<(String, Length)>,
+        socket: Option<(String, Length)>,
+        bevel: Length,
+    },
+    Sweep(crate::sweep::Sweep),
+    Rolled {
+        heights: [Length; 2],
+        outline: Vec<[Length; 2]>,
+        radius: Length,
+        chord: Length,
+    },
+    Spline {
+        net: bool,
+        levels: Vec<(Length, Vec<[Length; 2]>)>,
+    },
+    Sections {
+        slice: Option<[Length; 2]>,
+        cut: Option<RailCut>,
+        cage: Option<u8>,
+        levels: Vec<(Length, Vec<[Length; 2]>)>,
+        fair: bool,
+    },
+    Loft {
+        rim: Option<Length>,
+        crown: Option<[u8; 2]>,
+        fair: bool,
+        levels: Vec<[Length; 3]>,
+        centers: Vec<[Length; 2]>,
+        outline: Vec<[Length; 2]>,
+    },
+    /// A fair sheet with one profile per window, in author order.
+    /// An empty profile selects the built-in slot.
+    PatternedSheet {
+        windows: Vec<[u8; 5]>,
+        outlines: Vec<Vec<[Length; 2]>>,
+        thickness: Length,
+        rows: Vec<Vec<[Length; 3]>>,
+        closed: bool,
+    },
+    /// Repeat a window layout in equal column spans of one fair sheet.
+    TiledSheet {
+        tiles: u8,
+        windows: Vec<[u8; 5]>,
+        outlines: Vec<Vec<[Length; 2]>>,
+        thickness: Length,
+        rows: Vec<Vec<[Length; 3]>>,
+        closed: bool,
+    },
+    Sheet {
+        windows: Vec<[u8; 5]>,
+        outline: Vec<[Length; 2]>,
+        fair: bool,
+        thickness: Length,
+        rows: Vec<Vec<[Length; 3]>>,
+        closed: bool,
+    },
+    Route(Box<crate::sweep::route::Plan>),
+    Tube {
+        diameter: Length,
+        path: crate::sweep::rail::Path,
+    },
+    Cylinder {
+        diameter: Length,
+        height: Length,
+    },
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct Part {
+    pub profile: Profile,
+    pub at: [Length; 3],
+    pub on: Option<String>,
+    pub color: Color,
+    pub tint: Option<(String, Color)>,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct Fit {
+    pub plate: String,
+    pub pins: String,
+    pub clearance: Length,
+    pub tolerance: Length,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct Group {
+    /// Fixed point of the local mirror and rotation, before translation.
+    pub pivot: [Length; 3],
+    pub members: Vec<String>,
+    pub at: [Length; 3],
+    pub degrees: [i16; 3],
+    pub mirror: bool,
+}
+/// A value bound to a component parameter, in declaration order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Argument {
+    Length(Length),
+    Color(Color),
+}
+
+/// A specialized, reusable definition. Coordinates in each member are local.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Component {
+    pub name: String,
+    pub arguments: Vec<Argument>,
+    pub members: Vec<(String, Part)>,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct Site {
+    pub key: String,
+    pub at: [Length; 3],
+}
+#[derive(Debug, Clone, PartialEq)]
+pub enum Placement {
+    Sites(Vec<Site>),
+    /// Rotate the whole component around a local coordinate axis.
+    Ring {
+        axis: usize,
+        count: usize,
+    },
+    Row(String),
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct Instances {
+    pub template: std::sync::Arc<Component>,
+    pub placement: Placement,
+    /// Give each placement its own local frame, shared by all its members.
+    pub grouped: bool,
+    /// Only the named occurrence changes material, never the shared solid.
+    pub colors: std::collections::BTreeMap<(String, String), Color>,
+}
+pub const MAX_INSTANCES: usize = 2048;
+
+/// A measurement of evaluated geometry. Sections use local Z, gaps use world Z.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Measure {
+    X(String),
+    Y(String),
+    Z(String),
+    Height(String),
+    Gap(String, String),
+    Clearance(String, String, Length),
+    Diameter(String, Length),
+    Bore(String, Length),
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Relation {
+    Equal,
+    Minimum,
+    Stack,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct Dimension {
+    pub measure: Measure,
+    pub relation: Relation,
+    pub value: Length,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub enum Operation {
+    /// Match final instance colors after overrides. An empty palette is the scene default.
+    Finish {
+        surface: Finish,
+        colors: Vec<Color>,
+    },
+    Dimension(Dimension),
+    Instances(Instances),
+    Group(Group),
+    Fit(Fit),
+    Row(Row),
+    Part(Part),
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct Feature {
+    pub name: String,
+    pub line: usize,
+    pub op: Operation,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct Design {
+    pub name: String,
+    pub features: Vec<Feature>,
+}
+pub fn valid_name(s: &str) -> bool {
+    s.len() <= 48
+        && s.starts_with(|c: char| c.is_ascii_alphabetic())
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}

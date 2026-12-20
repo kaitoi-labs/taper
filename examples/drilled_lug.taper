@@ -1,0 +1,12 @@
+design DrilledLug
+param reach = 41mm
+param level = 30mm
+param feed = 6mm
+param vent = 3mm
+
+part sleeve = revolve(
+  (11mm,0mm),(33mm,0mm),(26mm,40mm),(15mm,40mm))
+  |> joinPad(x:reach, z:level, width:9mm, thickness:15mm)
+  |> radial(1,0deg)
+  |> cut(diameter:vent, z:level + 4mm)
+  |> cut(diameter:feed, z:level - 4mm)

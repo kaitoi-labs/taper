@@ -1,0 +1,38 @@
+// Elapsed-time dial, face up. Shared geometry for each row of markings.
+design Elapsed
+param pitch = 31.5mm
+part shell = cylinder(84mm,13mm) |> round(2.5mm) |> color(#142E35)
+part collar = revolve(mm,(35,0),(41,0),(41,5),(35,5)) |> at(0mm,0mm,13mm) |> round(0.8mm) |> color(#C59558)
+part lip = revolve(mm,(35,0),(38,0),(38,1),(35,1)) |> at(0mm,0mm,18mm) |> round(0.4mm) |> color(#F0BE78)
+part face = cylinder(70mm,1mm) |> at(0mm,0mm,13mm) |> color(#F3E4C2)
+part rim = revolve(mm,(33.8,0),(34.5,0),(34.5,0.2),(33.8,0.2)) |> at(0mm,0mm,14mm) |> color(#243A40)
+
+// Keep the two rows adjacent. A deep division extends every fifth tick.
+component Division(w,d,c) {
+  bar = box(w,d,0.12mm) |> at(0mm,pitch+d/2,14mm) |> color(c)
+}
+instances minutes = Division(0.28mm,1.8mm,#243A40) at ring(z,60)
+component Index(ink) {
+  stem = box(0.75mm,2.4mm,0.12mm) |> at(0mm,pitch-1.2mm,14mm) |> color(ink)
+  stud = cylinder(1.3mm,0.48mm) |> round(0.18mm) |> at(0mm,39.4mm,18mm) |> color(#EBC07B)
+}
+instances hours = Index(#243A40) at ring(z,12)
+override hours.i0.stem { color #C23822 }
+
+label zero = text("60",5mm,0.12mm) |> style(dial) |> arc(24mm) |> at(0mm,0mm,14mm) |> color(#C23822)
+label quarter = text("15",5mm,0.12mm) |> style(dial) |> at(23mm,0mm,14mm) |> color(#243A40)
+label half = text("30",5mm,0.12mm) |> style(dial) |> at(0mm,-24mm,14mm) |> color(#243A40)
+label last = text("45",5mm,0.12mm) |> style(dial) |> at(-23mm,0mm,14mm) |> color(#243A40)
+label dialmark = text("PRECISION",2.4mm,0.09mm) |> style(dial) |> arc(12mm) |> at(0mm,0mm,14mm) |> color(#243A40)
+label unit = text("MIN",2.6mm,0.09mm) |> style(dial) |> at(0mm,-12mm,14mm) |> color(#243A40)
+
+part hub = cylinder(7mm,1.2mm) |> round(0.3mm) |> at(0mm,0mm,14mm) |> color(#243A40)
+part pointer = extrude(15.2mm,15.7mm,(-1mm,-8mm),(1mm,-8mm),(1.5mm,0mm),(0mm,30mm),(-1.5mm,0mm)) |> color(#C23822)
+group sweep {
+  members pointer
+  rotate 0deg 0deg -48deg
+}
+part button = cylinder(4.6mm,1.4mm) |> round(0.56mm) |> at(0mm,0mm,15.7mm) |> color(#C59558)
+finish brass = surface(84,24,40) on #C59558 #F0BE78 #EBC07B
+finish enamel = surface(8,29,40) |> coat(48) on #142E35 #C23822
+finish dial = surface(6,54,36) on *

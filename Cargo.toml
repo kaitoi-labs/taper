@@ -1,0 +1,23 @@
+[package]
+name = "taper"
+version = "0.1.0"
+license = "GPL-3.0-or-later"
+edition = "2021"
+publish = false
+description = "Parametric solid modeling with named edits, STEP export and mesh delivery"
+include = ["/src/**", "/examples/**", "/LICENSE", "/README.md", "/docs/**"]
+
+[lib]
+name = "modeling"
+
+[dependencies]
+sha2 = "=0.10.9"
+serde_json = "=1.0.157"
+
+# Keep paired trigonometric calls consistent with the release build on
+# the tested toolchain. Preserve debug checks and cheap dependency builds.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 0

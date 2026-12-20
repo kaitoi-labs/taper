@@ -1,0 +1,209 @@
+//! Choose once per distinct turned shape. Link matching straight walls
+//! transitively, so a shaft, sleeve and collar retain one circular grid.
+use super::*;
+use crate::eval::Solid;
+type Id = *const Solid;
+
+pub(super) fn grids(scene: &Scene, q: Resolution) -> Result<BTreeMap<Id, usize>> {
+    let mut counts = BTreeMap::new();
+    let Some(sag) = q.chord.filter(|_| scene.fits().is_empty()) else {
+        return Ok(counts);
+    };
+    let plan = Resolution {
+        // Bound the relative loss on small details in a much larger scene.
+        // A regular 40-gon loses under 0.42% of its disk area.
+        floor: q.floor.max(40),
+        adaptive: Some(sag),
+        ..q
+    };
+    let mut walls = BTreeMap::<i64, Vec<_>>::new();
+    let mut links = BTreeMap::<Id, Vec<Id>>::new();
+    for p in scene.parts() {
+        let id = Arc::as_ptr(&p.solid);
+        // A potential mating wall has the same radius and overlapping
+        // axis segments. Record every placement, even for shared meshes.
+        let mut record = |r: f64, lo: f64, hi: f64| {
+            if r > 0. {
+                let a = placed(p, [0., 0., lo]);
+                let b = placed(p, [0., 0., hi]);
+                walls
+                    .entry((r * 1e6).round() as i64)
+                    .or_default()
+                    .push((id, a, b));
+            }
+        };
+        let n = match &*p.solid {
+            Solid::Cylinder { radius, height } => {
+                record(*radius, 0., *height);
+                plan.for_radius(*radius).max(plan.floor)
+            }
+            Solid::Revolve(body) => {
+                let grid = match counts.get(&id) {
+                    Some(&n) => Some(n),
+                    None => body.local_grid(plan, sag)?,
+                };
+                let Some(n) = grid else {
+                    continue;
+                };
+                for (a, b, c) in body.profile() {
+                    if c.is_none() && (a[0] - b[0]).abs() < 1e-9 {
+                        record(a[0], a[1], b[1]);
+                    }
+                }
+                n
+            }
+            _ => continue,
+        };
+        counts.insert(id, n);
+    }
+    // Sweep one projection with the greatest spread. False positives
+    // only retain extra samples. A shared part can bridge several runs.
+    for group in walls.values_mut().filter(|v| v.len() > 1) {
+        let axis = (0..3)
+            .max_by_key(|&k| {
+                let (lo, hi) = group
+                    .iter()
+                    .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), (_, a, b)| {
+                        (lo.min(a[k]).min(b[k]), hi.max(a[k]).max(b[k]))
+                    });
+                ((hi - lo) * 1e6) as u64
+            })
+            .unwrap();
+        let low = |(_, a, b): &(Id, Point, Point)| a[axis].min(b[axis]);
+        group.sort_unstable_by(|a, b| low(a).total_cmp(&low(b)));
+        let mut end = f64::NEG_INFINITY;
+        let mut owner = group[0].0;
+        for wall @ &(id, a, b) in group.iter() {
+            if low(wall) > end + 1e-6 {
+                owner = id;
+            } else if owner != id {
+                links.entry(id).or_default().push(owner);
+                links.entry(owner).or_default().push(id);
+            }
+            end = end.max(a[axis].max(b[axis]));
+        }
+    }
+    while let Some(&start) = links.keys().next() {
+        let mut pending = vec![start];
+        let mut group = vec![];
+        let mut n = 0;
+        while let Some(id) = pending.pop() {
+            if let Some(neighbors) = links.remove(&id) {
+                pending.extend(neighbors);
+                n = n.max(counts[&id]);
+                group.push(id);
+            }
+        }
+        for id in group {
+            counts.insert(id, n);
+        }
+    }
+    Ok(counts)
+}
+
+// Two individually acceptable approximations can close a small gap.
+// Only compare opposing caps sharing a placement and a control net.
+// Multiple placements of one cached shape inherit its tightest budget.
+pub(super) fn panels(scene: &Scene, batch: &mut Batch, q: Resolution) -> Result<()> {
+    let sag = q.chord.unwrap();
+    let mut charts = BTreeMap::<_, Vec<_>>::new();
+    let mut uses = vec![0; batch.shapes.len()];
+    for (i, p) in scene.parts().iter().enumerate() {
+        let Solid::Panel(panel) = &*p.solid else {
+            continue;
+        };
+        if panel.poles().is_empty() {
+            continue;
+        }
+        uses[batch.indices[i]] += 1;
+        let frame = p.frame.axes.map(|a| a.map(f64::to_bits));
+        let origin = p.frame.point([p.at[0], p.at[1], 0.]).map(f64::to_bits);
+        let grid: Vec<_> = panel
+            .poles()
+            .iter()
+            .flatten()
+            .map(|a| a.map(f64::to_bits))
+            .collect();
+        let rows = charts.entry((frame, origin, grid)).or_default();
+        for (up, z, lo, hi) in panel.interfaces() {
+            rows.push((z + p.at[2], up, lo, hi, i));
+        }
+    }
+    let mut budget = 4_000_000usize;
+    let mut links = BTreeMap::<usize, Vec<_>>::new();
+    let mut degree = vec![0; uses.len()];
+    let mut limits = BTreeMap::<usize, (f64, usize)>::new();
+    for rows in charts.values_mut() {
+        rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for &(z, up, lo, hi, a) in rows.iter() {
+            if !up {
+                continue;
+            }
+            let start = rows.partition_point(|r| r.0 < z - 1e-7);
+            for &(h, other, x, y, b) in &rows[start..] {
+                let gap = h - z;
+                if gap > 3. * sag {
+                    break;
+                }
+                budget = budget
+                    .checked_sub(1)
+                    .ok_or("panel contact budget exceeded")?;
+                if other || a == b || (0..2).any(|k| hi[k] <= x[k] || lo[k] >= y[k]) {
+                    continue;
+                }
+                let [i, j] = [a, b].map(|k| batch.indices[k]);
+                degree[i] += 1;
+                degree[j] += 1;
+                if degree[j] == 1 && uses[j] == 1 && (0..2).all(|k| lo[k] <= x[k] && hi[k] >= y[k])
+                {
+                    links
+                        .entry(i)
+                        .or_default()
+                        .push((j, b, z - scene.parts()[a].at[2]));
+                }
+                if gap > 1e-7 && 0.45 * gap < sag {
+                    for (id, slot) in [(i, a), (j, b)] {
+                        let v = limits.entry(id).or_insert((sag, slot));
+                        v.0 = v.0.min(0.45 * gap);
+                    }
+                }
+            }
+        }
+    }
+    // Commit a support and all its inserts together. A chained or
+    // unsupported contact keeps the tighter independent budgets.
+    'support: for (i, inserts) in links {
+        if degree[i] != inserts.len() {
+            continue;
+        }
+        let mut pending = Vec::new();
+        for (j, b, z) in inserts {
+            if degree[j] != 1 {
+                continue 'support;
+            }
+            let Solid::Panel(p) = &*scene.parts()[b].solid else {
+                unreachable!()
+            };
+            let Some(m) = p.conform(&batch.shapes[j], &batch.shapes[i], z, &mut budget) else {
+                continue 'support;
+            };
+            pending.push((j, m));
+        }
+        limits.remove(&i);
+        for (j, m) in pending {
+            batch.shapes[j] = m;
+            limits.remove(&j);
+        }
+    }
+    for (id, (s, slot)) in limits {
+        batch.shapes[id] = sampled(
+            &scene.parts()[slot].solid,
+            Resolution {
+                adaptive: Some(s),
+                ..q
+            },
+            Sampling::Assembly,
+        )?;
+    }
+    Ok(())
+}

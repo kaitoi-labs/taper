@@ -1,0 +1,10 @@
+design Tracery
+profile ringRow(r,z) = [(cosTurn(r,i,32),sinTurn(r,i,32),z) for i in range(32)]
+profile motif = [(0mm,-9mm),(5mm,-3mm),(3mm,1mm),(5mm,4mm),(0mm,10mm),(-5mm,4mm),(-3mm,1mm),(-5mm,-3mm)]
+part shell = sheet(1.2mm,@ringRow(24mm,0mm),@ringRow(23mm,10mm),@ringRow(29mm,38mm),@ringRow(18mm,54mm))
+  |> closed(yes) |> fair(yes) |> outline(@motif)
+  |> window(92,10,8,90,52)
+  |> window(17,10,33,90,52)
+  |> window(42,10,58,90,52)
+  |> window(67,10,83,90,52)
+  |> color(#247985)

@@ -1,0 +1,3 @@
+design patch
+part wire = coil(3mm,6mm,14,(-52mm,12mm,8mm),(-26mm,3mm,8mm),(0mm,0mm,8mm),(26mm,3mm,8mm),(52mm,12mm,8mm)) |> phase(90deg) |> leads((-76mm,20mm,8mm),(76mm,20mm,8mm)) |> color(#227C78)
+finish jacket = surface(0,35,52) |> coat(25) on #227C78

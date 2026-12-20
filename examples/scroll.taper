@@ -1,0 +1,14 @@
+// Raised scroll and fine stringing on a sloping wall.
+// Share each height and radius with the turned stock.
+design Scrollwork
+part cup = revolve(mm,(0,0),(24,0),(32,32),(30,32),(22.5,2),(0,2)) |> color(#174B49)
+profile wall = [(24mm,0mm),(32mm,32mm)]
+profile ink = [(-5mm,6mm),(-2mm,9mm),(2mm,12mm),(4mm,16mm),(3mm,20mm),(-1mm,22mm),(-4mm,20mm),(-4mm,17mm),(-2mm,16mm)]
+profile curl = wrap(@ink,@wall,28mm,0.12mm)
+profile line(h) = [(scale(7mm,i-4,4),h+sinTurn(0.8mm,i,8)) for i in range(9)]
+profile edge(h) = wrap(@line(h),@wall,28mm,0.1mm)
+component Scroll(d) {
+  vine = spline(d,@curl) |> color(#EAB963)
+  border = sheet(0.52mm,@edge(26mm),@edge(27.1mm)) |> color(#EAB963)
+}
+instances rim = Scroll(0.85mm) at ring(z,12)

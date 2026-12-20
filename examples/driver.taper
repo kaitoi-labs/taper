@@ -1,0 +1,22 @@
+design Driver
+
+param waist = 27mm
+part grip = loft((27mm,22mm,0mm),(34mm,28mm,2mm),(39mm,32mm,12mm),
+    (36mm,30mm,38mm),(waist,24mm,62mm),(31mm,28mm,73mm),(28mm,26mm,76mm))
+  |> centers((0mm,0mm),(0mm,0mm),(0mm,1mm),(0mm,2mm),(0mm,0mm),(0mm,0mm),(0mm,0mm))
+  |> crown(66,89) |> fair(yes) |> color(#184451)
+
+// Four points define each flute. The round bore seats on the steel arbor.
+profile flute = [polar(12mm,4*i,160),polar(13mm,4*i+1,160),
+    polar(13mm,4*i+2,160),polar(12mm,4*i+3,160) for i in range(40)]
+part collar = extrude(78mm,86mm,@flute)
+  |> seat = cutCylinder(77mm,87mm,0mm,0mm,10mm) |> color(#3C4547)
+part band = cylinder(24mm,2mm) |> at(0mm,0mm,76mm) |> color(#D77A2B)
+part arbor = revolve(mm,(0,0),(5,0),(5,8),(10,8),(10,9),(8,11),
+    (6,11),(6,20),(5,21),(0,21)) |> at(0mm,0mm,78mm) |> color(#B4B9B7)
+profile hex = [polar(3.666mm,i,6) for i in range(6)]
+part bit = extrude(99mm,117mm,@hex) |> color(#757E80)
+
+finish rubber = surface(0,54,35) on #184451
+finish steel = surface(87,26,25) on #B4B9B7 #757E80 #3C4547
+finish paint = surface(20,29,35) on #D77A2B

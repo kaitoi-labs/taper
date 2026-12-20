@@ -1,0 +1,8 @@
+design Crossing
+param lower = 45mm
+param bore = 4mm
+
+part sleeve = revolve((9mm,0mm),(30mm,0mm),(30mm,110mm),(9mm,110mm))
+  |> radial(2,0deg)
+  |> cut(diameter:bore, z:lower, tilt:-27deg)
+  |> cut(diameter:bore, z:65mm, tilt:27deg)

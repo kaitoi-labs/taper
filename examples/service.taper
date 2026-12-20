@@ -1,0 +1,17 @@
+// Each outlet crosses a step and opens into the same gallery.
+design Service
+param shift = 0mm
+solid block = box(132mm,56mm,46mm)
+solid pad = box(92mm,28mm,8mm) |> at(0mm,0mm,43mm)
+solid seat = box(128mm,30mm,10mm) |> at(0mm,15mm,40mm)
+part body = combine(block) |> union(pad)
+  |> subtract(seat,
+    a: cylinder(7mm,70mm) |> at(-54mm,-18mm,-10mm),
+    b: cylinder(7mm,70mm) |> at(-54mm,18mm,-10mm),
+    c: cylinder(7mm,70mm) |> at(54mm,-18mm,-10mm),
+    d: cylinder(7mm,70mm) |> at(54mm,18mm,-10mm),
+    feed: cylinder(18mm,150mm) |> rotate(0deg,90deg,0deg) |> at(-75mm,0mm,22mm),
+    left: cylinder(8mm,74mm) |> at(shift - 32mm,0mm,-12mm),
+    center: cylinder(8mm,74mm) |> at(shift,0mm,-12mm),
+    right: cylinder(8mm,74mm) |> at(shift + 32mm,0mm,-12mm))
+  |> color(#257F80)

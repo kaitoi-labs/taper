@@ -1,0 +1,10 @@
+design Grip
+sweep grip {
+  at 0mm 0mm 0mm
+  height 40mm
+  radii 4mm 2mm
+  bow 6mm
+  lip 23mm 1mm 1.5mm
+  twist 110deg
+  color B7663C
+}

@@ -1,0 +1,514 @@
+//! Delivery adapters. All work is done in memory before publishing one file.
+pub use crate::step::StepLayout;
+mod obj;
+use obj::{arity, cell, obj, polygons};
+mod glb;
+use glb::glb;
+mod assembly;
+mod loops;
+mod proximity;
+mod seams;
+use crate::{
+    design::Point,
+    eval::{Instance, Scene},
+    mesh::{cross, dot, sampled, sub, Layout, Mesh, Resolution, Sampling},
+    producer::Producer,
+    step, Result,
+};
+use std::{
+    collections::BTreeMap,
+    fs::{self, OpenOptions},
+    io::Write,
+    path::Path,
+    sync::Arc,
+};
+
+pub const DEFAULT_SEGMENTS: usize = 160;
+pub enum Format {
+    Preview { segments: usize },
+    Step,
+    Glb { segments: usize },
+    Obj { segments: usize },
+    Stl { segments: usize },
+}
+/// A delivery may retain just one placed body of the evaluated assembly.
+/// Selection never edits the design or removes an assembly fit check.
+pub struct Target<'a> {
+    source: &'a Scene,
+    only: Option<(usize, Box<Scene>)>,
+}
+impl<'a> From<&'a Scene> for Target<'a> {
+    fn from(source: &'a Scene) -> Self {
+        Self { source, only: None }
+    }
+}
+impl<'a> Target<'a> {
+    /// Use the exact path reported by inspect, including any site key.
+    /// Compute chord resolution on the original assembly before selection.
+    pub fn part(source: &'a Scene, path: &str) -> Result<Self> {
+        let mut found = source
+            .parts()
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.path == path);
+        let (index, part) = found
+            .next()
+            .ok_or_else(|| format!("unknown part {path}. Use an exact part name from inspect."))?;
+        if found.next().is_some() {
+            return Err(format!("ambiguous part {path}"));
+        }
+        Ok(Self {
+            source,
+            only: Some((index, Box::new(source.isolate(part)))),
+        })
+    }
+
+    fn scene(&self) -> &Scene {
+        self.only.as_ref().map_or(self.source, |(_, s)| s)
+    }
+
+    fn build(&self, quality: Resolution, frames: &[bool], mode: Sampling) -> Result<Batch> {
+        // Fit tolerances depend on both sides of the fit, their transforms
+        // and the rounding performed by each format. Compact wires also need
+        // their neighbors to make the same clearance decision as the assembly.
+        if let Some((i, _)) = self.only.as_ref().filter(|(i, _)| {
+            mode == Sampling::Assembly
+                || !self.source.fits().is_empty()
+                || (mode == Sampling::Compact
+                    && quality.adaptive.is_some()
+                    && matches!(&*self.source.parts()[*i].solid, crate::eval::Solid::Tube(_)))
+        }) {
+            let mut full = build(self.source, quality, frames, mode)?;
+            let mesh = full.shapes.swap_remove(full.indices[*i]);
+            return Ok(Batch {
+                shapes: vec![mesh],
+                indices: vec![0],
+                adaptive_rounds: full.adaptive_rounds,
+            });
+        }
+        build(self.scene(), quality, frames, mode)
+    }
+}
+
+pub fn encode<'a>(scene: impl Into<Target<'a>>, format: Format) -> Result<Vec<u8>> {
+    encode_with_layout(scene, format, Layout::default())
+}
+/// Edit-oriented STEP topology. Some readers integrate across internal
+/// spline knots. Use the ordinary STEP writer for independent mass checks.
+pub fn encode_grouped_step<'a>(scene: impl Into<Target<'a>>) -> Result<Vec<u8>> {
+    encode_step(scene, StepLayout::Grouped)
+}
+
+pub fn encode_step<'a>(scene: impl Into<Target<'a>>, layout: StepLayout) -> Result<Vec<u8>> {
+    step::encode_with_layout(scene.into().scene(), layout)
+}
+pub fn encode_with_layout<'a>(
+    scene: impl Into<Target<'a>>,
+    format: Format,
+    layout: Layout,
+) -> Result<Vec<u8>> {
+    let target = scene.into();
+    if matches!(format, Format::Step) {
+        layout.check(false)?;
+    }
+    let (kind, n) = match format {
+        Format::Preview { segments } => return encode_preview(target, segments.into(), layout),
+        Format::Step => return step::encode(target.scene()),
+        Format::Glb { segments } => (MeshFile::Glb, segments),
+        Format::Obj { segments } => (MeshFile::Obj, segments),
+        Format::Stl { segments } => (MeshFile::Stl, segments),
+    };
+    encode_mesh(target, kind, n.into(), layout)
+}
+
+pub enum MeshFile {
+    Glb,
+    Obj,
+    Stl,
+}
+pub fn encode_preview<'a>(
+    scene: impl Into<Target<'a>>,
+    quality: Resolution,
+    layout: Layout,
+) -> Result<Vec<u8>> {
+    layout.check(false)?;
+    let target = scene.into();
+    crate::preview::render(
+        target.scene(),
+        &target.build(quality, &[true], layout.sampling())?,
+    )
+}
+
+pub fn encode_mesh<'a>(
+    scene: impl Into<Target<'a>>,
+    kind: MeshFile,
+    quality: Resolution,
+    layout: Layout,
+) -> Result<Vec<u8>> {
+    layout.check(matches!(kind, MeshFile::Obj))?;
+    let target = scene.into();
+    let scene = target.scene();
+    let mut b = target.build(quality, &[matches!(kind, MeshFile::Glb)], layout.sampling())?;
+    match kind {
+        MeshFile::Glb => glb(scene, &b, layout.sampling(), None, &Producer::default()),
+        MeshFile::Obj => {
+            let native = quality.chord.is_some();
+            let strips = b.refine(scene, layout, native)?;
+            obj(scene, &b, strips.as_deref(), quality.chord)
+        }
+        MeshFile::Stl => stl(scene, &b, &Producer::default()),
+    }
+}
+
+pub(crate) fn historical_views(
+    scene: &Scene,
+    n: usize,
+    mode: Sampling,
+    images: &BTreeMap<crate::design::Pattern, Vec<u8>>,
+    files: &mut Files,
+) -> Result<()> {
+    let batch = Target::from(scene).build(n.into(), &[true, false], mode)?;
+    files.insert(
+        "view.glb",
+        glb(
+            scene,
+            &batch,
+            Sampling::Grid,
+            Some(images),
+            &Producer::legacy(),
+        )?,
+    );
+    files.insert(
+        "preview.ppm",
+        crate::preview::view(scene, &batch, 0, true, &Producer::legacy())?,
+    );
+    Ok(())
+}
+
+pub(crate) type Files = BTreeMap<&'static str, Vec<u8>>;
+// All placed and instanced formats share the same local geometry. Keep
+// both precision checks, as the formats round in different frames.
+pub(crate) fn bundle<'a>(
+    scene: impl Into<Target<'a>>,
+    n: impl Into<Resolution>,
+    mode: Sampling,
+    archive: Option<(step::Encoding, &Producer)>,
+) -> Result<Files> {
+    assemble(
+        scene.into(),
+        n.into(),
+        mode,
+        archive,
+        archive.map(|_| 0),
+        StepLayout::Auto,
+    )
+}
+
+pub(crate) fn assemble(
+    target: Target<'_>,
+    n: Resolution,
+    mode: Sampling,
+    archive: Option<(step::Encoding, &Producer)>,
+    preview: Option<u32>,
+    step_layout: StepLayout,
+) -> Result<Files> {
+    let scene = target.scene();
+    let mut files = Files::new();
+    let current = Producer::default();
+    let producer = archive.map_or(&current, |(_, p)| p);
+    if !archive.is_some_and(|(encoding, _)| {
+        matches!(encoding.delivery(scene), step::Delivery::Unsupported)
+    }) {
+        files.insert(
+            "solid.step",
+            match archive {
+                Some((encoding, producer)) => step::write(scene, encoding, producer)?,
+                None => step::encode_with_layout(scene, step_layout)?,
+            },
+        );
+    }
+    let batch = target.build(n, &[true, false], mode)?;
+    files.insert("view.glb", glb(scene, &batch, mode, None, producer)?);
+    files.insert("print.stl", stl(scene, &batch, producer)?);
+    if let Some(view) = preview {
+        files.insert(
+            "preview.ppm",
+            crate::preview::view(scene, &batch, view, false, producer)?,
+        );
+    }
+    Ok(files)
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn guest(
+    scene: &Scene,
+    n: Resolution,
+    layout: Layout,
+    view: u32,
+    step_layout: StepLayout,
+) -> Result<Files> {
+    assemble(
+        scene.into(),
+        n,
+        layout.sampling(),
+        None,
+        Some(view),
+        step_layout,
+    )
+}
+
+/// Buffered writes may be lost after a crash. Revision storage always uses Sync.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Flush {
+    Sync,
+    Buffered,
+}
+
+pub fn publish(path: &Path, data: &[u8]) -> Result<()> {
+    publish_with_flush(path, data, Flush::Sync)
+}
+
+/// Write a complete temporary file, then rename it over the destination.
+pub fn publish_with_flush(path: &Path, data: &[u8], flush: Flush) -> Result<()> {
+    let file = path
+        .file_name()
+        .ok_or("missing file name")?
+        .to_string_lossy();
+    let tmp = path.with_file_name(format!(".{file}.{}.tmp", std::process::id()));
+    let result = {
+        let mut writer = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+            .map_err(|e| e.to_string())?;
+        writer.write_all(data).and_then(|_| match flush {
+            Flush::Sync => writer.sync_all(),
+            Flush::Buffered => Ok(()),
+        })
+    };
+    let result = result.and_then(|_| fs::rename(&tmp, path));
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result.map_err(|e| e.to_string())
+}
+
+pub(crate) struct Batch {
+    pub(crate) adaptive_rounds: bool,
+    pub(crate) shapes: Vec<Mesh>,
+    pub(crate) indices: Vec<usize>,
+}
+type ObjFaces = Vec<[u32; 4]>;
+impl Batch {
+    // Refine each shared shape once, charging every placement.
+    fn refine(
+        &mut self,
+        scene: &Scene,
+        layout: Layout,
+        native: bool,
+    ) -> Result<Option<Vec<ObjFaces>>> {
+        if !matches!(layout, Layout::Loops | Layout::Seams) {
+            return Ok(None);
+        }
+        let mut count = vec![(0, false); self.shapes.len()];
+        for (p, &i) in scene.parts().iter().zip(&self.indices) {
+            count[i].0 += 1;
+            count[i].1 = native && matches!(p.solid.as_ref(), crate::eval::Solid::Sheet(_));
+        }
+        let mut strips = Vec::new();
+        let mut left = crate::mesh::MAX_TRIANGLES;
+        for (m, (n, paired)) in self.shapes.iter_mut().zip(count) {
+            if matches!(layout, Layout::Loops) {
+                loops::refine(m, left / n, paired)?;
+                left -= n * m.faces.len();
+            } else {
+                let faces = seams::refine(m, left / n)?;
+                left -= n * faces.iter().map(|&f| arity(f) - 2).sum::<usize>();
+                strips.push(faces);
+            }
+        }
+        Ok(matches!(layout, Layout::Seams).then_some(strips))
+    }
+}
+fn build(scene: &Scene, quality: Resolution, frames: &[bool], mode: Sampling) -> Result<Batch> {
+    let assembly = mode == Sampling::Assembly && scene.fits().is_empty();
+    let mut batch = Batch {
+        adaptive_rounds: assembly && quality.chord.is_some(),
+        shapes: vec![],
+        indices: vec![],
+    };
+    let mut cache = BTreeMap::new();
+    let (mode, grids) = if mode == Sampling::Assembly {
+        (Sampling::Compact, assembly::grids(scene, quality)?)
+    } else {
+        (mode, BTreeMap::new())
+    };
+    let mut count = 0;
+    for p in scene.parts() {
+        let id = Arc::as_ptr(&p.solid);
+        let index = if let Some(&index) = cache.get(&id) {
+            index
+        } else {
+            let index = batch.shapes.len();
+            let (local, sampling) = match grids.get(&id) {
+                Some(&radial) => (
+                    Resolution {
+                        radial,
+                        adaptive: quality.chord,
+                        ..quality
+                    },
+                    Sampling::Assembly,
+                ),
+                None if assembly
+                    && quality.chord.is_some()
+                    && matches!(
+                        &*p.solid,
+                        crate::eval::Solid::Extrude(_) | crate::eval::Solid::Route(_)
+                    ) =>
+                {
+                    (quality, Sampling::Assembly)
+                }
+                None => (quality, mode),
+            };
+            batch
+                .shapes
+                .push(sampled(&p.solid, local, sampling).map_err(|e| format!("{}: {e}", p.path))?);
+            cache.insert(id, index);
+            index
+        };
+        count += batch.shapes[index].faces.len();
+        if count > crate::mesh::MAX_TRIANGLES {
+            return Err("mesh budget exceeded (one million placed triangles)".into());
+        }
+        batch.indices.push(index);
+    }
+    if assembly && quality.chord.is_some() {
+        assembly::panels(scene, &mut batch, quality)?;
+        count = batch
+            .indices
+            .iter()
+            .map(|&i| batch.shapes[i].faces.len())
+            .sum();
+        if count > crate::mesh::MAX_TRIANGLES {
+            return Err("assembly exceeds triangle limit".into());
+        }
+    }
+    if mode == Sampling::Compact {
+        proximity::protect(scene, &mut batch, quality, count, assembly)?;
+    }
+    if scene.fits().is_empty() {
+        return Ok(batch);
+    }
+    for &local in frames {
+        // Use a scene-wide maximum as a conservative, per-boundary positional
+        // error. GLB translations are also charged for a float32 reader.
+        let mut worst: f64 = 0.;
+        for (p, &idx) in scene.parts().iter().zip(&batch.indices) {
+            let norm = |point: Point| dot(point, point).sqrt();
+            let position_error = |point: Point| {
+                let m = metres(point);
+                norm(sub(m, rounded(m))) * 1000.
+            };
+            let mut local_error: f64 = 0.;
+            let mut reach: f64 = 0.;
+            for &v in &batch.shapes[idx].vertices {
+                if local {
+                    local_error = local_error.max(position_error(v));
+                    reach = reach.max(norm(v));
+                } else {
+                    let xyz = placed(p, v);
+                    worst = worst.max(norm(sub(rounded(xyz), xyz)));
+                }
+            }
+            if local {
+                local_error += position_error(p.at);
+                reach += norm(p.at);
+                let mut group = p.parent;
+                while let Some(idx) = group {
+                    let node = &scene.groups()[idx];
+                    // The Frobenius norm bounds the induced norm of the matrix error.
+                    let perturbation = node
+                        .local
+                        .axes
+                        .iter()
+                        .map(|&v| {
+                            let d = sub(rounded(v), v);
+                            dot(d, d)
+                        })
+                        .sum::<f64>()
+                        .sqrt();
+                    local_error +=
+                        position_error(node.local.origin) + (reach + local_error) * perturbation;
+                    reach += norm(node.local.origin);
+                    group = node.parent;
+                }
+                worst = worst.max(local_error);
+            }
+        }
+        for fit in scene.fits() {
+            fit.check_mesh(quality.radial, 2. * worst + 1e-9)?;
+        }
+    }
+    Ok(batch)
+}
+fn rounded(v: Point) -> Point {
+    v.map(|x| x as f32 as f64)
+}
+fn check_triangle(original: [Point; 3], delivered: [Point; 3]) -> Result<Point> {
+    let normal = |[a, b, c]: [Point; 3]| cross(sub(b, a), sub(c, a));
+    let n = normal(delivered);
+    if dot(normal(original), n) <= 0. {
+        return Err("f32 conversion collapses or reverses a triangle".into());
+    }
+    let norm = dot(n, n).sqrt();
+    Ok(n.map(|v| v / norm))
+}
+fn u32s(bytes: &mut Vec<u8>, data: &[u32]) {
+    for x in data {
+        bytes.extend(x.to_le_bytes())
+    }
+}
+fn floats(bytes: &mut Vec<u8>, v: Point) {
+    for x in v {
+        bytes.extend((x as f32).to_le_bytes())
+    }
+}
+pub(crate) fn placed(p: &Instance, v: Point) -> Point {
+    p.frame.point(std::array::from_fn(|i| v[i] + p.at[i]))
+}
+fn stl(scene: &Scene, batch: &Batch, producer: &Producer) -> Result<Vec<u8>> {
+    let mut bytes = vec![0; 84];
+    bytes[..8].copy_from_slice(b"Units mm");
+    if !producer.legacy {
+        // Binary STL has a fixed 80-byte header. Keep the units and drop
+        // the optional link first if a downstream package has a long name.
+        let mut credit = format!(" | {}", producer.credit());
+        if credit.len() > 72 {
+            credit = format!(" | {}", producer.label());
+        }
+        let n = credit.len().min(72);
+        bytes[8..8 + n].copy_from_slice(&credit.as_bytes()[..n]);
+    }
+    let mut count = 0u32;
+    for (p, &i) in scene.parts().iter().zip(&batch.indices) {
+        let mesh = &batch.shapes[i];
+        for face in &mesh.faces {
+            let mut xyz = face.map(|j| placed(p, mesh.vertices[j as usize]));
+            if p.frame.reflected {
+                xyz.swap(1, 2);
+            }
+            let v = xyz.map(rounded);
+            floats(&mut bytes, check_triangle(xyz, v)?);
+            for q in v {
+                floats(&mut bytes, q)
+            }
+            bytes.extend([0; 2]);
+            count += 1;
+        }
+    }
+    bytes[80..84].copy_from_slice(&count.to_le_bytes());
+    Ok(bytes)
+}
+fn metres([x, y, z]: Point) -> Point {
+    [x / 1000., z / 1000., -y / 1000.]
+}

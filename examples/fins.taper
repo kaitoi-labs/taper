@@ -1,0 +1,14 @@
+// Three interchangeable fins. Width controls the full chord at the foot.
+design Fins
+param width = 10mm
+param height = 60mm
+
+component Fin(root,h,ink) {
+  blade = sweep(root/2,root/4,h) |> tip(2mm,1.5mm) |> bow(7mm) |> twist(54deg) |> color(ink)
+}
+instances rack = Fin(width,height,#289278) grouped at {
+  left: (-30mm,0mm,0mm),
+  middle: (0mm,0mm,0mm),
+  right: (30mm,0mm,0mm)
+}
+override rack.middle.blade { color #DA7448 }

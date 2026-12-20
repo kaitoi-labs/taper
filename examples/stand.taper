@@ -1,0 +1,26 @@
+// Build in panel coordinates. Tilt once so the holes follow the panel.
+design Stand
+param reach = 23mm
+param cableWidth = 16mm
+param bore = 7mm
+
+solid base = box(104mm,88mm,6mm)
+solid panel = box(90mm,126mm,7mm)
+solid window = box(53mm,57mm,14mm) |> at(0mm,5mm,-3mm)
+solid shelf = box(92mm,7mm,reach) |> at(0mm,-45mm,4mm)
+solid lip = box(92mm,12mm,4mm) |> at(0mm,-42mm,reach+1mm)
+solid slot = box(cableWidth,26mm,reach+9mm) |> at(0mm,-46mm,-1mm)
+solid left = cylinder(bore,13mm) |> at(-33mm,44mm,-3mm)
+solid right = cylinder(bore,13mm) |> at(33mm,44mm,-3mm)
+solid head = combine(panel)
+  |> subtract(window)
+  |> union(shelf)
+  |> union(lip)
+  |> subtract(slot)
+  |> subtract(left)
+  |> subtract(right)
+  |> rotate(62deg,0deg,0deg)
+  |> at(0mm,0mm,58mm)
+
+solid lead = cylinder(20mm,10mm) |> at(0mm,15mm,-1mm)
+part body = combine(base) |> union(head) |> subtract(lead) |> color(#B56339)

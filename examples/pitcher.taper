@@ -1,0 +1,12 @@
+design Pitcher
+param bottom = 27mm
+
+// The grip hangs from the bridge. The channel opens both the spout and rim.
+part pitcher = revolve(
+  (0mm,0mm),(27mm,0mm),(40mm,77mm),(40mm,86mm),
+  (37mm,86mm),(37mm,77mm),(24.5mm,3mm),(0mm,3mm))
+  |> bridge = joinPrism(78.5mm,83.5mm,(38.5mm,-6mm),(61.5mm,6mm))
+  |> grip = joinPrism(bottom,80mm,(56.5mm,-6mm),(61.5mm,6mm))
+  |> spout = joinPrism(78mm,86mm,(-56mm,-3mm),(-38mm,-10mm),(-38mm,10mm),(-56mm,3mm))
+  |> channel = cutPrism(80mm,87mm,(-53.5mm,-1.5mm),(-34mm,-9mm),(-34mm,9mm),(-53.5mm,1.5mm))
+  |> color(#309B85)

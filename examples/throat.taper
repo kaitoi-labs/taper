@@ -1,0 +1,16 @@
+// Draw half of each section. Both ends are on Y=0.
+// Three rails pass through points 1, 3 and 5. The front rises into a lip.
+design Throat
+param reach = 42mm
+profile base = [(26mm,0mm,0mm),(18.38mm,18.38mm,0mm),(0mm,26mm,0mm),
+ (-18.38mm,18.38mm,0mm),(-26mm,0mm,0mm)]
+profile rim = [(reach,0mm,68mm),(18mm,14mm,61mm),(0mm,22mm,60mm),
+ (-16mm,16mm,60mm),(-22mm,0mm,60mm)]
+profile lip = [(26mm,0mm,0mm),(30mm,0mm,16mm),(27mm,0mm,32mm),
+ (31mm,0mm,49mm),(reach,0mm,68mm)]
+profile side = [(0mm,26mm,0mm),(0mm,31mm,16mm),(0mm,25mm,32mm),
+ (0mm,20mm,46mm),(0mm,22mm,60mm)]
+profile rear = [(-26mm,0mm,0mm),(-31mm,0mm,16mm),(-26mm,0mm,32mm),
+ (-21mm,0mm,46mm),(-22mm,0mm,60mm)]
+part shell = sheet(2mm,@base,@rim) |> closed(yes) |> symmetry(y)
+ |> guides(@lip,@side,@rear) |> color(#218C8F)

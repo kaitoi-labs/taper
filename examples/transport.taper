@@ -1,0 +1,25 @@
+// Recessed transport keys. The deck, plunger seats and legends share two planes.
+design Transport
+param setback = 2mm
+length floor = 3mm
+length face = 16mm
+part shoe = loft((92mm,37mm,0mm),(92mm,37mm,2mm))
+  |> crown(85,85) |> color(#283132)
+part bezel = loft((96mm,41mm,2mm),(100mm,45mm,5mm),(100mm,45mm,14mm),
+                  (88mm,33mm,14mm),(88mm,33mm,floor))
+  |> crown(86,86) |> fair(yes) |> rim(setback) |> color(#326465)
+
+component Switch(tone) {
+  stem = cylinder(12mm,5mm) |> at(0mm,0mm,floor) |> color(#283132)
+  key = loft((25mm,22mm,8mm),(25mm,22mm,10mm),(24mm,21mm,face))
+    |> crown(76,76) |> fair(yes) |> rim(2.6mm) |> color(tone)
+}
+instances transport = Switch(#F5E6C7) at {playback:(-27mm,0mm,0mm),halt:(0mm,0mm,0mm)}
+instances capture = Switch(#E1613B) at {rec:(27mm,0mm,0mm)}
+
+part play = extrude(0mm,0.15mm,(-3mm,-4mm),(4mm,0mm),(-3mm,4mm))
+  |> at(-27mm,0mm,face) |> color(#283132)
+part stop = box(7mm,7mm,0.15mm) |> at(0mm,0mm,face) |> color(#283132)
+part record = cylinder(8mm,0.15mm) |> at(27mm,0mm,face) |> color(#F5E6C7)
+finish enamel = surface(22,26,37) |> coat(20) on #326465
+finish resin = surface(0,36,35) on *

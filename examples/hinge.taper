@@ -1,0 +1,32 @@
+// Draw the case closed. Set the cover X rotation to 0deg to shut it.
+// All three barrels run along the same pin. Only the center barrel moves.
+design FieldCase
+param rear = 25mm
+param axis = 14mm
+part tray = box(84mm,44mm,13mm) |> round(1.6mm) |> at(0mm,-2mm,0mm) |> color(#245C62)
+part pad = box(70mm,34mm,1mm) |> round(0.4mm) |> at(0mm,-2mm,13mm) |> color(#172D34)
+part cap = box(84mm,44mm,3mm) |> round(1mm) |> at(0mm,-2mm,axis) |> color(#33787D)
+part tab = box(38mm,4mm,2mm) |> at(0mm,rear-4mm,axis) |> color(#33787D)
+part insert = box(65mm,31mm,1mm) |> round(0.4mm) |> at(0mm,-1mm,axis+3mm) |> color(#CD954D)
+part clip = box(16mm,2mm,6mm) |> round(0.5mm) |> at(0mm,-25mm,11mm) |> color(#DAAA69)
+part leftEar = box(14mm,5mm,4mm) |> at(-29mm,rear-4mm,axis-5mm) |> color(#245C62)
+part rightEar = box(14mm,5mm,4mm) |> at(29mm,rear-4mm,axis-5mm) |> color(#245C62)
+part pin = cylinder(3mm,78mm) |> at(0mm,0mm,-39mm) |> color(#343944)
+part left = revolve(mm,(1.5,0),(4,0),(4,16),(1.5,16)) |> at(0mm,0mm,-37mm) |> color(#CD954D)
+part right = revolve(mm,(1.5,0),(4,0),(4,16),(1.5,16)) |> at(0mm,0mm,21mm) |> color(#CD954D)
+part sleeve = revolve(mm,(1.6,0),(4,0),(4,40),(1.6,40)) |> at(0mm,0mm,-20mm) |> color(#33787D)
+group fixed {
+  members pin left right
+  rotate 0deg 90deg 0deg
+  at 0mm rear axis
+}
+group moving {
+  members sleeve
+  rotate 0deg 90deg 0deg
+  at 0mm rear axis
+}
+group cover {
+  members cap tab insert clip moving
+  pivot 0mm rear axis
+  rotate -58deg 0deg 0deg
+}

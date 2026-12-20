@@ -1,0 +1,87 @@
+//! A first script and the call syntax for each part constructor.
+//! Read names, argument order and available stages from the parser.
+use super::*;
+
+pub(super) fn arguments(f: &Field) -> String {
+    f.kinds
+        .iter()
+        .enumerate()
+        .map(|(i, k)| {
+            match k {
+                Optional(n, ..) => return format!("{n}?"),
+                Points if f.name == PROFILE.name => "(r,z),...",
+                Space if matches!(f.name, "rows" | "guides") => "@row,@row,...",
+                Space if f.name == "levels" => "(width,depth,z),...",
+                Points if matches!(f.name, "outline" | "centers") => "(x,y),...",
+                Points => "(x,z),...",
+                Extrusion => "low,high,(x,y),...",
+                Dim if f.name == AT.name => ["x", "y", "z"][i],
+                Dim if f.kinds.len() == 3 => ["width", "depth", "height"][i],
+                Dim if !f.optional && f.kinds.len() == 1 => f.name,
+                Count if f.name == WINDOW.name => ["u0", "v0", "u1", "v1", "round"][i],
+                Count if f.name == "turns" => f.name,
+                Keys if f.name == "outlines" => "@profile,slot,...",
+                Id => "key",
+                Rgb => "#RRGGBB",
+                _ => k.description(),
+            }
+            .to_string()
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+fn call(f: &Field) -> String {
+    format!("{}({})", f.name, arguments(f))
+}
+
+/// Concise part syntax. See the full specification for blocks and limits.
+pub fn brief() -> String {
+    let mut s = String::from("design Example
+param height = 12mm
+part body = box(32mm,24mm,height)
+  |> hole = cutCylinder(-1mm,height+1mm,2mm,0mm,4mm)
+  |> color(#408B78)
+
+Start with design. One param or part per line. Continue stages on lines starting with |>. Use mm or um on lengths including 0mm unless a profile supplies the units. Use deg on angles. Lengths accept + - and integer * /. Division must be exact. Use scale(length,i,n) with a positive divisor to round a ratio to the nearest nanometre. When a height changes, derive every point above it from that height to preserve the shape. Z up. Boxes and cylinders start at z=0, centered in XY. Use positional arguments. ? means optional.
+Constructors followed by available stages. Append each stage with |> and omit unused stages.\n");
+    for guide in [profiles::GUIDE, lettering::GUIDE, finish::GUIDE] {
+        s.push_str(guide.trim().lines().next().unwrap());
+        s.push('\n');
+    }
+    s.push_str("Use loft((0mm,@rim),(24mm,@neck)) for different CCW profiles. Keep first points aligned. On a molded wall, use |> spline(yes) to pass through each rounded loop as in example saddle, or |> spline(net) for continuous curvature along height. Net can move interior profiles. For measured loops, spline(fit) compensates for inward rounding at each station. Use fair(yes) for exact section corners or cuts. In a profile after a point use cubic((x1,y1),(x2,y2),(x,y),100um) for two controls and an end. This samples a polyline for all outputs. For digital labels start with |> style(matrix), for narrow analog figures use |> style(dial). Use |> arc(radius) for a curved baseline or |> glyph(\"e\",@body,@eye). Finish takes integer percentages then 0..90 degrees (0 flat). Add one optional effect, glass(90) on zero metalness, coat(60), glow(80) or opacity(30).\n");
+    for op in OPS {
+        let Some((name, keys)) = op.constructor else {
+            continue;
+        };
+        let args = keys
+            .iter()
+            .map(|k| arguments(op.field(k).unwrap()))
+            .collect::<Vec<_>>()
+            .join(",");
+        s.push_str(&format!("{name}({args})"));
+        for f in op.fields {
+            if !keys.contains(&f.name)
+                && ![AT.name, COLOR.name, ON.name, TINT.name].contains(&f.name)
+            {
+                s.push(' ');
+                s.push_str(&call(f));
+            }
+        }
+        s.push('\n');
+    }
+    s.push_str(&format!(
+        "All parts accept {} and {}.\n",
+        call(&AT),
+        call(&COLOR)
+    ));
+    s.push_str(&composition::guide());
+    s.push_str(&format!("Sweep and tip take ellipse radii. Hollow needs a positive floor. For vertical bores use a named cutCylinder as above. Plain cut is a side drill with radial. Profiles close automatically. {} Omit collinear points. For a solid, meet the axis with horizontal edges at both ends. Keep r>0 throughout for a through opening. For a side grip, joinArc x anchors in the wall and rx sets reach. Positive relief raises material, negative cuts. Its span is an angle.\n", profile_guide()));
+    s.push_str("Vertical tools on box, extrude, cylinder or revolve. Use |> uniqueName = operation(...) for each. Joins precede cuts. Keep tools clear of slopes. Group each XY pair in parentheses. Rectangle example cutPrism(-1mm,5mm,(-1mm,-4mm),(1mm,4mm)). Triangle example extrude(0mm,5mm,(0mm,0mm),(12mm,0mm),(0mm,8mm)).\n");
+    for f in PRISM_STAGES {
+        s.push_str(&call(&f));
+        s.push('\n');
+    }
+    s.push_str(&dimension::guide());
+    s.push_str("Use spec for constraints, blocks, rows, components, groups and keyed overrides.\n");
+    s
+}

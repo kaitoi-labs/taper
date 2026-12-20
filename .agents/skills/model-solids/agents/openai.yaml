@@ -1,0 +1,4 @@
+interface:
+  display_name: "Model parametric solids"
+  short_description: "Build, refine and verify editable 3D models"
+  default_prompt: "Use $model-solids to model this object and verify the requested exports."

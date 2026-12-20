@@ -1,0 +1,8 @@
+design Cup
+param wall = 8mm
+param reach = 28mm
+param center = 47mm
+part cup = cylinder(80mm,94mm)
+  |> hollow(wall,8mm)
+  |> joinArc(x:40mm - wall*3/8, z:center, rx:reach, rz:23mm, diameter:10mm)
+  |> color(#B05D45)

@@ -1,0 +1,15 @@
+// A fork cut from sheet stock. The recess follows both legs in one pass.
+design Bracket
+// Keep reach greater than 16 mm for an open fork.
+param reach = 64mm
+param depth = 10mm
+param shelf = 3mm
+
+part bracket = extrude(0mm,depth,
+  (0mm,0mm),(reach,0mm),(reach,12mm),(16mm,12mm),
+  (16mm,36mm),(reach,36mm),(reach,48mm),(0mm,48mm))
+  |> seat = cutPrism(depth-shelf,depth+1mm,
+    (8mm,5mm),(reach+1mm,5mm),(reach+1mm,9mm),(12mm,9mm),
+    (12mm,39mm),(reach+1mm,39mm),(reach+1mm,43mm),(8mm,43mm))
+  |> slot = cutPrism(-1mm,depth+1mm,(3mm,19mm),(6mm,29mm))
+  |> color(#408B78)

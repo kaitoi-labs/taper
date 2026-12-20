@@ -1,0 +1,9 @@
+design Funnel
+param reach = 60mm
+param hanger = 6mm
+param stem = 46mm
+part funnel = revolve(
+  (4mm,0mm),(5mm,0mm),(8.5mm,stem),(51mm,88mm),
+  (54mm,96mm),(54mm,100mm),(52mm,100mm),(52mm,96mm),
+  (49.5mm,89mm),(7.4mm,stem + 1mm))
+  |> joinPad(x:reach, z:98mm, width:12mm, thickness:1.6mm, bore:hanger)

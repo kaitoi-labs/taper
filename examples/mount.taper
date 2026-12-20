@@ -1,0 +1,13 @@
+// One offset moves the boss, through-hole and counterbore together.
+// The neighboring inlet opens into a shallow rectangular channel.
+design Mount
+param offset = 17mm
+param bore = 6mm
+param rise = 11mm
+part deck = box(80mm,64mm,6mm)
+  |> boss = joinCylinder(3mm,6mm+rise,offset,9mm,20mm)
+  |> hole = cutCylinder(low:-2mm,high:8mm+rise,x:offset,y:9mm,diameter:bore)
+  |> head = cutCylinder(1mm+rise,7mm+rise,offset,9mm,12mm)
+  |> channel = cutPrism(3mm,8mm,(-24mm,-5mm),(3mm,7mm))
+  |> inlet = cutCylinder(-2mm,9mm,-24mm,0mm,13mm)
+  |> color(#287D87)

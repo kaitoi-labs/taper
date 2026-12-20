@@ -1,0 +1,7 @@
+design Reducer
+param level = 49mm
+part body = revolve(mm,(0,0),(40,0),(51,48),(39,90),(36,90),(48,47),(37,3),(0,3))
+  |> radial(1,0deg)
+  |> join(diameter:24mm,z:level,end:72mm)
+  |> cut(diameter:18mm,z:level)
+  |> color(#449185)

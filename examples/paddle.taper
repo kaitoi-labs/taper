@@ -1,0 +1,15 @@
+design Paddle
+param split = 12mm
+param stop = 33mm
+profile base = [polar(12mm,i,12) for i in range(12)]
+profile palm = [polar(17mm,i,12) for i in range(12)]
+profile head = [polar(10mm,i,12) for i in range(12)]
+part foot = loft((0mm,@base),(20mm,@palm),(40mm,@head))
+  |> fair(yes) |> cage(1) |> slice(0mm,split) |> color(#116B66)
+part well = loft((0mm,@base),(20mm,@palm),(40mm,@head))
+  |> fair(yes) |> cage(1) |> slice(split,stop) |> recess(9,12,81) |> color(#116B66)
+part key = loft((0mm,@base),(20mm,@palm),(40mm,@head))
+  |> fair(yes) |> cage(1) |> slice(split+0.4mm,stop-0.4mm) |> band(9,12,83,103,9) |> color(#F1AD5B)
+part tip = loft((0mm,@base),(20mm,@palm),(40mm,@head))
+  |> fair(yes) |> cage(1) |> slice(stop,40mm) |> color(#116B66)
+finish satin = surface(12,36,40) on *

@@ -1,0 +1,10 @@
+design Washstand
+param reach = 60mm
+part bowl = loft((80mm,50mm,0mm),(128mm,90mm,36mm),(122mm,84mm,36mm),(76mm,46mm,4mm))
+  |> color(#EBDABF)
+part spout = route((0mm,0mm,0mm),(0mm,0mm,48mm),(0mm,0mm,80mm),(0mm,-30mm,80mm),(0mm,-52mm,80mm),(0mm,0mm-reach,66mm),(0mm,0mm-reach,54mm))
+  |> oval(10mm,8mm)
+  |> tip(9mm,7mm)
+  |> core(65)
+  |> at(0mm,60mm,0mm)
+  |> color(#B6783F)

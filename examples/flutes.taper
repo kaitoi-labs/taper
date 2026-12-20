@@ -1,0 +1,6 @@
+design Flutes
+solid stock = box(68mm,50mm,30mm)
+part result = combine(stock)
+  |> subtract(
+    main: cylinder(18mm,110mm) |> rotate(0deg,90deg,0deg) |> at(-55mm,-3mm,28mm),
+    feed: cylinder(10mm,98mm) |> rotate(-90deg,0deg,0deg) |> at(-4mm,-52mm,28mm))

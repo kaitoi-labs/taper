@@ -1,0 +1,20 @@
+//! Independent parametric modeling core. All front ends share the same evaluator.
+pub mod design;
+pub mod eval;
+pub mod fit;
+pub mod frame;
+pub mod language;
+pub mod mesh;
+mod outline;
+pub mod output;
+mod preview;
+mod producer;
+pub mod revision;
+pub mod step;
+pub mod store;
+pub mod sweep;
+pub mod turn;
+
+pub type Result<T> = std::result::Result<T, String>;
+#[cfg(target_arch = "wasm32")]
+mod wasm;

@@ -1,0 +1,10 @@
+design DeskTray
+param divider = 26mm
+
+// Hollow the box first. The window cuts through the wall and the divider.
+part tray = box(80mm,56mm,35mm) |> hollow(3mm,4mm)
+  |> web = joinPrism(2mm,divider,(-2mm,-26mm),(2mm,26mm))
+  |> window = cutPrism(12mm,38mm,(-10mm,-34mm),(10mm,-22mm))
+  |> wing = joinPrism(19mm,28mm,(38mm,-11mm),(52mm,11mm))
+  |> slot = cutPrism(17mm,31mm,(44mm,-5mm),(48mm,5mm))
+  |> color(#309B85)

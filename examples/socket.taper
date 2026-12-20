@@ -1,0 +1,22 @@
+design SocketPlate
+row tools {
+  keys first center last
+  span 120mm
+  center 0mm 5mm
+  margin 12mm
+  diameter 18mm
+  gap 6mm
+}
+plate block {
+  size 120mm 52mm 3mm
+  at 0mm 0mm 0mm
+  bevel 4mm
+  socket tools 7mm
+  color 246952
+}
+group cradle {
+  members block
+  at 0mm 0mm 0mm
+  rotate 0deg 0deg 0deg
+  mirror no
+}

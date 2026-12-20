@@ -1,0 +1,12 @@
+design Reducer
+param neck = 30mm
+param rise = 1.1mm
+param shoulder = 64mm
+
+part body = revolve(
+  (43mm,0mm), (48mm,0mm), (48mm,2mm), (45mm,2mm),
+  (10mm,shoulder), (10mm,shoulder + neck),
+  (8mm,shoulder + neck), (8mm,shoulder))
+  |> radial(3,0deg)
+  |> relief(start:2mm, end:shoulder, depth:rise, ramp:4mm, span:4deg)
+  |> color(#E4E8EC)

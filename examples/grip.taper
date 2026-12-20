@@ -1,0 +1,9 @@
+design Enclosure
+param radius = 3mm
+param depth = -7mm
+profile bottom = rounded(0mm,0mm,57mm,24mm,5mm,60um)
+profile belly = rounded(1mm,0mm,62mm,36mm,5mm,60um)
+profile top = rounded(3mm,1mm,54mm,30mm,5mm,60um)
+profile grip = rounded(0mm,21mm,31mm,17mm,radius,30um)
+part body = loft((0mm,@bottom),(20mm,@belly),(40mm,@top))
+  |> fair(yes) |> pocket(0deg,depth,@grip,1.5mm) |> color(#236B70)

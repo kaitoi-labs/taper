@@ -1,0 +1,7 @@
+design Support
+param blend = 3mm
+part cheek = extrude(0mm,9mm,(-40mm,-25mm),(40mm,-25mm),(40mm,-8mm),(13mm,-8mm),(7mm,28mm),(-11mm,28mm),(-19mm,-8mm),(-40mm,-8mm))
+  |> round(blend)
+  |> pivot = cutCylinder(-1mm,10mm,-2mm,19mm,8mm)
+  |> mount = cutCylinder(-1mm,10mm,28mm,-16mm,6mm)
+  |> color(#38877B)

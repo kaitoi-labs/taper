@@ -1,0 +1,51 @@
+// Each station owns its shaft, collar and cap. All dimensions are in mm.
+design Stations
+param width = 160mm
+param height = 9mm
+param gap = 5mm
+param shaft = 6mm
+
+row centers {
+  keys bass mid treble gain
+  span width
+  center 0mm 0mm
+  margin 9mm
+  diameter 16mm
+  gap gap
+}
+plate deck {
+  size width 48mm 4mm
+  at 0mm 0mm 0mm
+  bore centers (shaft + 1mm)
+  color 203348
+}
+
+component Dial(d,h) {
+  pin = cylinder(d,4mm)
+    |> at(0mm,0mm,0mm) |> color(#FFFFFF)
+  collar = cylinder(16mm,2mm)
+    |> at(0mm,0mm,4mm) |> color(#435974)
+  cap = cylinder(13mm,h)
+    |> at(0mm,0mm,4mm+2mm) |> color(#F1D29D)
+}
+instances controls = Dial(shaft,height) at centers
+override controls.gain.cap { color #E95D37 }
+
+component Jewel(d) {
+  led = cylinder(d,2mm) |> at(0mm,0mm,0mm) |> color(#09D9D9)
+}
+instances indicators = Jewel(4mm) at {
+  ready: (-(width/2 - 9mm), 16mm, 4mm),
+  power: (width/2 - 9mm, 16mm, 4mm)
+}
+fit clearance {
+  plate deck
+  pins controls.pin
+  clearance 0.5mm
+  tolerance 0.03mm
+}
+group rack {
+  members deck controls indicators
+  at 0mm 0mm 0mm
+  rotate 0deg 0deg 0deg
+}

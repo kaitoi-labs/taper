@@ -1,0 +1,16 @@
+design Barrel
+param reach = 55mm
+length anchor = 41mm
+length tubeSize = 5mm
+length bend = reach - anchor - tubeSize / 2
+
+// Both ends lie on inclined bands. The belly between them stays wider.
+part vessel = revolve(
+  (0mm,0mm),(30mm,0mm),(30mm,4mm),(36mm,15mm),
+  (40.02mm,24mm),(43.98mm,42mm),(45mm,56mm),
+  (43.98mm,70mm),(40.02mm,88mm),(36mm,99mm),
+  (32mm,108mm),(32mm,112mm),(29mm,112mm),(29mm,108mm),
+  (33mm,99mm),(37.02mm,88mm),(40.98mm,70mm),(42mm,56mm),
+  (40.98mm,42mm),(37.02mm,24mm),(33mm,15mm),(27mm,5mm),(0mm,5mm))
+  |> joinArc(x:anchor,z:56mm,rx:bend,rz:23mm,diameter:tubeSize)
+  |> color(#FFFFF0)

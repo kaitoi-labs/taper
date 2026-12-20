@@ -1,0 +1,13 @@
+design Enclosure
+param wall = 4mm
+param outlet = 72mm
+param lugHeight = 91mm
+param pin = 6mm
+
+// The same stages work on box(80mm,64mm,116mm).
+part body = cylinder(80mm,116mm)
+  |> hollow(wall,4mm)
+  |> handle = joinArc(39mm,36mm,20mm,20mm,6mm)
+  |> lug = joinPad(x:51mm,z:lugHeight,width:12mm,thickness:16mm)
+  |> lug.pin = cut(diameter:pin,z:lugHeight)
+  |> vent = cut(5mm,outlet)

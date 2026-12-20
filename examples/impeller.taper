@@ -1,0 +1,21 @@
+// The lower face runs left to right. Return along the top at the same pitch.
+design Impeller
+param gauge = 1.6mm
+profile vane(w,c) = [
+  (scale(w,i-5,5),scale(w,i-5,15)+scale(c,(i-5)*(i-5),25)) for i in range(11)] + [
+  (scale(w,5-j,5),scale(w,5-j,15)+scale(c,(5-j)*(5-j),25)+gauge) for j in range(11)]
+
+component Blade(ink) {
+  foil = loft((12mm,@vane(5mm,0.7mm)),(43mm,@vane(13mm,2.1mm)),
+              (68mm,@vane(19mm,3mm)),(74mm,@vane(18mm,2.8mm)),
+              (78mm,@vane(13mm,1.4mm)),(80mm,@vane(6mm,0.6mm)))
+    |> fair(yes) |> color(ink)
+}
+instances rotor = Blade(#187C7A) at ring(y,6)
+part boss = revolve(mm,(5,0),(14,0),(16,2),(16,13),(15,15),(6,15),(5,14))
+  |> at(0mm,0mm,-7mm) |> color(#B87348)
+group center {
+  members boss
+  rotate 90deg 0deg 0deg
+}
+finish satin = surface(58,31,45) on *

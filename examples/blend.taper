@@ -1,0 +1,9 @@
+design Casting
+param shoulder = 4mm
+param level = 35mm
+part body = revolve(mm,(0,0),(31,0),(31,70),(28,70),(28,4),(0,4))
+  |> radial(2,0deg)
+  |> join(diameter:20mm,z:level,end:53mm,blend:shoulder)
+  |> cut(diameter:14mm,z:level)
+  |> color(#51949A)
+finish satin = surface(12,42,35) on *

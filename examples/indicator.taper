@@ -1,0 +1,9 @@
+design Indicator
+part caseBody = box(78mm,35mm,6mm) |> round(2mm) |> color(#424F54)
+part display = box(71mm,17mm,1.5mm) |> round(0.6mm) |> at(0mm,5mm,6mm) |> color(#142B2D)
+label digits = text("ALARM 06:45",7mm,0.2mm,6mm) |> style(panel) |> at(0mm,5mm,7.5mm) |> color(#F9D27D)
+profile ring = [polar(2.5mm,i,32) for i in range(32)]
+profile eye = [polar(1.5mm,i,24) for i in range(24)]
+label mode = text("MODE",5mm,0.2mm,6mm) |> glyph("O",@ring,@eye) |> at(0mm,-10mm,6mm) |> color(#FFF6E3)
+finish paint = surface(26,37,35) on *
+finish glass = surface(7,12,38) on #142B2D

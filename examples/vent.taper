@@ -1,0 +1,13 @@
+design Vent
+param pitch = 4mm
+param offset = 2mm
+param height = 86mm
+
+part shell = revolve(
+  (12mm,0mm), (23mm,0mm), (34mm,height), (14mm,height))
+  |> radial(2,7deg)
+  |> cut(5mm,16mm)
+  |> cut(5mm,16mm + pitch)
+  |> cut(diameter:6mm, z:45mm, offset:offset, tilt:19deg)
+  |> cut(8mm,height - 17mm)
+  |> cut(8mm,height - 11mm)

@@ -1,0 +1,10 @@
+design Mug
+param lower = 80mm
+param upper = 105mm
+param grip = 7mm
+part cup = revolve(
+  (0mm,0mm),(45mm,0mm),(46mm,3mm),(46mm,9mm),
+  (48mm,20mm),(48mm,95mm),
+  (45mm,95mm),(44mm,93mm),(44mm,20mm),(40mm,7mm),(0mm,7mm))
+  |> joinPath((47mm,30mm),(lower,30mm),(upper,83mm),(47mm,83mm))
+  |> tube(width:grip, start:6mm, end:9mm)

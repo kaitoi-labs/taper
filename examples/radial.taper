@@ -1,0 +1,54 @@
+// Seven-cylinder radial. The crankshaft points toward the viewer along -Y.
+design Radial
+param bore = 64mm
+param fin = 82mm
+part case = revolve(solid,mm,(92,0),(100,8),(100,83),(94,89),(86,89),
+  (86,98),(79,106),(61,119),(49,124),(45,127),(45,135),(42,138))
+  |> color(#506773)
+part rear = cylinder(164mm,28mm) |> round(5mm) |> at(0mm,0mm,-28mm) |> color(#26343B)
+part seam = revolve(mm,(86,0),(96,0),(98,2),(98,6),(96,8),(86,8))
+  |> at(0mm,0mm,89mm) |> color(#B4B5AE)
+part seal = cylinder(84mm,5mm) |> round(1mm) |> at(0mm,0mm,138mm) |> color(#28272A)
+part boss = revolve(solid,mm,(42,0),(43,1),(43,8),(41,10),(31,10),(29,13),(26,23),(24,24))
+  |> at(0mm,0mm,143mm) |> color(#CE7331)
+part shaft = revolve(mm,(8,0),(19,0),(19,6),(16,9),(16,37),(14,39),(9,39),(8,38))
+  |> at(0mm,0mm,167mm) |> color(#BEC4C3)
+component Stud(r,z,d) {
+  pad = cylinder(d+3mm,2mm) |> round(0.6mm) |> at(0mm,r,z) |> color(#292D31)
+  nut = cylinder(d,6mm) |> round(1mm) |> at(0mm,r,z+2mm) |> color(#BFC1BC)
+  center = cylinder(d/2,1mm) |> at(0mm,r,z+8mm) |> color(#3B4147)
+}
+instances bolts = Stud(92mm,97mm,8mm) at ring(z,21)
+instances studs = Stud(36mm,153mm,7mm) at ring(z,8)
+group crank {
+  members case rear seam seal boss shaft bolts studs
+  rotate 90deg 0deg 0deg
+  at 0mm 45mm 0mm
+}
+
+component Head(d,w) {
+  foot = cylinder(81mm,4mm) |> round(1.5mm) |> at(0mm,0mm,100mm) |> color(#3A4448)
+  barrel = cylinder(d,96mm) |> at(0mm,0mm,104mm) |> color(#25282B)
+  first = revolve((d/2,0mm),(w/2,0mm),(w/2,4mm),(d/2,4mm)) |> round(0.55mm) |> at(0mm,0mm,109mm) |> color(#909491)
+  second = revolve((d/2,0mm),(w/2,0mm),(w/2,4mm),(d/2,4mm)) |> round(0.55mm) |> at(0mm,0mm,118mm) |> color(#909491)
+  third = revolve((d/2,0mm),(w/2,0mm),(w/2,4mm),(d/2,4mm)) |> round(0.55mm) |> at(0mm,0mm,127mm) |> color(#909491)
+  fourth = revolve((d/2,0mm),(w/2,0mm),(w/2,4mm),(d/2,4mm)) |> round(0.55mm) |> at(0mm,0mm,136mm) |> color(#909491)
+  fifth = revolve((d/2,0mm),(w/2,0mm),(w/2,4mm),(d/2,4mm)) |> round(0.55mm) |> at(0mm,0mm,145mm) |> color(#909491)
+  sixth = revolve((d/2,0mm),(w/2,0mm),(w/2,4mm),(d/2,4mm)) |> round(0.55mm) |> at(0mm,0mm,154mm) |> color(#909491)
+  seventh = revolve((d/2,0mm),(w/2,0mm),(w/2,4mm),(d/2,4mm)) |> round(0.55mm) |> at(0mm,0mm,163mm) |> color(#909491)
+  eighth = revolve((d/2,0mm),(w/2,0mm),(w/2,4mm),(d/2,4mm)) |> round(0.55mm) |> at(0mm,0mm,172mm) |> color(#909491)
+  ninth = revolve((d/2,0mm),(w/2,0mm),(w/2,4mm),(d/2,4mm)) |> round(0.55mm) |> at(0mm,0mm,181mm) |> color(#909491)
+  tenth = revolve((d/2,0mm),(w/2,0mm),(w/2,4mm),(d/2,4mm)) |> round(0.55mm) |> at(0mm,0mm,190mm) |> color(#909491)
+  cap = box(91mm,79mm,18mm) |> round(6mm) |> at(0mm,0mm,200mm) |> color(#606D70)
+  intake = box(34mm,96mm,34mm) |> round(11mm) |> at(-25mm,-11mm,218mm) |> color(#30424C)
+  exhaust = box(34mm,96mm,34mm) |> round(11mm) |> at(25mm,-11mm,218mm) |> color(#30424C)
+  left = cylinder(9mm,95mm) |> at(-25mm,-48mm,100mm) |> color(#CECEBE)
+  right = cylinder(9mm,95mm) |> at(25mm,-48mm,100mm) |> color(#CECEBE)
+  collarL = cylinder(15mm,23mm) |> round(2mm) |> at(-25mm,-48mm,195mm) |> color(#BF7136)
+  collarR = cylinder(15mm,23mm) |> round(2mm) |> at(25mm,-48mm,195mm) |> color(#BF7136)
+  plug = cylinder(14mm,20mm) |> round(1mm) |> at(0mm,0mm,218mm) |> color(#BDBBB3)
+  tip = cylinder(9mm,17mm) |> round(2mm) |> at(0mm,0mm,238mm) |> color(#E7DACC)
+  screwL = cylinder(12mm,5mm) |> round(1mm) |> at(-25mm,-8mm,252mm) |> color(#BEC4C3)
+  screwR = cylinder(12mm,5mm) |> round(1mm) |> at(25mm,-8mm,252mm) |> color(#BEC4C3)
+}
+instances heads = Head(bore,fin) at ring(y,7)

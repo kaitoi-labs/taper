@@ -1,0 +1,15 @@
+// Through gallery on X, smaller branches on Y. The gauge pad sits above both.
+design Distributor
+param bore = 20mm
+param rise = 2mm
+length axis = 22mm
+solid blank = box(128mm,54mm,44mm)
+part body = combine(blank)
+  |> union(pad: box(70mm,34mm,8mm) |> at(0mm,0mm,42mm))
+  |> subtract(
+    label: box(56mm,21mm,5mm) |> at(0mm,0mm,48mm),
+    feed: cylinder(bore,140mm) |> rotate(0deg,90deg,0deg) |> at(-70mm,0mm,axis),
+    left: cylinder(9mm,62mm) |> rotate(-90deg,0deg,0deg) |> at(-38mm,-31mm,axis - rise),
+    center: cylinder(7mm,62mm) |> rotate(-90deg,0deg,0deg) |> at(0mm,-31mm,axis),
+    right: cylinder(9mm,62mm) |> rotate(-90deg,0deg,0deg) |> at(38mm,-31mm,axis + rise))
+  |> color(#3B6D7A)

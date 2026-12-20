@@ -1,0 +1,7 @@
+design Casting
+param reach = 52mm
+part arm = loft((86mm,72mm,0mm),(90mm,74mm,6mm),(76mm,60mm,18mm),(44mm,39mm,62mm),(36mm,34mm,110mm),(58mm,48mm,146mm),(76mm,56mm,162mm))
+  |> centers((0mm,0mm),(0mm,0mm),(-1mm,0mm),(-8mm,4mm),(6mm,7mm),(36mm,3mm),(reach,0mm))
+  |> fair(yes)
+  |> color(#366C73)
+finish enamel = surface(22,32,42) on *

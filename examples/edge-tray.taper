@@ -1,0 +1,9 @@
+design Tray
+param turn = 9mm
+part base = box(90mm,50mm,14mm)
+  |> fillet(frontLeft,turn)
+  |> fillet(backRight,6mm)
+  |> slot = cutPrism(4mm,16mm,(-50mm,-22mm),(-33mm,-19mm))
+  |> dish = cutPrism(8mm,16mm,(-30mm,-16mm),(30mm,16mm))
+  |> fillet(dish.backLeft,3mm)
+  |> port = cutCylinder(-2mm,18mm,41mm,23mm,6mm)

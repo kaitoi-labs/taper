@@ -1,0 +1,16 @@
+// The triangular seat cuts along Y. Intersect trims the block's four corners.
+design Fixture
+param width = 66mm
+param seat = 28mm
+param bore = 9mm
+solid base = box(118mm,70mm,14mm)
+solid block = box(width,64mm,43mm) |> at(0mm,0mm,10mm)
+solid envelope = box(86mm,86mm,60mm) |> rotate(0deg,0deg,45deg)
+solid vee = extrude(-38mm,38mm,(-32mm,60mm),(0mm,seat),(32mm,60mm))
+  |> rotate(90deg,0deg,0deg)
+solid slot = box(8mm,80mm,36mm) |> at(0mm,0mm,22mm)
+solid left = cylinder(bore,72mm) |> rotate(-90deg,0deg,0deg) |> at(-18mm,-36mm,25mm)
+solid right = cylinder(bore,72mm) |> rotate(-90deg,0deg,0deg) |> at(18mm,-36mm,25mm)
+part body = combine(block) |> intersect(envelope) |> union(base)
+  |> subtract(vee) |> subtract(slot) |> subtract(left) |> subtract(right)
+  |> color(#63835C)

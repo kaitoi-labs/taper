@@ -1,0 +1,9 @@
+design Breakout
+param lift = 5mm
+param level = 70mm
+part body = revolve(mm,(0,0),(44,0),(44,140),(41,140),(41,4),(0,4))
+  |> radial(2,0deg)
+  |> join(diameter:28mm,z:level,end:80mm,blend:6mm)
+  |> cut(diameter:22mm,z:level + lift)
+  |> color(#51949A)
+finish satin = surface(12,42,35) on *

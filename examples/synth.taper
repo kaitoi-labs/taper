@@ -1,0 +1,58 @@
+// Two octaves and a final C. Each key can move independently.
+design Instrument
+param slider = 4mm
+param knob = 18mm
+part chassis = box(340mm,170mm,26mm) |> round(4mm) |> color(#24272B)
+part panel = box(340mm,76mm,6mm) |> round(1.8mm)
+  |> at(0mm,46mm,26mm) |> color(#EBE6D6)
+component Cheek(w) {
+  end = box(w,170mm,38mm) |> round(3mm) |> color(#FF5316)
+}
+instances sides = Cheek(12mm) at {left:(-176mm,0mm,0mm),right:(176mm,0mm,0mm)}
+
+component Key(w) {
+  ivory = box(w,86mm,7mm) |> round(1mm) |> color(#FFF8E4)
+}
+instances keys = Key(21mm) at [(-154mm+22mm*i,-39mm,26mm) for i in range(15)]
+component Sharp(w) {
+  ebony = box(w,55mm,9mm) |> round(1.4mm) |> color(#24262A)
+}
+instances black = Sharp(13mm) at {
+  cs:(-143mm,-23mm,33mm), ds:(-121mm,-23mm,33mm), fs:(-77mm,-23mm,33mm),
+  gs:(-55mm,-23mm,33mm), as:(-33mm,-23mm,33mm),
+  upperCs:(11mm,-23mm,33mm), upperDs:(33mm,-23mm,33mm),
+  upperFs:(77mm,-23mm,33mm), upperGs:(99mm,-23mm,33mm), upperAs:(121mm,-23mm,33mm)
+}
+
+component Dial(d,ink) {
+  bezel = cylinder(d+4mm,1mm) |> round(0.4mm) |> color(#B3AE9F)
+  grip = cylinder(d,14mm) |> round(1mm) |> at(0mm,0mm,1mm) |> color(ink)
+  pointer = box(1.5mm,6mm,0.5mm) |> at(0mm,4mm,15mm) |> color(#FAF5E6)
+  mark = box(1mm,3mm,0.2mm) |> at(0mm,14mm,0mm) |> color(#353335)
+}
+instances dials = Dial(knob,#232429) grouped at {
+  gain:(-146mm,56mm,32mm), tone:(-111mm,56mm,32mm),
+  bass:(-76mm,56mm,32mm), mix:(-41mm,56mm,32mm),
+  level:(77mm,56mm,32mm)
+}
+override dials.gain.grip { color #FF5417 }
+component Pad(ink) {
+  button = box(14mm,10mm,4mm) |> round(1.5mm) |> color(ink)
+}
+instances pads = Pad(#424449) at [(-149mm+21mm*i,25mm,32mm) for i in range(6)]
+instances rec = Pad(#FF5417) at (-23mm,25mm,32mm)
+
+part screen = box(72mm,42mm,2mm) |> round(0.8mm)
+  |> at(12mm,54mm,32mm) |> color(#181C21)
+component Trace(h) {
+  bar = box(1.6mm,h,0.2mm) |> color(#FF6728)
+}
+instances peaks = Trace(18mm) at [(-14mm+13mm*i,54mm,34mm) for i in range(5)]
+instances rise = Trace(9mm) at [(-10mm+13mm*i,54mm,34mm) for i in range(5)]
+instances fall = Trace(4mm) at [(-6mm+13mm*i,54mm,34mm) for i in range(5)]
+component Vent(w) {
+  slot = box(w,42mm,0.6mm) |> round(0.25mm) |> color(#2F3134)
+}
+instances grille = Vent(2mm) at [(106mm+5mm*i,48mm,32mm) for i in range(11)]
+part fader = box(33mm,3mm,1mm) |> at(77mm,25mm,32mm) |> color(#222328)
+part thumb = box(7mm,11mm,4mm) |> round(1mm) |> at(77mm+slider,25mm,33mm) |> color(#FF5417)

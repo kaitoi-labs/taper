@@ -1,0 +1,6 @@
+design Cuff
+profile row(r,z,lift) = [(cosTurn(r,i,15),sinTurn(r,i,15),z+cosTurn(lift,2*i,15)) for i in range(15)]
+part sleeve = sheet(1.2mm,@row(21mm,0mm,0mm),@row(19mm,8mm,1mm),
+  @row(22mm,20mm,3mm),@row(31mm,28mm,6mm)) |> closed(yes) |> fair(yes)
+  |> window(7,18,31,78,57)
+  |> window(62,25,87,70,100)

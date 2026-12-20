@@ -1,0 +1,13 @@
+// A pair of shoulders raised from one molded blank.
+// Keep the same controls, in the same order, at every station.
+design Cradle
+param rise = 11mm
+profile section(h) = [
+  (-27mm,-12mm), (-23mm,-12mm-h), (-15mm,-12mm-h), (-11mm,-12mm),
+  (0mm,-12mm), (11mm,-12mm), (15mm,-12mm-h), (23mm,-12mm-h),
+  (27mm,-12mm), (29mm,-4mm), (28mm,10mm), (20mm,13mm),
+  (-20mm,13mm), (-28mm,10mm), (-29mm,-4mm)]
+part housing = loft(
+  (0mm,@section(0mm)), (5mm,@section(1mm)), (16mm,@section(rise)),
+  (21mm,@section(rise)), (31mm,@section(2mm)), (36mm,@section(0mm)))
+  |> spline(yes) |> color(#226D77)

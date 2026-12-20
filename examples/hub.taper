@@ -1,0 +1,8 @@
+// A 27 mm through hole, offset from the centerline.
+design Hub
+param bore = 27mm
+param offset = 5mm
+solid stock = cylinder(49mm,51mm)
+part hub = combine(stock)
+  |> subtract(port: cylinder(bore,70mm) |> rotate(0deg,90deg,0deg) |> at(-35mm,offset,23mm))
+  |> color(#318D91)

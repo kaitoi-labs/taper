@@ -1,0 +1,12 @@
+design Junction
+param level = 45mm
+param shoulder = 6mm
+param pitch = 4mm
+part body = revolve(mm,(0,0),(37,0),(45,40),(45,50),(37,90),(31,90),(31,5),(0,5))
+  |> radial(2,0deg)
+  |> join(diameter:26mm,z:level,end:69mm,blend:shoulder)
+  |> cut(12mm,level - pitch)
+  |> cut(15mm,level)
+  |> cut(11mm,level + pitch)
+  |> color(#528784)
+finish satin = surface(28,29,36) on *

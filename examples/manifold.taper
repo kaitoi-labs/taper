@@ -1,0 +1,14 @@
+design Manifold
+param lower = 7mm
+param center = 30mm
+param shift = 5mm
+param crown = 48mm
+
+part body = revolve(
+  (12mm,0mm), (32mm,0mm), (32mm,6mm),
+  (25mm,6mm), (25mm,56mm), (12mm,56mm))
+  |> radial(2,0deg)
+  |> cut(diameter:8mm, z:lower)
+  |> cut(diameter:6mm, z:center, offset:shift, tilt:20deg)
+  |> cut(diameter:8mm, z:crown)
+  |> slot(width:4mm, depth:7mm)

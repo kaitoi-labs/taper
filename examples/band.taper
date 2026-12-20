@@ -1,0 +1,11 @@
+// Draw corresponding samples on the middle of the wall.
+// The crest changes height around the rim. Both ends remain open.
+design FlaredBand
+param wall = 1.2mm
+param rise = 12mm
+profile ring(w,d,h,lift) = [
+  (cosTurn(w,i,64),sinTurn(d,i,64),h+raisedCos(lift,i,64,3))
+  for i in range(64)]
+part band = sheet(wall,@ring(32mm,25mm,0mm,0mm),
+  @ring(33mm,26mm,13mm,rise/4),@ring(38mm,29mm,24mm,rise))
+  |> closed(yes) |> color(#348582)

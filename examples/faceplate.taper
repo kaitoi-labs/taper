@@ -1,0 +1,16 @@
+design Faceplate
+length width = 120mm
+row pots {
+  keys bass tone volume
+  span width
+  center 0mm 5mm
+  margin 12mm
+  diameter 18mm
+  gap 6mm
+}
+plate face {
+  size width 52mm 3mm
+  at 0mm 0mm 0mm
+  bore pots 7mm
+  color 256563
+}

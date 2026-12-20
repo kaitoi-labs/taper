@@ -1,0 +1,9 @@
+// An angled tool passes through a step. Move it onto either land with shift.
+design Rebate
+param shift = 0mm
+solid blank = box(60mm,40mm,30mm)
+part body = combine(blank)
+  |> subtract(
+    rebate: box(30mm,48mm,7mm) |> at(15mm,0mm,-2mm),
+    port: cylinder(10mm,60mm) |> rotate(10deg,0deg,0deg) |> at(shift,0mm,-8mm))
+  |> color(#357E84)

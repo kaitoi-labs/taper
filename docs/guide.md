@@ -1,0 +1,612 @@
+# Modeling guide
+
+[Overview](../README.md) · [Examples](../examples) · [Outputs](#choose-an-output) · [WebAssembly](#portable-build)
+
+| [![Rangefinder with a knurled dial, fluted focus ring and recessed front element](images/camera.jpg)](../examples/camera.taper) | [![Seven cylinders with cooling fins, paired pushrods and copper-colored collars](images/radial.jpg)](../examples/radial.taper) | [![Walnut sideboard with reeded doors, brass pulls and one open drawer](images/sideboard.jpg)](../examples/sideboard.taper) |
+| :--- | :--- | :--- |
+| [**Rangefinder**](../examples/camera.taper) | [**Radial engine**](../examples/radial.taper) | [**Walnut sideboard**](../examples/sideboard.taper) |
+| Stack the lens elements, add 68 flutes and turn the whole lens into place. | Repeat one cylinder head seven times. Each head carries ten annular fins and two pushrods. | Change `travel` to slide the drawer, tray and brass pull together. |
+
+Click an image for the complete script. Blender lights and renders the exported GLBs. The scripts define every part and color. These are visual studies with inferred dimensions.
+
+## From a script to a part
+
+A box starts on the XY plane. This drill starts 2 mm below it and finishes 2 mm above it. Change `bore` to resize the hole while keeping its center fixed.
+
+```text
+design Plate
+param bore = 8mm
+part body = combine(blank: box(64mm,40mm,6mm))
+  |> subtract(hole: cylinder(bore,10mm) |> at(16mm,0mm,-2mm))
+  |> color(#257F80)
+```
+
+Use a component when parts share a shape. In this complete example, the three keys are independent scene nodes. The longer [instrument script](../examples/synth.taper) adds the black keys and controls.
+
+```text
+design Octave
+component Key(w) {
+  ivory = box(w,86mm,7mm) |> round(1mm) |> color(#FFF8E4)
+}
+instances keys = Key(21mm) at [(-22mm+22mm*i,0mm,0mm) for i in range(3)]
+```
+
+For agent-assisted modeling, start with the [model-solids skill](../.agents/skills/model-solids/SKILL.md). It includes shape recipes, a mesh report and an edit workflow. Agents without skill discovery can read the same file directly.
+
+
+### Repeat a detail around an axis
+
+```
+design Index
+part face = cylinder(36mm,3mm) |> round(0.6mm) |> color(#262930)
+component Tick(ink) {
+  mark = box(1mm,4mm,0.6mm) |> round(0.2mm) |> at(0mm,14mm,3mm) |> color(ink)
+}
+instances ticks = Tick(#F9F4E8) at ring(z,12)
+override ticks.i0.mark { color #FF5523 }
+```
+
+Place one tick 14 mm from the center. `ring(z,12)` rotates the entire component about the local Z axis in twelve equal steps. The first copy keeps the original orientation. For the [radial engine](../examples/radial.taper), `ring(y,7)` places every cylinder, fin and pushrod without rounding the angles to whole degrees. Group the pattern to move its center. Omitting a group's `at` leaves its origin at zero.
+
+## Script files and examples
+
+Use the full package name from `Cargo.toml` as the script extension. The CLI creates that filename automatically with `example SLUG DIRECTORY`. Use `example` for the catalog or `example SLUG` to print just the source. Choose an existing directory. All complete designs in `examples/` use this suffix. The old `.model` suffix remains valid for saved scripts and existing revision archives. The reader accepts source by content.
+
+## Make a mounting plate
+
+Use a recent Rust toolchain with Cargo. The examples below were checked with Rust 1.100.1. Run the shell snippets in order from the checkout root in one POSIX shell. The first build needs the dependencies listed in [Cargo.toml](../Cargo.toml). Each run uses a fresh output directory.
+
+```sh
+out="$(mktemp -d)"
+echo "$out"
+cargo run --quiet --release -- spec brief
+cargo run --quiet --release -- example
+mount=$(cargo run --quiet --release -- example mount "$out")
+ext=${mount##*.}
+cargo run --quiet --release -- inspect "$mount"
+cargo run --quiet --release -- deliver "$mount" "$out/original" --chord 20um
+```
+
+The [mount](../examples/mount.taper) has a raised boss, a through-hole with a wider recess for the screw head, and a separate inlet. The boss and both bores share one horizontal position. The inlet stays put when you move the boss.
+
+| File in `original/` | What to use it for |
+| --- | --- |
+| `solid.step` | Reopen a solid in a CAD system. Inspect units, dimensions and surfaces. |
+| `print.stl` | Prepare a mesh for slicing. Interpret coordinates as millimetres. |
+| `view.glb` | View geometry, colors and scene structure. Coordinates are in metres. |
+
+### Build one solid in operation order
+
+Run `cargo run --quiet --release -- example stand` for a complete tilted support and `example jig` for a clipped V-block with cross holes. Each `solid` defines reusable construction geometry. A `part` produces one visible body. For example, `combine(blank) |> subtract(pocket) |> union(rib)` adds the rib after hollowing the blank. The named vertical tools on the mounting plate use their established join-before-cut order.
+
+Use a box, polygon extrusion, cylinder or another such combination. Work in panel coordinates before rotating and translating a subassembly. Parallel Z sections allow interrupted circles. For angled or crossing bores, finish planar stock first. Extend the drills past the appropriate faces. See the [gallery example](../examples/gallery.taper) for multiple outlets in a shared bore. Through openings can cross adjacent planes and split a narrow land. The [service manifold](../examples/service.taper) combines those openings with a gallery. A pair of through channels can also [cross on an exposed face](../examples/flutes.taper) parallel to both axes. The larger channel must span the smaller one along the common normal. Keep other crossings inside the material, clear of steps and ends. See the [step example](../examples/relief.taper). Leave clearance at stock vertices and avoid tangent contacts. The [shape guide](../.agents/skills/model-solids/references/shapes.md) covers operation choice and limits.
+
+Each stage after `combine` can group operands in order. Write `subtract(feed, left, right)` for three successive cuts. Use a local name for a single-use tool, as in `subtract(port: cylinder(6mm,30mm) |> at(0mm,0mm,-2mm))`. The tool appears under that name in inspection. Use a separate `solid` to reuse it. Never move a cut across a join just to shorten a script.
+
+For crossing bores use `--chord 20um --layout compact` as a starting point. Try `rings` for extra support on narrow wall strips and thin triangles on flat faces. On layered combinations, this layout lets smaller concentric arcs use fewer samples where their clearance permits. Angled entries use elliptical STEP edges. Crossing walls remain cylinders with fitted trim curves. Reopen the result and verify thin partitions and small openings independently.
+
+### Drill a round hub
+
+The [hub example](../examples/hub.taper) keeps the outside cylindrical. Move the hole off center by changing `offset`. Its radius plus the absolute offset must stay below the stock radius. Both openings must clear the end caps.
+
+```
+// A 27 mm through hole, offset from the centerline.
+design Hub
+param bore = 27mm
+param offset = 5mm
+solid stock = cylinder(49mm,51mm)
+part hub = combine(stock)
+  |> subtract(port: cylinder(bore,70mm) |> rotate(0deg,90deg,0deg) |> at(-35mm,offset,23mm))
+  |> color(#318D91)
+```
+
+Start with one cylinder. Subtract a smaller through cylinder, or several parallel through cylinders that stay apart. For an inclined tool, extend both ends past the wall and leave room for the slope. Blind cuts in the curved wall, grazing cuts and cuts that break an end cap are outside this operation.
+
+### Give a hollow vessel an inclined outlet
+
+Start with `example outlet` for a horizontal branch. The following variation puts the center of the end face 72 mm from the turning axis and about 56.21 mm above the base. The outside and inside openings follow their respective wall profiles through the shoulder.
+
+```text
+design Reducer
+part vessel = revolve(mm,(0,0),(40,0),(51,48),(39,90),(36,90),(48,47),(37,3),(0,3))
+  |> radial(1,0deg)
+  |> join(diameter:24mm,z:30mm,end:72mm,tilt:-20deg)
+  |> cut(diameter:18mm,z:30mm,tilt:-20deg)
+  |> color(#449185)
+```
+
+Measure `z` at the rotation axis. A negative tilt raises the free end. Use the same tilt and height on the smaller drill. Omit the drill to leave a solid boss. Keep ledges, fillets and tangent contacts clear of the opening. The tilted boss accepts one concentric bore and no slot. Existing horizontal scripts still work. For a tangent shoulder on one straight wall band, run `example blend`. Add `blend:4mm` to a named `join` to widen the footprint by 4 mm and carry it 4 mm along the branch. The quadratic section is tangent to both surfaces. Its curvature varies. A sharp joint remains the default and can span several wall bands. For direct Rust construction, initialize `turn::Boss { diameter, z, end, tilt: 0, blend: Default::default() }` for the original horizontal joint.
+
+### Change one dimension
+
+Widen the through-hole from 6 to 8 mm. The first command reports the affected part and proposed dimensions in JSON. The second writes a new source file. The original stays unchanged.
+
+```sh
+cargo run --quiet --release -- inspect "$mount" --set bore=8mm
+cargo run --quiet --release -- save "$mount" "$out/wider.$ext" --set bore=8mm
+cargo run --quiet --release -- deliver "$out/wider.$ext" "$out/wider" --chord 20um
+```
+
+### Check the actual files
+
+Look 3.5 mm from the hole center. The original part has material from Z = 0 to 12 mm there. After the edit, the same line should be clear all the way through. The [optional probe](../examples/probe.rs) reads the binary STL directly.
+
+```sh
+cargo run --quiet --release --example probe -- "$out/original/print.stl" x=20.5mm y=9mm --within 20um 0mm 12mm
+cargo run --quiet --release --example probe -- "$out/wider/print.stl" x=20.5mm y=9mm --within 20um
+cargo run --quiet --release --example probe -- "$out/original/print.stl" --volume --within 0.5% 31688.899mm3
+```
+
+The last check compares the mesh with the original design volume from `inspect`. The 0.5% allowance is specific to this example. Omit `--within` and its arguments to take a measurement without a pass condition. Exit codes are 0 for a reading or match, 1 for a mismatch and 2 for an error.
+
+A line can miss defects elsewhere. Volume can miss a misplaced feature. Use a closed, outward-facing part for volume checks. Overlapping shells count material more than once. Reopen the STEP and inspect the mesh in your intended tools before manufacturing.
+
+## Check an edit without writing files
+
+`check` evaluates the design and its fit rules. A comparison requires the exact set of expected changes. The first comparison below checks which part changes. The last checks that editing a single parameter reproduces the saved candidate from the example above.
+
+```sh
+cargo run --quiet --release -- check "$mount"
+cargo run --quiet --release -- check "$mount" --set bore=8mm --expect reshaped=deck
+cargo run --quiet --release -- check "$mount" --set bore=8mm --against "$out/wider.$ext"
+```
+
+Use `check "$new" --against "$old"` to compare files. Repeat `--expect kind=path` for each intended effect. Parts can be `added`, `removed`, `moved`, `reshaped`, `recolored` or `reparented`. Use `group` for a named group that was added, removed, reparented or moved in its local frame. Moving a group also moves its members in world space. With no expectations, a comparison must produce no changes.
+
+The JSON report lists changes, missing expectations and unexpected effects. Mismatches exit with code 2. Invalid designs and arguments also exit with code 2 and report a diagnostic on standard error. Shape comparison uses the evaluated solid representation. Equivalent geometry built differently may compare unequal. A permitted reshape can still have the wrong dimensions. Check critical geometry separately.
+
+### Decide what must stay unchanged
+
+Before editing, use a written request and the approved model to draft a list of required effects. This optional checkout tool requires Python 3.11 or later. For example, ask to increase the bore in the mounting example to 8 mm, leaving the rest alone.
+
+```sh
+cargo build --release --locked
+printf '%s\n' 'Increase the bore diameter to 8 mm. Keep all placements and colors.' |
+  python3 tools/edit_scope.py draft "$mount" bore.scope --provider codex
+cat bore.scope
+```
+
+Review the list before the editor starts. Here it should contain only `reshaped=deck` after the source digest. Every unlisted part and every other property tracked by the change report must stay unchanged. The check detects a missing edit as well as an extra one. Keep both the approved source and scope outside the editor's changes.
+
+```sh
+cargo run --quiet --release -- save "$mount" "$out/revised.$ext" --set bore=8mm
+python3 tools/edit_scope.py check "$mount" bore.scope "$out/revised.$ext"
+python3 tools/edit_scope.py deliver "$mount" bore.scope "$out/revised.$ext" checked-output
+```
+
+Use `--provider codex` or `--provider claude` to share the request, part names, world origins, colors, parents and group frames with that service. Usage may incur charges. If the request identifies a part by its dimensions, add `--geometry` to share evaluated part records from `inspect` as well. Ambiguous requests can return `review`, which stops the draft. For an offline draft, use `--proposal changes.txt` with one `kind=path` per line or the single word `unchanged`. Drafts allow up to 512 changes. The digest binds a plan to the exact source bytes, including whitespace. It does not authenticate the plan.
+
+Both helper commands accept `--checks FILE` for critical dimensions. A permitted reshape covers the whole solid, including its other holes. A permitted move does not specify how far the part travels. For example, preserve an existing axial clearance with `assert seat = gap(platter,spindle) == 0.2mm` in a separate checks file. The native `export` and `deliver` commands also accept `--against BASE` with optional repeated `--expect kind=path` arguments. This compares the whole scene before part selection or output and emits the same JSON comparison as `check`.
+
+## Write a design
+
+```text
+design Spacer
+param bore = 10mm
+param height = 15mm
+part ring = cylinder(30mm,height)
+  |> center = cutCylinder(low:-1mm, high:height+1mm, x:0mm, y:0mm, diameter:bore)
+  |> color(#287D87)
+```
+
+- Use `mm` or `um` for lengths and `deg` for angles. Lengths accept up to six fractional places in millimetres and three in micrometres, ignoring trailing zeros. For example, `0.6625mm` and `662.5um` equal `1325um/2` exactly. The expression grid is 1 nm. Features with a minimum size still require at least 1 µm. Length expressions support parentheses, addition, subtraction, and multiplication or division by an integer. Division must land on a whole nanometre. To round deliberately, use `scale(width,2,3)` for two thirds of a length. The denominator must be positive and halfway values round away from zero.
+- Z points up. A cylinder takes a **diameter** and height. A revolved section uses **radius** and height pairs. The section closes automatically. Keep the section off the axis for an open passage.
+- For a solid turned part with flat ends, trace the outside from bottom to top. `revolve(solid,mm,(8,0),(6,12),(9,18))` supplies the two points on the axis. This leaves room for 62 outside points. Omit `solid` for an explicit closed section of up to 64 points, including the inner wall of a hollow part. The optional `mm` applies only to bare numeric coordinates in that profile. Expressions still need lengths, as in `(9,12mm+rise)`.
+- Give each vertical join or cut a unique name. For a cylinder, supply all five labels as shown or use the order `low, high, x, y, diameter`. The first two values are lower and upper Z coordinates. The cutter above extends beyond both ends of the stock. These tools combine joins first and then apply cuts.
+- Use `spec brief` for a short part reference and `spec` for the detailed reference and limits.
+
+| Example | What to change |
+| --- | --- |
+| [Cup](../examples/cup.taper) | Change `reach` to widen the handle. The X anchor stays inside the wall. |
+| [Bracket](../examples/bracket.taper) | Edit a concave outline, a recessed seat and a through-slot. |
+| [Reducer](../examples/reducer.taper) | Adjust a profile and repeated relief. Positive depth raises it, negative depth cuts inward. |
+| [Fins](../examples/fins.taper) | Vary ellipse radii, bow, twist and one instance color. |
+| [Hinged case](../examples/hinge.taper) | Place a group pivot on a pin, rotate the lid and test its travel. |
+| [Color bands](../examples/bands.taper) | Vary the color of one wall with several stops and a wave. |
+| [Beacons](../examples/beacons.taper) | Keep a stable key for each site and place several parts around a shared pivot. |
+| [Faceplate](../examples/faceplate.taper) | Use a named row to place holes. |
+| [Rust example](../examples/solid.rs) | Parse and evaluate a source and write STEP bytes to standard output. |
+
+### Keep related dimensions together
+
+With `steps`, each vertical coordinate is a signed change from the previous height, starting at zero. Radii stay absolute. Here the shoulder rises by 2 mm, the neck adds its own length and the lip adds 3 mm.
+
+```text
+design Vessel
+param neck = 20mm
+part body = revolve(solid,mm,steps,(12,0),(12,5),(6,2),(6,neck),(9,3))
+part cap = cylinder(20mm,2mm)
+stack seat = gap(body,cap) == 1mm
+assert full = height(body) == 10mm+neck
+assert boreCheck = bore(body,10mm) == 0mm
+assert neckCheck = diameter(body,10mm) == 12mm
+```
+
+Change `neck` from 20 to 26 mm and the cap moves from Z = 31 to 37 mm. A `stack` places the second part using the actual top of the first part and bottom of the second. Leave the second part's local Z at zero. Its X and Y stay fixed. Stacks can form chains in any declaration order. Each target accepts one driver and a nonnegative gap.
+
+An `assert` checks the evaluated design before delivery. Use `==` or `>=` with a length expression. Reference a part by its full path, including any instance key.
+
+- `x(part)`, `y(part)` and `z(part)` locate the part origin in world coordinates.
+- `height(part)` and `gap(lower,upper)` use the vertical extents of supported upright parts. A gap measures separation along world Z alone. It cannot establish lateral overlap or clearance in other directions.
+- `diameter(part,z)` and `bore(part,z)` measure outer and inner diameters at a local height on a cylinder or an unmodified straight-sided revolution. A solid section has zero bore. Choose a height strictly inside a band. Ambiguous sections and unsupported geometry produce an error.
+
+### Generate checks from a written brief
+
+Save the vessel above as `"vessel.$ext"`. Put independent requirements in `brief.txt`, for example “The upright part body must have a 12 mm outside diameter at local Z = 10 mm. Leave at least 1 mm between body and cap.” Include exact part names and the approved revision. For a step, specify the allowed axial variation and ask for measurements on both sides. A point measurement can miss a change between samples.
+
+From the source checkout, the optional Python 3.11 helper can use an installed, signed-in Codex or Claude CLI. Choose `--provider codex` or `--provider claude`. It supplies the brief and the engine's check guide to that service. The reference model is checked locally. Provider usage may incur charges.
+
+```sh
+cargo build --release --locked
+python3 tools/generate_checks.py "vessel.$ext" vessel.checks --provider codex < brief.txt
+cargo run --quiet --release -- check "vessel.$ext" --set neck=26mm --checks vessel.checks
+cargo run --quiet --release -- deliver "vessel.$ext" verified --checks vessel.checks
+```
+
+For an offline workflow, `spec checks` prints the generation guide. Supply an existing draft with `--proposal draft.checks` instead of `--provider`, or write assertions directly.
+
+```text
+assert clearance = gap(body,cap) >= 1mm
+assert neckWidth = diameter(body,10mm) == 12mm
+```
+
+The helper saves a new file only when the proposed assertions pass on the reference. Review it for omissions and unjustified restrictions. Keep approved checks separate from the script being changed. Regenerate and review them when requirements change. The engine never contacts a provider.
+
+`check`, `export` and `deliver` accept `--checks FILE`. This file has its own names, accepts assertions only and cannot reference design variables or move parts. Checks run after edits and before selecting a single part or writing outputs. A failed check stops the command. Supply the file on every invocation that must enforce it. The file stays separate from revision archives.
+
+
+## Choose an output
+
+**Which tool made this file?** Look for the engine name and version in GLB `asset.generator`, STEP `FILE_NAME`, the first 80 bytes of a binary STL, or a header comment in OBJ and PPM. These labels leave the model and preview pixels untouched. Other tools can change or remove them during conversion. The HTML viewer identifies the tool that generated the page, even when the STEP came from elsewhere.
+
+For a quick view of an assembly, use \`preview examples/sideboard.taper scene.ppm\`. For assemblies and mixed sampling plans, a bare preview or GLB export automatically selects a display target when supported. Use `--chord auto` to apply that choice to a delivery or a single part. Supply an explicit chord and layout to compare manufacturing tolerances. Fixed-only shapes and simple single-part views retain the 160-segment default. `--segments 160` always requests the fixed grid.
+
+```sh
+cargo run --quiet --release -- preview examples/cup.taper "$out/cup.ppm"
+cargo run --quiet --release -- export examples/cup.taper "$out/cup.obj" --layout loops --chord 20um
+cargo run --quiet --release -- deliver examples/beacons.taper "$out/lens" --part rail.port.lens
+```
+
+Use an exact name from `inspect` for `--part`. The part keeps its assembly placement. Fit checks can still involve other parts. Touching parts in a combined STL or OBJ can share edges after import if the receiving tool welds coincident vertices. For separate printable pieces, deliver each part to its own directory and check it individually.
+
+- `--chord` selects a sampling resolution on supported shapes. Check actual surface error separately. `--segments` sets a fixed count from 12 to 512 in multiples of four. Use one option at a time.
+- For a drilled plate the largest round bore sets the required angular grid. Hex sockets keep six sides. Declared fits can increase the grid. The exporter also checks the final rounding allowance.
+- Automatic display sampling supports a freeform `joinPath` handle. Use `--segments` to refine it manually. Explicit chord lengths remain unsupported for this handle.
+- Use `--chord 0.2mm --min-radial 40` to keep at least 40 segments on the shared grid for turned profiles and cylinders. A regular inscribed 40-sided cylinder loses about 0.41% of its volume. This setting leaves independently sampled paths, rounded stock and small tool grids free to use their own counts. Use multiples of four from 12 to 512.
+- With adaptive assembly sampling, small solid oval sweeps can use fewer perimeter points. Each sparse ring keeps its four extrema and balances cross-sectional area by moving other points outward by less than 1.1% of the local radius within the chord budget. Use shared sampling for an inscribed section or inspect the STEP solid for tight clearances. Fixed counts, hollow sweeps and declared fits skip this adjustment.
+- Within a compact or assembly GLB, repeated instances can share byte-identical local geometry, including normals, indices and any UVs. Each part keeps its name, placement and material. Instancing cuts storage while the number of displayed triangles stays the same.
+- For assemblies with repeated turned details, try `--layout assembly --chord 20um` on the [radial engine](../examples/radial.taper). Cylinders and turned profiles can use smaller grids. Inside and outside fillets share the same radial stations but can use different numbers of steps across a round. For simple turned parts the sampler also budgets 0.5% for volume loss. Measure the delivered mesh independently. Straight cylindrical walls of equal radius share a grid wherever their axis intervals may meet. A shared part keeps one grid across its placements. Check the result for contact and alignment. Declared fits and fixed segment counts retain compact behavior. Tiny features can cost more at coarse targets.
+- Shared sampling is the default for explicit numeric targets without a layout. Try `compact` for fewer internal divisions or `rings` to retain circular rows on supported walls. OBJ also offers `loops` and `seams` for editing. Expect mixed triangles and quads.
+- For a cast support, use `extrude(...) |> round(3mm)` to blend inward and outward vertical edges. The end faces keep sharp rims. See the [angled gusset](../examples/gusset.taper) for a complete profile with two mounting holes.
+- A straight run in a `revolve` section can contain intermediate points. The evaluator skips exactly collinear, forward points when resolving the shape. Keep the ends of each shoulder. Backtracking, repeated points and edges below 1 µm remain invalid. Extrusion outlines still require distinct corners.
+- STEP comes from the model. AP214 surface styles preserve one sRGB color per solid, including instance overrides. Use a color-aware importer. Textures, gloss and metalness are outside this export. Some shapes require fitted spline boundaries or surfaces. Keep model sources for parametric edits.
+- Keep very thin features near the origin. Float32 mesh coordinates can lose significant relative thickness far from it. A closed mesh can still have the wrong volume.
+
+There are limits on tool count, contact and combinations. For example, vertical tools support simple outlines and disks on a box, an extrusion or suitable turned stock. Keep cuts away from sloping walls and leave one connected shell. Use the feature-specific operations in `spec` for other families. General arbitrary solid Booleans are outside the current language.
+
+## Save a revision history
+
+```sh
+cargo run --quiet --release -- init "$mount" "$out/history"
+cargo run --quiet --release -- edit "$out/history" --base 0 --set bore=8mm
+cargo run --quiet --release -- verify "$out/history"
+cargo run --quiet --release -- undo "$out/history" --base 1
+cargo run --quiet --release -- audit "$out/history"
+```
+
+Use the current revision number as `--base`. A stale edit is rejected. Undo records revision 2 in this example. `verify` requires exact replay of the current snapshot. `audit` distinguishes file integrity from reproduction. Geometry remains unchecked by those commands.
+
+Keep the original archive and toolchain. The current bundle uses smooth display normals on curved stock. Verification of older revisions can replay the previous flat lighting and recognize the original swatches by digest inside the archived GLB. An upgrade can change the appearance and byte size of those views. For a supported older archive, `upgrade FOLDER --base N` records a new revision using the current generator. A different compiler, target or build profile can change bytes. Try the original build first if replay differs. For older unoptimized development builds, Cargo accepts `--config profile.dev.opt-level=0` before `run`.
+
+## Working with exported solids
+
+For an optional interference check, use a separate Python environment with `cadquery-ocp` and run `python3 tools/check_fit.py bundle/solid.step` on a trusted export. The checker uses Open Cascade to test candidate pairs for positive common volume in mm³. Pair numbers are one-based in STEP reader order. It exits with 2 for overlap and 1 for incomplete checks. A zero result describes a single pose within numerical tolerance. It cannot establish clearance, motion or load capacity. The Rust build has no dependency on this tool.
+
+For a hinge, save the inspect JSON and STEP from the same design revision and pose. Run `python3 tools/check_fit.py part.step --scene scene.json --moving cover` to test every candidate pair across the cover boundary. This follows nested groups and matches STEP solids by name. It requires one named solid per part. Matching names alone cannot prove two files describe the same pose. Parts within the same group are excluded, so keep a separate full check. Repeat through intermediate angles and inspect the gap at the axle.
+
+When reporting a failure, include the smallest reproducing source, exact command, version, build profile, operating system and the expected and measured result.
+
+### Rounded stock
+
+```text
+design Front
+param edge = 3mm
+part drawer = box(290mm,28mm,108mm)
+  |> round(edge)
+  |> pull = cutCylinder(-1mm,109mm,0mm,0mm,5mm)
+```
+
+`round(radius)` keeps the box dimensions and rolls all twelve outside edges into tangent cylindrical bands and spherical corners. STEP retains these surfaces. With `--chord`, each radius sets its own mesh density. Nearly spherical stock can require extra samples for volume. With `--segments`, each edge uses one quarter of the requested count.
+
+Leave at least 1 µm of flat stock between opposite rounds. Named vertical prism and cylinder joins and cuts must stay strictly inside the flat end face in plan. Their own edges stay sharp. Row cuts, a hollow and a plan bevel cannot be combined with this operation.
+
+For a panel with a shaped perimeter, use `roll(2mm,50um)` on a plain extrusion to round both end rims to a fixed radius. If the radius can vary with the width of a neck, give its lower and upper bounds. This example keeps the outside dimensions and uses the same radius around the entire perimeter.
+
+```text
+design Latch
+profile plan = [(0mm,0mm),(22mm,0mm),(22mm,4mm),(7mm,4mm),(7mm,16mm),(0mm,16mm)]
+part handle = extrude(0mm,9mm,@plan) |> fitRoll(0.5mm,3mm,40um)
+```
+
+The third argument limits the chord error around each rim. The solver tries the maximum, accounts for wall height and shortening edges, and checks the inner outline for collisions. If even the minimum fails it reports an error. Read the chosen `rim_radius_mm` with `inspect`. Both forms approximate the rim with the same sections in mesh and STEP.
+
+### Selected vertical edges
+
+```
+design Tray
+part body = box(90mm,50mm,14mm)
+  |> fillet(frontLeft,9mm)
+  |> slot = cutPrism(4mm,16mm,(-50mm,-22mm),(-33mm,-19mm))
+  |> dish = cutPrism(8mm,16mm,(-30mm,-16mm),(30mm,16mm))
+  |> fillet(dish.vertical,3mm)
+```
+
+The slot interrupts the outside round above its 4 mm floor. The dish has four rounded inside corners. Its opening rim stays sharp. The [editable tray](../examples/edge-tray.taper) also includes a drilled corner and an asymmetric pocket.
+
+Use `frontLeft`, `frontRight`, `backLeft`, `backRight` or `vertical` (all four). Front means local −Y and left means local −X. Prefix a selector with a named rectangular cut or join to use that tool's bounds. A selector names an edge before intersections. It follows edits even when a later cut separates the remaining arc into pieces. Specify each corner at most once. Use a named parameter to edit a radius.
+
+Use plain box stock and axis-aligned rectangles for the selected edges. Keep both spans at least 1 µm larger than twice each radius. Other tools can still be cylinders or polygonal prisms. Joins precede cuts. All tools run parallel to local Z. Rotate the completed group to change that axis. Rolling a new intersection rim or combining this with `round`, `hollow`, `bevel` or row cuts on the same stock is unsupported. Try `--layout compact` to merge coplanar wall patches and compare against shared sampling at the same chord.
+
+### Round wire and cable routes
+
+```
+design Leads
+part coil = helix(1.44mm,3.72mm,30.16mm,9) |> left(yes)
+part cable = rail(2mm,(0mm,0mm,0mm),(10mm,0mm,6mm),(25mm,17mm,8mm),(24mm,10mm,26mm)) |> at(14mm,0mm,0mm)
+```
+
+Both paths sweep a solid circular section normal to the tangent, with flat end caps. Give the wire diameter first. A helix starts on +X, winds around +Z and takes a centerline radius, centerline rise and 1 to 96 whole turns. The default is right-handed. Caps are perpendicular to the wire, so overall height exceeds the rise. Closed ends, grinding and spring mechanics are outside this model.
+
+A rail takes four 3D cubic Bézier controls, then three more for each additional span, up to eight spans. Handles at a join must maintain tangent direction. Conservative checks can reject a tight bend, a close approach or a path with no stable frame. These paths are standalone solids. STEP fits spline surfaces to the continuous path independently of mesh resolution. Inspect the delivered files for your tolerance. Mesh chord sampling estimates local error. Fixed segments set both the section count and the steps per turn or span.
+
+For a lighter wire mesh, try `--chord 20um --layout compact`. The sampler places more cross sections around bends and carries their orientation along the path. Each section has the area of the nominal disk. Corners extend slightly outside the circle and edges cut inside. Fixed segment counts, the default layout and STEP geometry stay unchanged.
+
+### Change the cross section
+
+The [diffuser](../examples/diffuser.taper) changes from a rectangle to a round socket. Start each loop on the right and face counterclockwise. The extra point on the first edge places its seam at the same angle as the circle.
+
+```text
+design Adapter
+profile base = [(32mm,0mm),(32mm,18mm),(-32mm,18mm),(-32mm,-18mm),(32mm,-18mm)]
+profile socket = [polar(19mm,i,48) for i in range(48)]
+part reducer = loft((0mm,@base),(36mm,@socket)) |> color(#3C807F)
+finish satin = surface(72,32,38) on #3C807F
+```
+
+Give each height its own outline in local XY. The original coordinates determine both shape and offset. For a solid, use 2–64 strictly rising heights. Use simple counterclockwise loops of 3–128 corners. When all counts agree, point 1 joins point 1 and so on. Otherwise the loft shares breakpoints around the full perimeter, up to 256 per level. A span that folds through its center is rejected. With matching counts you can continue down the inner wall.
+
+### Vary the height along a rim
+
+A [flared band](../examples/band.taper) rises at one side. Each row follows the middle of the wall. Points at the same index join across rows, including where a lip turns.
+
+```text
+design Collar
+profile edge(h,a) = [(cosTurn(30mm,i,48),sinTurn(20mm,i,48),h+cosTurn(a,2*i,48)) for i in range(48)]
+part wall = sheet(1mm,@edge(0mm,0mm),@edge(24mm,5mm)) |> closed(yes)
+```
+
+Leave off `closed(yes)` to make an open strip with sealed sides. To wrap the wall, omit the repeated seam point. Both rims stay open. Give 2–64 rows of 2–128 XYZ points each, at least three per closed row. Align the same landmarks on every row.
+
+By default, each set of four adjacent samples defines a bilinear patch. Auto can group neighboring patches while retaining their shape. Use `--step-layout separate` for one face per patch. With a chord target, the mesh adds rows or columns where triangle splits need them. Ordinary OBJ retains the resulting quads. Add samples to refine a drawn contour. The thickness is exact at the paired samples and can decrease between them. Inspect tight turns and check clearances after edits.
+
+**Cubic control sheets** use `|> fair(yes)` after `sheet(...)`. Both offset grids become uniform bicubic B-spline controls. Open edges are clamped and `closed(yes)` wraps smoothly. Interior samples can move, rounded peaks retreat and thickness can decrease. Check clearance on the delivered surface. These sheets keep six STEP faces for an open strip or eight for a wrap, with the same underlying surface in all three STEP layouts. A chord target refines the evaluated surface. Without a target these sheets use 0.1 mm.
+
+For measured sections use `sheet(wall,@lower,@middle,@upper) |> fair(fit)`. It draws the middle surface closer to your samples by compensating once for cubic smoothing. Each correction stays within one sixth of the shorter adjacent interval along that direction. This also works across the seam of a closed sheet. Keep `fair(yes)` for intentionally soft control points. For exact crossings on an open sheet, use `guides(...)` on its own. Check the resulting wall thickness, openings and contact at working scale.
+
+For a flat extrusion with a detailed opening, compare the usual mesh with `--layout rings` at the same chord. Roomy holes with at least eight samples can gain a support loop. This costs extra faces and leaves the edge of the hole and the STEP model unchanged. Tight clearances and sharp corners can prevent a loop.
+
+**Make a continuous symmetric shell.** For an open surface, start each row on local X = 0, then work out to the same side. Use `|> symmetry(x)` to mirror the net before interpolation, thickening and trimming. You can also put the whole first row on the plane, or choose `y` or `z`. All remaining points must be strictly on one side. This produces a fair sheet. The full net must fit 64 rows by 128 columns. With `guides`, supply half of each family and include the common center curve. Window coordinates span the finished sheet. See `example crest`. For two physically separate parts, mirror a group instead.
+
+**Trim a cubic sheet** ([example](../examples/cuff.taper)) with `|> window(10,20,36,78,55)` after `fair(yes)`. Each pair gives column and row coordinates at opposite corners in whole percentages of the span counts, from 1 to 99. Rows increase. On a closed sheet `window(92,10,8,90,52)` crosses the start of a row. The two STEP seams move automatically. Leave at least two clear column lines outside all window boxes on a wrap. Keep boxes separated, including across the join. A sheet accepts up to 64 openings in total, including repeats.
+
+For a [repeated shaped opening](../examples/tracery.taper), add `|> outline(@motif)` once. Its bounding box fits each window independently. Give 3–32 counterclockwise points with every edge visible from a common interior point. An L shape can work even when the center of the box falls outside. Reduce the rounding if an arc folds back across the opening. Rounding goes from 0 for sharp corners to 100 for quadratic curves between edge midpoints. The default rectangle becomes a four-arc oval at 100. Each through-cut trims both spline skins, with ruled return walls. The profile follows the control net. Inspect the widths on both skins and use a bore for a rigid circular drill.
+
+### Repeat a shaped section
+
+```
+design Bell
+profile flute(r,d) = [polar(r-raisedCos(d,4*i,96,5),i,96) for i in range(96)]
+part shell = loft((0mm,@flute(16mm,1mm)),(14mm,@flute(19mm,2mm)),
+                  (30mm,@flute(20mm,1mm)),(30mm,@flute(18mm,1mm)),
+                  (12mm,@flute(16mm,2mm)),(2mm,@flute(14mm,1mm))) |> fair(yes)
+```
+
+The first three rings rise along the outside. The two rings at 30 mm form the lip. The last ring leaves a 2 mm floor. Change it to 0 mm to open both ends. Match the vertex count and seam. Keep both loops counterclockwise and each strip connecting corresponding edges convex. Each wall can have its own intermediate heights. Stay within 64 stations total. Use `slice` and side cuts on solid lofts.
+
+Profile functions accept lengths. Use one set of control points to carry a changing shape through all stations. For example, try a rounded arch with a flat bottom.
+
+```
+design Bridge
+profile arch(w,h) = [(-w,0mm),(w,0mm),cubic((w,h),(-w,h),(-w,0mm),60um)]
+part bridge = loft((0mm,@arch(12mm,8mm)),(45mm,@arch(18mm,9mm)))
+```
+
+Here `w` is a half-width and `h` sets the handles. The arch reaches 75% of the handle height. Set `h` to `scale(rise,4,3)` for a given rise. The cubic becomes straight edges in mesh and CAD. Check that changing the profile size keeps matching point counts before using fair interpolation.
+
+A profile may also repeat a motif. Call it directly or save a result with `profile lip = @flute(20mm,1mm)`. Use `raisedCos(d,i,n,p)` for a localized rise or depression. Its amplitude is `d × ((1 + cos(2πi/n)) / 2)^p`. Power 1 gives a broad rise. Higher integers up to 128 narrow it. Here `4*i` makes four channels. For irregular spacing, use signed indices such as `for i in [-3,-1,0,1,3]` to place points either side of a reference direction. Keep instance keys and range counts nonnegative. The preview chord tolerance applies between authored contours. Choose enough points around the profile to capture the smallest intended feature.
+
+### Wind a flexible cord
+
+The [patch cable](../examples/patch.taper) is one solid, including the two uncoiled ends.
+
+```text
+design patch
+part wire = coil(3mm,6mm,14,(-52mm,12mm,8mm),(-26mm,3mm,8mm),(0mm,0mm,8mm),(26mm,3mm,8mm),(52mm,12mm,8mm)) |> phase(90deg) |> leads((-76mm,20mm,8mm),(76mm,20mm,8mm)) |> color(#227C78)
+finish jacket = surface(0,35,52) |> coat(25) on #227C78
+```
+
+Give the wire diameter, winding radius, whole turn count from 1 to 96 and two to nine points on the guide axis. The guide uses the same through points as `spline`. Add `phase` for the initial angle, `left(yes)` for reverse winding or `leads` for the two terminal positions. Leave more room on the inside of a bend. If a turn collides, widen the path or reduce the count.
+
+Use two terminal points in `leads` for an automatic approach at each end. For more control pass four points in order (start, start handle, end handle, end). The handles steer the cable near its connectors. Only the terminals have to lie on the wire.
+
+The winding follows a smooth cubic through 32 stations per turn, spaced by approximate distance along the guide. Mesh and fitted STEP surfaces share that curve. Use `helix` when a straight axis and analytic pitch are required. Tight contacts and shared instances can increase sampling.
+
+### Control reflections and lettering
+
+In the [indicator](../examples/indicator.taper), the dark display has a tighter highlight than its housing. A custom O shares the same placement and depth as the other letters.
+
+```text
+design Indicator
+part caseBody = box(78mm,35mm,6mm) |> round(2mm) |> color(#424F54)
+part display = box(71mm,17mm,1.5mm) |> round(0.6mm) |> at(0mm,5mm,6mm) |> color(#142B2D)
+label digits = text("ALARM 06:45",7mm,0.2mm,6mm) |> style(panel) |> at(0mm,5mm,7.5mm) |> color(#F9D27D)
+profile ring = [polar(2.5mm,i,32) for i in range(32)]
+profile eye = [polar(1.5mm,i,24) for i in range(24)]
+label mode = text("MODE",5mm,0.2mm,6mm) |> glyph("O",@ring,@eye) |> at(0mm,-10mm,6mm) |> color(#FFF6E3)
+finish paint = surface(26,37,35) on *
+finish glass = surface(7,12,38) on #142B2D
+```
+
+`surface` takes metallic and roughness percentages followed by the smoothing angle in degrees. All three are whole numbers. A crease threshold of zero gives flat shading. Exact final colors take precedence over the `*` default. The GLB stores standard metallic and roughness factors plus vertex normals for smooth shading.
+
+Without a finish rule, GLB and preview use a 35° smoothing threshold on cylinders, revolved bodies, round shells, wire and oval sweeps. Adaptive assembly display follows the tangents of uninterrupted turned rounds and rounded boxes. Polygonal profiles keep their facets. A finish rule always takes precedence. Use `surface(12,50,0)` to show individual triangles with the default material. Normals affect reflections and GLB size. They leave triangle positions, STEP and the print mesh unchanged. Hard edges split display vertices. The CPU preview uses a simple studio light. STEP preserves solid colors. Finishes leave STL and OBJ geometry unchanged.
+
+For a flat panel with softened edges, try `finish steel = surface(90,29,40) |> planes on #C5C7C8`. The normal adjustment keeps broad faces flat beside thin bevels and keeps highlights straight on cylindrical walls of plain turned parts. Optional texture calls generate small repeating maps during GLB export. Plain materials use no image assets. The quick preview omits texture maps.
+
+To shape a pouring lip directly in a hollow vessel, use a section that traces the inside and outside wall.
+
+```text
+design Pour
+part vessel = revolve(mm,(0,0),(40,0),(40,98),(39,99),(38,98),(38,2),(0,2))
+  |> pull(180deg,23deg,75mm,95mm,14mm,8mm)
+```
+
+The rim extends 14 mm toward negative X and drops 8 mm. The deformation starts at 75 mm, reaches full strength at 95 mm and fades out 23° to either side. Use a plain profile. STEP contains fitted surfaces.
+
+Set the refractive index with `|> ior(1.46)` to adjust reflections on a nonmetal. Values run from 1 to 3 in thousandths. The default is 1.5. It works with glass or by itself. The GLB uses `KHR_materials_ior`. The local preview approximates the change in highlight strength.
+
+Add one optional effect before `on`. For a transparent lens use `finish lens = surface(0,12,38) |> glass(94) on #DBF1FE`. For a translucent overlay use `|> opacity(35)`. Clear lacquer takes `|> coat(75)` and an illuminated indicator takes `|> glow(80)`. Each amount is a whole percentage. Glass requires zero metallic. Use an environment-lit viewer with support for the glTF transmission and clearcoat extensions. The preview approximates the nearest transparent layer over opaque surfaces. It does not simulate refraction through several interfaces.
+
+`style(panel)` keeps case and uses connected 5 × 7 lettering. Without it, the original alphabet folds lowercase to capitals. A `glyph` matches the exact quoted character before folding. Its first profile is the outline and up to two more profiles open holes. Give each point in actual local lengths about the letter center. Repeat the stage for a detached dot. Set the pitch wide enough for your custom shapes.
+
+### Sections along a path and through levels
+
+```
+design Duct
+part duct = route((0mm,0mm,0mm),(0mm,0mm,18mm),(0mm,10mm,36mm),(0mm,24mm,54mm))
+  |> rectangle(10mm,4mm)
+  |> guide(x)
+  |> roll(5deg)
+  |> twist(35deg)
+  |> tip(9mm,3mm)
+  |> core(60)
+```
+
+A `route` follows the same cubic control point convention as `rail`. Choose one section. Give full dimensions for `oval` or `rectangle`. For `outline((x,y),...)`, give 3 to 128 vertices counterclockwise without repeating the first point. Each edge must face the area centroid. The centroid runs along the path.
+
+The projected guide axis sets the width direction. It defaults to X. Choose Y or Z if the tangent approaches X. Roll gives the initial angle. Twist adds rotation about the tangent. Twist and the two spans of the section interpolate linearly in the Bézier parameter with equal time per span. The optional core opens both ends. A value of 60 scales the inner section to 60% about its centroid. Wall thickness can vary.
+
+The [receiver](../examples/instrument.taper) combines an offset housing, a grip with twelve lobes, a handle through five waypoints and raised lettering.
+
+```text
+design Receiver
+param radius = 14mm
+profile grip = [polar(radius+cosTurn(0.8mm,12*i,96),i,96) for i in range(96)]
+part housing = loft((110mm,74mm,0mm),(115mm,78mm,5mm),(102mm,67mm,36mm),(97mm,62mm,39mm))
+  |> centers((0mm,0mm),(0mm,0mm),(0mm,7mm),(0mm,7mm))
+  |> color(#135452)
+part tuning = extrude(0mm,8mm,@grip) |> at(25mm,7mm,39mm) |> color(#DDA458)
+part handle = spline(3mm,(-38mm,31mm,39mm),(-31mm,31mm,57mm),(0mm,31mm,60mm),(31mm,31mm,57mm),(38mm,31mm,39mm)) |> color(#BFCBCB)
+label band = text("FM 96",6mm,0.4mm) |> at(-19mm,7mm,39mm) |> color(#FFF4DE)
+```
+
+A named profile can drive multiple outlines and prism cuts. The loop index measures a fraction of a turn in `polar`, `cosTurn` and `sinTurn`. Use up to 128 literal entries or repetitions. A repetition can contain several points. The resulting outline can have up to 256 vertices on extruded stock and 128 on a polygon cutter or join. Authored vertices survive mesh refinement. A round `spline` interpolates 2–9 positions using cubic spans. Labels extrude a compact uppercase alphabet, digits and simple punctuation into separate solids.
+
+Use `loft((width,depth,z),...)` for 2 to 64 horizontal sections with straight interpolation between levels. Each level scales a centered ellipse or the same optional polygonal outline to its full spans. Rise strictly. For a solid, use `centers` to translate each section independently in local XY. Hollow sections share one axis. Step inward once at the rim height, then descend inside the wall. Stop above the first level to keep a floor or return to its height to leave both ends open. A hollow outline must be monotone in each quadrant. See the [washstand example](../examples/profiles.taper).
+
+The [driver](../examples/driver.taper) has a curved grip and a collar with 40 flutes. The two values in `crown` control the +Y and −Y shoulders of each section, in local coordinates. Choose whole numbers from 20 to 100. A value around 55 gives an oval and higher values fill out the corners. For a hollow return, use equal crown values. To change the outline independently at each station, give the stations named profiles instead.
+
+```text
+design Cover
+part body = loft((21mm,9mm,0mm),(36mm,20mm,12mm),(40mm,24mm,50mm),(18mm,15mm,77mm))
+  |> crown(68,94)
+  |> centers((0mm,0mm),(0mm,3mm),(4mm,6mm),(8mm,-2mm))
+  |> fair(yes)
+```
+
+For a continuous molded wall, trace each projection in the host outline. The [two-shoulder housing](../examples/saddle.taper) uses one set of corresponding control loops.
+
+```text
+design Handle
+profile ring(x,y) = [(cosTurn(x,i,8),sinTurn(y,i,8)) for i in range(8)]
+part grip = loft((0mm,@ring(9mm,10mm)), (17mm,@ring(15mm,11mm)),
+                 (34mm,@ring(11mm,9mm))) |> spline(yes)
+```
+
+`spline(yes)` uses periodic cubic perimeter controls and height rails with continuous first derivatives. Each knot around a loop lies at (previous + 4 × current + next) / 6. Leave room for this inward rounding. Use 2 to 64 strictly rising levels with 4 to 128 matching points each. Keep winding and point correspondence consistent. Caps meet the side with a sharp edge. Use `fair(yes)` alone when you need exact section corners, returning walls or cuts.
+
+When the points are measurements on the outline, try `spline(fit)` in the same example. It compensates once around each loop for the cubic pull toward neighboring samples. The adjustment is at most one sixth of the shorter adjacent edge. Height stations stay fixed. This is an approximation. Use evenly spaced landmarks and check a section through the tightest radius. A fitted curve can extend beyond its samples. Keep `spline(yes)` for profiles drawn as control polygons and use explicit straight segments for exact flats.
+
+For a molded grip with a continuous highlight, try `spline(net)` in the same example. It treats the interior levels as guides. The side wall has continuous second derivatives around the perimeter and through height, including unevenly spaced levels. The first and last rounded loops stay fixed. Interior contours and peak dimensions can move. Check critical sections after changing modes. For straight ribs keep the width fixed and control the setback from each corner separately from the rib height.
+
+When a flat STEP assembly exceeds the 128 MiB writing budget, the exporter retries with shared part definitions under the same limit. Use repeated components to share geometry. Every occurrence keeps its own placement and name. Reflected copies and different colors use distinct definitions. Count placed solids when checking the result in a CAD reader.
+
+Both `export` and `deliver` use `--step-layout auto` by default. Auto combines compatible spline faces and shallow ruled pairs. It limits sampled panels to two spans per direction and retains individual cells for long thin strips. Fitted wires and fair lofts with nonuniform height stations keep their original divisions. Use `--step-layout separate` for the original writer. Archived revisions retain their recorded recipe. The Rust API accepts `output::encode_step(scene, StepLayout::Auto)`. In JavaScript the equivalent option is `stepLayout: 'auto'`.
+
+For larger selectable regions, try `--step-layout grouped`. It combines eligible spans of lofts and sheets. A rolled lip can pair adjacent sections on each end. The wall between them stays separate. A ruled loft can pair shallow segments while retaining each section point at a knot. Angular joins can remain inside a face. This experimental layout changes the topology, and some CAD readers misestimate mass or tessellate large faces densely. On cubic lofts, flat runs can mark the boundaries of a raised feature. Where possible these edges end at the feature and adjacent faces share one surface. Compare each solid with the separate export, including its volume. Use `--step-layout separate` as a cross-check for critical dimensions.
+
+For a thin compound surface, run `example canopy`. Start with two or more transverse XYZ profiles in `sheet`, then supply longitudinal curves with `|> guides(@left,@center,@right)`. The middle surface interpolates their samples. Cross at the same XYZ positions at evenly spaced indices, including both ends. A section with five points crosses three guides at points 1, 3 and 5. This open sheet is automatically fair. Use `example crest` for through openings between raised rails or see the [construction guide](../.agents/skills/model-solids/references/shapes.md#interpolate-crossing-curves).
+
+For a hollow transition, run `example throat`. Use `closed(yes)` to wrap the section direction around the wall. On a full loop of eight distinct points, four guides intersect points 1, 3, 5 and 7. The spacing continues across the seam. With `symmetry(y)`, supply points 1 through 5 and the first three guides. Both ends of each half loop and the two outside guides lie on Y = 0. The other points must stay on one side. The engine mirrors both families and interpolates through their shared landmarks. The two end rings remain open. Try `|> window(91,24,9,55,92)` on the example to cut across the seam. See [closed walls](../.agents/skills/model-solids/references/shapes.md#guide-a-closed-wall).
+
+To cut several recesses into one curved cover, define the wall with named loft sections. List the tool profiles together in `pocket(0deg,-6mm,@left,@center,@right,0.4mm)`. Up to 16 disjoint openings share the direction, floor and optional floor radius. To open a passage on both sides of the same loft, use `pierce(0deg,@left,@center,@right)`. The tool keeps its outline through the body and both rims follow their own wall. A passage can follow a sloping body even when the entrance at one end is deeper than the exit at the other. See the [three-slot cover](../.agents/skills/model-solids/references/shapes.md#repeated-recesses). On a turned cap you can also drill straight through a rounded part as long as the tool clears the rounded band.
+
+The [transport controls](../examples/transport.taper) use `fair(yes) |> rim(2mm)` on a recessed housing. On a numeric ellipse or symmetric crown, the wall turns smoothly into the flat top. A hollow loft rolls both edges. Leave more than four times the setback between outside and inside spans on each axis, and more than one setback of height beside each turn. The setback is measured on the axes and varies around an oval. Omit `rim` for a sharp edge.
+
+The [curved console](../examples/panel.taper) uses one set of Bézier rows for the housing, a recessed key and its moving floor. Each profile consists of evenly spaced (X, height offset) poles. Reference the rows at evenly spaced Y coordinates. Both directions take two to four poles. This example keeps the base flat, raises the deck and cuts a socket with a hemispherical floor.
+
+```
+design Socket
+profile front = [(-30mm,0mm),(0mm,6mm),(30mm,0mm)]
+profile back = [(-30mm,2mm),(0mm,10mm),(30mm,1mm)]
+part shell = extrude(0mm,16mm,(-30mm,-20mm),(30mm,20mm))
+  |> round(4mm) |> skin((-20mm,@front),(20mm,@back))
+  |> well = cutCylinder(11mm,25mm,-8mm,0mm,18mm)
+  |> bowl(well)
+```
+
+Cuts and joins run along local Z. By default every height follows the grid. Add `datum(z)` to hold levels at or below z fixed. A single `bowl` requires an intact circular floor and sets the default datum at its equator. A slot can cross the wall above it. Reuse the same grid and local coordinates on a button for constant vertical clearance. Check the minimum gap separately. STEP stores spline faces with fitted trim curves and a spherical socket.
+
+Export the housing and insert together with `--layout assembly --chord 0.1mm`. Each uncut insert fully supported by one matching floor can inherit its triangles and preserve the vertical gap. This needs the same grid, frame and XY origin. Stacked parts and partial overlap can require finer independent samples. Check clearances on the delivered parts, especially for separately exported files.
+
+For named profiles with matching corners, `fair(yes)` curves the rails along the part. Add `|> cage(1)` to relax the interior levels and round across the profiles. The end planes stay fixed. Each pass doubles the points around a section, up to 128. Choose one or two passes. The dimensions can change, so recheck fits. See the [control cage example](../.agents/skills/model-solids/references/shapes.md#smooth-a-control-cage).
+
+STEP preserves the cubic cross-sections. The rails between levels are linear by default. With `fair(yes)` they are cubic too. Guided paths use fitted splines. The mesh preserves outline corners. Fixed sampling of a linear numeric loft uses one strip per interval and can miss changes in proportion. Prefer `--chord` for these cases. It estimates surface error and checks volume convergence. It also accepts plain plates alongside profiles. Verify critical clearances independently. Mesh output has a one million triangle budget and STEP assembly writing is bounded at 128 MiB.
+
+
+Compact mode checks the local mesh volume against the estimated sweep volume and can refine the mesh up to three times. When a wire runs close to itself or other parts, compact mode can revert to shared sampling for all copies of that wire. Exporting one compact wire with `--part` can therefore require sampling the whole assembly. In assembly mode without declared fits, a wire can keep its lighter mesh when another part already penetrates it. Other close neighbors can still trigger the fallback. This is a pairwise mesh decision. Check local gaps separately, especially on parts that also intersect elsewhere. Check the exported surface and gaps for your application.
+
+With `--layout compact` and `--chord`, a guided hollow oval can use fewer samples around the inner wall. Both walls share stations along the path. If volume falls outside the convergence threshold, the sampler retries with matching rings. STEP and fixed sampling are unchanged.
+
+### Protecting a circular fit
+
+Run `seats "$approved"` to propose checks. Review the output once and keep the chosen lines in a separate file for `check`, `export` or `deliver` with `--checks FILE`. For example, `assert boltFit = clearance(cover,bolt,1.25mm) == 0.55mm` measures the radial difference at 1.25 mm along the cover’s local Z axis. Moving the pair together preserves the relationship. A broken wall, lost part or shifted axis fails the check.
+
+Discovery samples sections in plates and straight extrusions with complete round bores and coaxial pins, including stepped bolts. It emits positive exact gaps expressible to a micrometre. Unsupported, ambiguous or intervening geometry may be omitted. A candidate can be incidental. These checks cover the chosen planes only. Check other dimensions, contact, clearances between planes and collisions separately.
+
+## Delivery and storage
+
+`export` stages one file before renaming it. `deliver` stages STEP, GLB and STL together, verifies the bytes and renames the directory. Both commands sync files by default. For disposable previews, `--flush buffered` lets the OS flush later. A crash can lose buffered writes. Saved revisions always use synchronization.
+
+## Portable build
+
+Use a toolchain with the WebAssembly standard library installed. Run these commands at the checkout root. The module needs no host imports or filesystem.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo rustc --lib --release --target wasm32-unknown-unknown --crate-type cdylib
+node tools/guest.mjs target/wasm32-unknown-unknown/release/modeling.wasm examples/relief.taper "$(mktemp -d)/bundle" 20
+```
+
+The [example host](../tools/guest.mjs) accepts a script of at most 256 KiB. `input(bytes)` reserves guest memory. Copy UTF-8 there, then call `run(chord_um, layout, view)`. Layouts 0–3 select compact, shared, rings or assembly. The Node example accepts the layout after the chord value. Use `auto` for automatic quality with assembly layout. The raw interface reserves `0xffffffff` for this target and takes an explicit layout code. Views 0–5 select iso, front, back, left, right or top. Read `result_ptr(id)` and `result_len(id)` against the current memory buffer. Slot 0 contains UTF-8 status. On a zero return, slots 1–4 contain GLB, STEP, STL and PPM. A nonzero return leaves just the error in slot 0. Copy results before another input or run. Discard the instance on a trap. Use host memory and runtime limits for untrusted designs. This provisional interface requires chord and STEP support for the whole scene.
+
+
+For Node or a browser, the [JavaScript binding](../bindings/index.mjs) accepts the module bytes. Each call runs a fresh instance. Use a worker for larger scenes.
+
+```js
+import { readFile, writeFile } from 'node:fs/promises'
+import { createEngine } from './bindings/index.mjs'
+const build = await createEngine(await readFile('target/wasm32-unknown-unknown/release/modeling.wasm'))
+const part = build('design Plate\npart body = box(64mm,40mm,6mm) |> round(1mm)\n')
+await writeFile('plate.glb', part.glb)
+```

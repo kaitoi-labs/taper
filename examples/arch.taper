@@ -1,0 +1,14 @@
+// One reusable silhouette and a cut through the web. Coordinates in the XY plane.
+design Arch
+param rise = 56mm
+profile cheek = [(-60mm,0mm),(60mm,0mm),(60mm,9mm),cubic((29mm,9mm),(35mm,rise),(0mm,rise),80um),cubic((-35mm,rise),(-29mm,9mm),(-60mm,9mm),80um)]
+profile opening = [(-22mm,-1mm),(22mm,-1mm),(22mm,5mm),cubic((22mm,30mm),(-22mm,30mm),(-22mm,5mm),80um)]
+part bracket = extrude(0mm,12mm,@cheek)
+  |> clearance = cutPrism(-1mm,13mm,@opening)
+  |> pin = cutCylinder(-1mm,13mm,0mm,40mm,11mm)
+  |> color(#1B545A)
+finish enamel = surface(12,28,39) |> gradient(y,#13364A,#47B5A0) |> coat(60) on #1B545A
+group mount {
+  members bracket
+  rotate 90deg 0deg 0deg
+}

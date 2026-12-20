@@ -1,0 +1,75 @@
+// Rangefinder. The optical stack points down local +Z before installation.
+design Rangefinder
+param gripWidth = 23mm
+part sole = box(138mm,39mm,6mm) |> round(2.5mm) |> color(#A8A69F)
+part wrap = box(139mm,40mm,50mm) |> round(6mm) |> at(0mm,0mm,6mm) |> color(#332F2F)
+part crown = box(138mm,39mm,21mm) |> round(4mm) |> at(0mm,0mm,58mm) |> color(#D6D4CC)
+part lip = box(138.5mm,39.5mm,2mm) |> round(0.8mm) |> at(0mm,0mm,56mm) |> color(#A19C92)
+part grip = box(gripWidth,9mm,44mm) |> round(4mm) |> at(-52mm,-24.5mm,9mm) |> color(#201E20)
+component Rib(w) {
+  strip = box(w,1.2mm,35mm) |> round(0.49mm) |> color(#403A38)
+}
+instances ridges = Rib(1.1mm) at [(-59mm+2mm*i,-29.6mm,13.5mm) for i in range(8)]
+
+component Finder(w) {
+  frame = box(w,3mm,14mm) |> round(1.4mm) |> color(#888682)
+  surround = box(w - 2mm,1mm,12mm) |> round(0.4mm) |> at(0mm,-2mm,1mm) |> color(#191A20)
+  glass = box(w - 5mm,0.6mm,9mm) |> round(0.25mm) |> at(0mm,-2.8mm,2.5mm) |> color(#26454F)
+}
+instances windows = Finder(21mm) grouped at {eye:(49mm,-21mm,62mm),meter:(-21mm,-21mm,62mm)}
+override windows.meter.glass { color #ACA896 }
+instances prism = Finder(14mm) at (24mm,-21mm,62mm)
+part shoe = box(21mm,17mm,1mm) |> at(5mm,4mm,79mm) |> color(#49474C)
+component Rail(w) {
+  runner = box(w,17mm,2.5mm) |> round(0.5mm) |> color(#B8B5AF)
+}
+instances rails = Rail(4mm) at {l:(-4mm,4mm,80mm), r:(14mm,4mm,80mm)}
+
+component Knurl(w) {
+  flute = cylinder(w,6mm) |> at(10mm+w/2,0mm,1mm) |> color(#989696)
+}
+part speed = cylinder(20mm,8mm) |> round(0.7mm) |> color(#D4D3CC)
+part inset = cylinder(16mm,0.4mm) |> at(0mm,0mm,8mm) |> color(#29282B)
+instances teeth = Knurl(0.9mm) at ring(z,40)
+component Tick(ink) {
+  mark = box(0.5mm,2mm,0.18mm) |> at(0mm,6mm,8.4mm) |> color(ink)
+}
+instances scale = Tick(#F9F4E8) at ring(z,12)
+override scale.i6.mark { color #FF5523 }
+group dial {
+  members speed inset teeth scale
+  at -24mm 4mm 79mm
+}
+part advance = box(25mm,6mm,3mm) |> round(1.4mm) |> at(-49mm,12mm,79mm) |> color(#8E8B87)
+part shutter = revolve(solid,mm,(9,0),(9,3),(8,4),(6,4),(6,6),(5,7))
+  |> at(-48mm,-1mm,79mm) |> color(#CFCEC9)
+part release = cylinder(8mm,1mm) |> round(0.4mm) |> at(-48mm,-1mm,86mm) |> color(#393539)
+part rewind = cylinder(22mm,6mm) |> round(1mm) |> at(48mm,0mm,79mm) |> color(#B8B5AF)
+part fold = box(17mm,5mm,1mm) |> round(0.4mm) |> at(48mm,0mm,85mm) |> color(#66656A)
+
+part mount = cylinder(61mm,4mm) |> round(1.2mm) |> color(#BBBAB3)
+part barrel = revolve(solid,mm,(28,0),(28,6),(26,8),(26,20),(24,21),(24,27),(23,28))
+  |> at(0mm,0mm,4mm) |> color(#24242A)
+part band = revolve(mm,(26,0),(27.5,0),(27.5,2),(26,2)) |> round(0.6mm) |> at(0mm,0mm,12mm) |> color(#CECAC4)
+component Flute(w) {
+  ridge = box(w,1.5mm,9mm) |> round(0.4mm) |> at(0mm,26.75mm,14mm) |> color(#38363A)
+}
+instances focus = Flute(1.5mm) at ring(z,68)
+part stripe = revolve(mm,(24,0),(24.5,0),(24.5,1),(24,1)) |> at(0mm,0mm,26mm) |> color(#D48C42)
+part filter = revolve(mm,(20,0),(25,0),(25,3),(24,4),(20,4)) |> at(0mm,0mm,32mm) |> color(#B9B6B0)
+part baffle = revolve(mm,(15,0),(20,0),(20,3.5),(18,3.5),(18,3),(16,3)) |> at(0mm,0mm,32mm) |> color(#17171A)
+part iris = cylinder(30mm,0.8mm) |> at(0mm,0mm,32mm) |> color(#152531)
+part optic = revolve(solid,mm,(12,0),(12,0.4),(10,1.1),(7,1.7),(4,2),(1,2.1))
+  |> at(0mm,0mm,32.8mm) |> color(#214F5B)
+part dot = cylinder(2.8mm,1mm) |> at(-20mm,22mm,4mm) |> color(#F04415)
+group objective {
+  members mount barrel band focus stripe filter baffle iris optic dot
+  rotate 90deg 0deg 0deg
+  at 3mm -20mm 34mm
+}
+part badge = cylinder(10mm,1.4mm) |> round(0.5mm) |> color(#ED4820)
+group seal {
+  members badge
+  rotate 90deg 0deg 0deg
+  at -45mm -19.5mm 67mm
+}

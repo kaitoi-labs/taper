@@ -1,0 +1,18 @@
+// Draw the positive half from the center out. Reflect the guide network
+// before interpolation. Both windows use coordinates on the full sheet.
+design Ridge
+param rise = 7mm
+profile end(y) = [(7mm*i,y,18mm-0.5mm*i*i) for i in range(7)]
+profile lane(w,a,h) = [
+ (w,-60mm,18mm-a),
+ (w*8/7,-46mm,32mm-a*13/10+scale(h,1,3)),
+ (w*9/7,-16mm,41mm-a*3/2+h),
+ (w*9/7,16mm,41mm-a*3/2+h),
+ (w*8/7,46mm,32mm-a*13/10+scale(h,1,2)),
+ (w,60mm,18mm-a)]
+part shell = sheet(1.2mm,@end(-60mm),@end(60mm))
+ |> symmetry(x)
+ |> guides(@lane(0mm,0mm,rise),@lane(14mm,2mm,0mm),
+           @lane(28mm,8mm,rise),@lane(42mm,18mm,0mm))
+ |> window(27,30,39,70,92)
+ |> window(61,30,73,70,92) |> color(#C66C2D)

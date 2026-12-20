@@ -1,0 +1,28 @@
+// Each loop turns through both lobes before closing across the back.
+design Yoke
+param seam = 9mm
+param face = 18mm
+param pivot = 11mm
+profile sole = [
+  (8mm,-8mm),(12mm,-29mm),(26mm,-29mm),(30mm,-4mm),
+  (25mm,19mm),(-25mm,19mm),(-30mm,-4mm),(-26mm,-29mm),
+  (-12mm,-29mm),(-8mm,-8mm)]
+profile waist = [
+  (6mm,-11mm),(10mm,-34mm),(29mm,-34mm),(36mm,-4mm),
+  (29mm,23mm),(-29mm,23mm),(-36mm,-4mm),(-29mm,-34mm),
+  (-10mm,-34mm),(-6mm,-11mm)]
+profile lid = [
+  (6mm,-13mm),(13mm,-17mm),(22mm,-17mm),(31mm,-3mm),
+  (23mm,19mm),(-23mm,19mm),(-31mm,-3mm),(-22mm,-17mm),
+  (-13mm,-17mm),(-6mm,-13mm)]
+
+part base = loft((0mm,@sole),(5mm,@waist),(12mm,@waist),(face,@lid))
+  |> fair(yes) |> cage(2) |> slice(0mm,seam) |> color(#264052)
+part top = loft((0mm,@sole),(5mm,@waist),(12mm,@waist),(face,@lid))
+  |> fair(yes) |> cage(2) |> slice(seam,face) |> color(#547380)
+
+// One axis for the collar and button. The collar rests on the housing.
+part collar = revolve(mm,(6,0),(8,0),(8,0.6),(7.7,1.4),(7.1,2),(6,2)) |> at(pivot,2mm,face) |> color(#172E38)
+part cap = cylinder(11.6mm,4mm) |> round(1.3mm)
+  |> at(pivot,2mm,face) |> color(#EC9146)
+finish enamel = surface(8,37,50) on *

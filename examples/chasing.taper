@@ -1,0 +1,16 @@
+// The wall and revolve share three straight intervals.
+// Both edges of each strip cross the same stations.
+design Inlay
+param chord = 20um
+profile body = [(20mm,0mm),(31mm,13mm),(24mm,27mm),(23mm,32mm)]
+profile draw(x) = [(x-3mm,3mm),(x+3mm,22mm),(x+1mm,26mm)]
+profile rise(x) = wrap(@draw(x),@body,26mm,0.08mm,chord)
+profile stripe(h) = [(-11mm,h),(11mm,h)]
+profile edge(h) = wrap(@stripe(h),@body,26mm,0.08mm,chord)
+component Inlay(w) {
+  rim = sheet(0.34mm,@edge(28mm),@edge(28.6mm)) |> color(#E7B957)
+  leaf = sheet(0.34mm,@rise(-w),@rise(w)) |> color(#D4B55F)
+}
+instances belt = Inlay(0.6mm) at ring(z,6)
+
+part base = revolve(mm,(0,0),(20,0),(31,13),(24,27),(23,32),(21,32),(22,27),(29,13),(19,2),(0,2)) |> color(#126858)

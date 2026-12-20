@@ -1,0 +1,27 @@
+design Console
+profile front = [(-40mm,0mm),(0mm,3mm),(40mm,0mm)]
+profile middle = [(-40mm,4mm),(0mm,14mm),(40mm,2mm)]
+profile rear = [(-40mm,1mm),(0mm,6mm),(40mm,0mm)]
+// Only the deck and key follow the offsets. The socket center stays fixed.
+part deck = extrude(0mm,16mm,(-40mm,-30mm),(40mm,30mm))
+  |> round(8mm)
+  |> skin((-30mm,@front),(0mm,@middle),(30mm,@rear))
+  |> seat = cutCylinder(14mm,23mm,-18mm,0mm,22mm)
+  |> bowl(seat)
+  |> recess = cutPrism(15mm,25mm,(3mm,-20mm),(32mm,19mm))
+  |> tab = cutCylinder(15mm,24mm,3mm,0mm,9mm)
+  |> color(#263448)
+part insert = extrude(15.2mm,16.5mm,(3.4mm,-19.6mm),(31.6mm,18.6mm))
+  |> skin((-30mm,@front),(0mm,@middle),(30mm,@rear))
+  |> round(1.1mm) |> color(#D1A345)
+// The turned rotor is a chord approximation with tiny flat ends.
+part rotor = revolve(solid,mm,
+  (0.150,0.000),(1.674,0.132),(3.306,0.524),(4.858,1.166),
+  (6.289,2.044),(7.566,3.134),(8.656,4.411),(9.534,5.842),
+  (10.176,7.394),(10.568,9.026),(10.700,10.700),(10.568,12.374),
+  (10.176,14.006),(9.534,15.558),(8.656,16.989),(7.566,18.266),
+  (6.289,19.356),(4.858,20.234),(3.306,20.876),(1.674,21.268),
+  (0.150,21.400))
+  |> at(-18mm,0mm,3.3mm)
+  |> color(#288CD4)
+finish enamel = surface(30,24,65) on #288CD4

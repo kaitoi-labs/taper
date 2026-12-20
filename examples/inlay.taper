@@ -1,0 +1,13 @@
+design Switch
+param floor = -8mm
+param lift = 0.7mm
+param gap = 0.3mm
+profile rim = [(-20mm,-10mm),(-8mm,-13mm),(0mm,-14mm),(8mm,-13mm),(20mm,-10mm),(20mm,12mm),(-20mm,12mm)]
+profile waist = [(-21mm,-12mm),(-5mm,-16mm),(1mm,-17mm),(10mm,-15mm),(21mm,-12mm),(21mm,12mm),(-21mm,12mm)]
+profile seat = rounded(0mm,19mm,19mm,18mm,4mm,30um)
+profile button = rounded(0mm,19mm,19mm-gap*2,18mm-gap*2,4mm-gap,30um)
+part cover = loft((0mm,@rim),(18mm,@waist),(40mm,@rim))
+  |> fair(yes) |> pocket(0deg,floor,@seat) |> color(#0B565D)
+part key = loft((0mm,@rim),(18mm,@waist),(40mm,@rim))
+  |> fair(yes) |> inlay(0deg,floor,@button,lift) |> color(#F9A560)
+finish satin = surface(12,36,32) on *
