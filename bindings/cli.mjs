@@ -7,7 +7,13 @@ import { homedir } from 'node:os'
 import { createEngine } from './index.mjs'
 const root = fileURLToPath(new URL('.', import.meta.url))
 const { name, version, bin } = JSON.parse(await readFile(join(root, 'package.json')))
-const [cmd, arg, dest, quality = 'auto', layout = 'assembly', view = 'iso', stepLayout = 'auto'] = process.argv.slice(2)
+const args = process.argv.slice(2)
+let atlas
+if (args[0] === 'deliver' && args.length >= 5 && args.at(-2) === '--atlas') {
+  atlas = Number(args.pop())
+  args.pop()
+}
+const [cmd, arg, dest, quality = 'auto', layout = 'assembly', view = 'iso', stepLayout = 'auto'] = args
 const id = Object.keys(bin)[0]
 const help = `${name} ${version}
   ${id} doctor [--json]
@@ -19,7 +25,7 @@ const help = `${name} ${version}
   ${id} check INPUT [--set name=value ...] [--against BASE] [--expect kind=path ...] [--checks RULES]
   ${id} inspect INPUT [--set name=value ...]
   ${id} view INPUT.step NEW.html
-  ${id} deliver INPUT NEW_DIRECTORY [auto|1-1000] [assembly|lightweight|compact|rings|shared] [iso|front|back|left|right|top] [auto|separate|grouped]`
+  ${id} deliver INPUT NEW_DIRECTORY [auto|1-1000] [assembly|lightweight|compact|rings|shared] [iso|front|back|left|right|top] [auto|separate|grouped] [--atlas SIZE]`
 // Check every destination before copying any skill. A repeat installation
 // can reuse identical files, but must never replace an agent's local edits.
 async function installSkills(target) {
@@ -150,10 +156,10 @@ try {
     const { viewStep } = await import('./view.mjs')
     await viewStep(arg, dest, id[0].toUpperCase() + id.slice(1) + ' ' + version)
     console.log(resolve(dest))
-  } else if (cmd === 'deliver' && arg && dest && process.argv.length <= 9) {
+  } else if (cmd === 'deliver' && arg && dest && args.length <= 7) {
     const source = new TextDecoder('utf-8', {fatal: true}).decode(await readFile(arg))
     const build = await createEngine()
-    const data = build(source, { chord: quality === 'auto' ? quality : Number(quality), layout, view, stepLayout })
+    const data = build(source, { atlas, chord: quality === 'auto' ? quality : Number(quality), layout, view, stepLayout })
     await mkdir(dest)
     for (const [key, file] of Object.entries({glb:'view.glb', step:'solid.step', stl:'print.stl', ppm:'preview.ppm'}))
       await writeFile(join(dest, file), data[key], {flag: 'wx'})

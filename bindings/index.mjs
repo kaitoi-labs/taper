@@ -33,7 +33,7 @@ export async function createEngine(bytes) {
     check: (source, options) => analyze(0, source, options),
     inspect: (source, options) => analyze(1, source, options)
   })
-  function build(source, { chord = 'auto', layout = 'assembly', stepLayout = 'auto', view = 'iso' } = {}) {
+  function build(source, { chord = 'auto', atlas, layout = 'assembly', stepLayout = 'auto', view = 'iso' } = {}) {
     if (typeof source !== 'string') throw TypeError('Expected a script string')
     const input = new TextEncoder().encode(source)
     if (!input.length || input.length > 262144) throw RangeError('Expected 1–262144 UTF-8 bytes')
@@ -44,11 +44,15 @@ export async function createEngine(bytes) {
     if (step < 0) throw RangeError('Unknown STEP layout')
     const camera = ['iso', 'front', 'back', 'left', 'right', 'top'].indexOf(view)
     if (mode < 0 || camera < 0) throw RangeError('Unknown layout or view')
+    if (atlas !== undefined && (!Number.isInteger(atlas) || atlas < 256 || atlas > 16384 || (atlas & (atlas - 1))))
+      throw new RangeError('atlas size must be a power of two from 256 to 16384')
     const api = new WebAssembly.Instance(module, {}).exports
     const ptr = api.input(input.length)
     if (!ptr) throw Error('Cannot reserve input')
     new Uint8Array(api.memory.buffer, ptr, input.length).set(input)
-    const status = api.run(chord === 'auto' ? 0xffffffff : chord, mode | (step << 8), camera)
+    const quality = chord === 'auto' ? 0xffffffff : chord
+    const flags = mode | (step << 8)
+    const status = atlas === undefined ? api.run(quality, flags, camera) : api.run_atlas(quality, flags, camera, atlas)
     function result(i) {
       const start = api.result_ptr(i), size = api.result_len(i)
       if (!start || !size) throw Error('Missing result')

@@ -100,17 +100,82 @@ fn box_map(mesh: &Mesh, normals: &[Point]) -> (crate::mesh::shading::Shaded, Vec
     (out, axes)
 }
 
+// Attribute indices in glTF are shared. Duplicate only the vertices at
+// atlas seams, after computing the normals and any material projection.
+struct Unwrapped {
+    shaded: crate::mesh::shading::Shaded,
+    planes: Vec<[usize; 2]>,
+    uv: Vec<[f32; 2]>,
+}
+fn split_uv(
+    mesh: &Mesh,
+    normals: &[Point],
+    planes: &[[usize; 2]],
+    layout: &[atlas::Corners],
+) -> Unwrapped {
+    debug_assert_eq!(mesh.faces.len(), layout.len());
+    let mut out = crate::mesh::shading::Shaded {
+        mesh: Mesh::default(),
+        normals: vec![],
+    };
+    let mut axes = vec![];
+    let mut coords = vec![];
+    let mut ids = std::collections::HashMap::new();
+    for (f, uv) in mesh.faces.iter().zip(layout) {
+        let face = std::array::from_fn(|j| {
+            let i = f[j] as usize;
+            *ids.entry((i, uv[j].map(f32::to_bits))).or_insert_with(|| {
+                let id = coords.len() as u32;
+                coords.push(uv[j]);
+                out.mesh.vertices.push(mesh.vertices[i]);
+                if !normals.is_empty() {
+                    out.normals.push(normals[i])
+                }
+                if !planes.is_empty() {
+                    axes.push(planes[i])
+                }
+                id
+            })
+        });
+        out.mesh.faces.push(face)
+    }
+    Unwrapped {
+        shaded: out,
+        planes: axes,
+        uv: coords,
+    }
+}
+
 pub(super) fn glb(
     scene: &Scene,
     batch: &Batch,
     mode: Sampling,
     legacy: Option<&BTreeMap<Pattern, Vec<u8>>>,
     producer: &crate::producer::Producer,
+    size: Option<usize>,
 ) -> Result<Vec<u8>> {
+    let atlas = if let Some(side) = size {
+        let mut charts = Vec::with_capacity(batch.shapes.len());
+        for m in &batch.shapes {
+            let cells = m
+                .faces
+                .iter()
+                .map(|&[a, b, c]| [a, b, c, a])
+                .collect::<Vec<_>>();
+            charts.push(atlas::Charts::new(m, &cells)?);
+        }
+        Some(atlas::pack(&charts, &batch.indices, side, scene, true)?)
+    } else {
+        None
+    };
+    // If a material needs its own coordinates, keep the baking channel
+    // at set 1 throughout the assembly, including untextured primitives.
+    let second = atlas.is_some() && scene.parts().iter().any(|p| display(p).texture.is_some());
     let mut bin = Vec::new();
     let mut views = vec![];
     let mut accessors = vec![];
-    let key = |id, p: &Instance| {
+    let key = |id, index, p: &Instance| {
+        let id = if atlas.is_some() { index } else { id };
         let f = crate::mesh::shading::mesh_finish(p, batch.adaptive_rounds);
         let crease = if legacy.is_some() && p.finish.is_none() {
             0
@@ -121,16 +186,16 @@ pub(super) fn glb(
     };
     // Color streams can differ even when two instances share positions and normals.
     let mut ramps = BTreeMap::<_, BTreeSet<_>>::new();
-    for (p, &id) in scene.parts().iter().zip(&batch.indices) {
+    for (index, (p, &id)) in scene.parts().iter().zip(&batch.indices).enumerate() {
         if let Some(g) = p.finish.and_then(|f| f.gradient) {
-            ramps.entry(key(id, p)).or_default().insert(g);
+            ramps.entry(key(id, index, p)).or_default().insert(g);
         }
     }
     let mut colors = BTreeMap::new();
     let mut geometry = BTreeMap::new();
     let mut buffers = BTreeMap::new();
-    for (p, &id) in scene.parts().iter().zip(&batch.indices) {
-        let key = key(id, p);
+    for (index, (p, &id)) in scene.parts().iter().zip(&batch.indices).enumerate() {
+        let key = key(id, index, p);
         let (_, crease, planes, uv) = key;
         if geometry.contains_key(&key) {
             continue;
@@ -152,6 +217,18 @@ pub(super) fn glb(
             )
         } else {
             (mesh, normals, &[][..])
+        };
+        let packed = atlas
+            .as_ref()
+            .map(|layout| split_uv(mesh, normals, planes, &layout[index]));
+        let (mesh, normals, planes) = if let Some(split) = &packed {
+            (
+                &split.shaded.mesh,
+                split.shaded.normals.as_slice(),
+                split.planes.as_slice(),
+            )
+        } else {
+            (mesh, normals, planes)
         };
         let offset = bin.len();
         let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
@@ -212,6 +289,18 @@ pub(super) fn glb(
                 normals.len()
             ));
         }
+        let texcoords =
+            |views: &mut Vec<String>, accessors: &mut Vec<String>, offset: usize, end: usize| {
+                accessors.push(format!(
+                    r#"{{"bufferView":{},"componentType":5126,"count":{},"type":"VEC2"}}"#,
+                    views.len(),
+                    mesh.vertices.len()
+                ));
+                views.push(format!(
+                    r#"{{"buffer":0,"byteOffset":{offset},"byteLength":{},"target":34962}}"#,
+                    end - offset
+                ));
+            };
         if let Some((axes, scale)) = uv {
             let offset = bin.len();
             for (i, v) in mesh.vertices.iter().enumerate() {
@@ -220,15 +309,7 @@ pub(super) fn glb(
                     bin.extend(((x / scale.mm()) as f32).to_le_bytes())
                 }
             }
-            accessors.push(format!(
-                r#"{{"bufferView":{},"componentType":5126,"count":{},"type":"VEC2"}}"#,
-                views.len(),
-                mesh.vertices.len()
-            ));
-            views.push(format!(
-                r#"{{"buffer":0,"byteOffset":{offset},"byteLength":{},"target":34962}}"#,
-                bin.len() - offset
-            ));
+            texcoords(&mut views, &mut accessors, offset, bin.len());
         }
         // Separate parts can emit identical local attributes. Compare the
         // encoded data, including indices, normals and UVs, before sharing.
@@ -257,7 +338,20 @@ pub(super) fn glb(
                 binding = previous;
             }
         }
-        geometry.insert(key, binding);
+        // Positions, indices and normals often repeat. Only the atlas
+        // coordinates must be unique for each placement.
+        let chart = packed.as_ref().map(|unwrapped| {
+            let id = views.len();
+            let offset = bin.len();
+            for pair in &unwrapped.uv {
+                for x in pair {
+                    bin.extend(x.to_le_bytes())
+                }
+            }
+            texcoords(&mut views, &mut accessors, offset, bin.len());
+            id
+        });
+        geometry.insert(key, (binding, chart));
         for &g in ramps.get(&key).into_iter().flatten() {
             colors.entry((binding, g)).or_insert_with(|| {
                 let ramp = Ramp::new(g, &mesh.vertices);
@@ -283,7 +377,7 @@ pub(super) fn glb(
     let mut bindings = BTreeMap::new();
     let mut palette = BTreeMap::new();
     let mut extensions = BTreeSet::new();
-    for (p, &i) in scene.parts().iter().zip(&batch.indices) {
+    for (index, (p, &i)) in scene.parts().iter().zip(&batch.indices).enumerate() {
         // A crease changes the vertex normals, not the material.
         let f = display(p);
         let appearance = (
@@ -303,13 +397,15 @@ pub(super) fn glb(
             materials.push(material(p, texture, &mut extensions));
             materials.len() - 1
         });
-        let binding = key(i, p);
+        let binding = key(i, index, p);
         let (_, crease, _, uv) = binding;
-        let pos = geometry[&binding];
+        let (pos, chart) = geometry[&binding];
         let stream = f.gradient.map(|g| colors[&(pos, g)]);
-        let mesh = *bindings.entry((pos, mat, stream)).or_insert_with(|| {
+        let mesh = *bindings.entry((pos, mat, stream,chart)).or_insert_with(|| {
             let normal=if crease>0 {format!(r#","NORMAL":{}"#,pos+2)}else{String::new()};
-            let coord=if uv.is_some(){format!(r#","TEXCOORD_0":{}"#,pos+2+usize::from(crease>0))}else{String::new()};
+            let material_uv=uv.map(|_|pos+2+usize::from(crease>0));
+            let mut coord=material_uv.or(chart).map_or_else(String::new,|channel|format!(r#","TEXCOORD_0":{channel}"#));
+            if let Some(channel)=chart.filter(|_|second){coord.push_str(&format!(r#","TEXCOORD_1":{channel}"#))}
             let tint = stream.map_or_else(String::new, |c| format!(r#","COLOR_0":{c}"#));
             meshes.push(format!(r#"{{"primitives":[{{"attributes":{{"POSITION":{pos}{normal}{coord}{tint}}},"indices":{},"material":{mat}}}]}}"#,pos+1));
             meshes.len()-1

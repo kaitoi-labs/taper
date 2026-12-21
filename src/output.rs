@@ -1,5 +1,6 @@
 //! Delivery adapters. All work is done in memory before publishing one file.
 pub use crate::step::StepLayout;
+mod atlas;
 mod obj;
 use obj::{arity, cell, obj, polygons};
 mod glb;
@@ -35,11 +36,16 @@ pub enum Format {
 /// Selection never edits the design or removes an assembly fit check.
 pub struct Target<'a> {
     source: &'a Scene,
+    atlas: Option<usize>,
     only: Option<(usize, Box<Scene>)>,
 }
 impl<'a> From<&'a Scene> for Target<'a> {
     fn from(source: &'a Scene) -> Self {
-        Self { source, only: None }
+        Self {
+            source,
+            only: None,
+            atlas: None,
+        }
     }
 }
 impl<'a> Target<'a> {
@@ -59,8 +65,18 @@ impl<'a> Target<'a> {
         }
         Ok(Self {
             source,
+            atlas: None,
             only: Some((index, Box::new(source.isolate(part)))),
         })
+    }
+
+    /// Pack unique UV islands for mesh export, with four texels of padding per edge.
+    pub fn with_atlas(mut self, size: usize) -> Result<Self> {
+        if !(256..=16384).contains(&size) || !size.is_power_of_two() {
+            return Err("atlas size must be a power of two from 256 to 16384".into());
+        }
+        self.atlas = Some(size);
+        Ok(self)
     }
 
     fn scene(&self) -> &Scene {
@@ -150,11 +166,18 @@ pub fn encode_mesh<'a>(
     let scene = target.scene();
     let mut b = target.build(quality, &[matches!(kind, MeshFile::Glb)], layout.sampling())?;
     match kind {
-        MeshFile::Glb => glb(scene, &b, layout.sampling(), None, &Producer::default()),
+        MeshFile::Glb => glb(
+            scene,
+            &b,
+            layout.sampling(),
+            None,
+            &Producer::default(),
+            target.atlas,
+        ),
         MeshFile::Obj => {
             let native = quality.chord.is_some();
             let strips = b.refine(scene, layout, native)?;
-            obj(scene, &b, strips.as_deref(), quality.chord)
+            obj(scene, &b, strips.as_deref(), quality.chord, target.atlas)
         }
         MeshFile::Stl => stl(scene, &b, &Producer::default()),
     }
@@ -176,6 +199,7 @@ pub(crate) fn historical_views(
             Sampling::Grid,
             Some(images),
             &Producer::legacy(),
+            None,
         )?,
     );
     files.insert(
@@ -228,7 +252,10 @@ pub(crate) fn assemble(
         );
     }
     let batch = target.build(n, &[true, false], mode)?;
-    files.insert("view.glb", glb(scene, &batch, mode, None, producer)?);
+    files.insert(
+        "view.glb",
+        glb(scene, &batch, mode, None, producer, target.atlas)?,
+    );
     files.insert("print.stl", stl(scene, &batch, producer)?);
     if let Some(view) = preview {
         files.insert(
@@ -241,20 +268,13 @@ pub(crate) fn assemble(
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn guest(
-    scene: &Scene,
+    target: Target<'_>,
     n: Resolution,
     layout: Layout,
     view: u32,
     step_layout: StepLayout,
 ) -> Result<Files> {
-    assemble(
-        scene.into(),
-        n,
-        layout.sampling(),
-        None,
-        Some(view),
-        step_layout,
-    )
+    assemble(target, n, layout.sampling(), None, Some(view), step_layout)
 }
 
 /// Buffered writes may be lost after a crash. Revision storage always uses Sync.

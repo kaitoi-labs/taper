@@ -1,6 +1,8 @@
 export interface Options {
   /** Target in whole micrometres from 1 to 1000. Defaults to auto. */
   chord?: number | 'auto'
+  /** Optional UV atlas side in texels. Power of two from 256 to 16384. */
+  atlas?: number
   layout?: 'compact' | 'shared' | 'rings' | 'assembly' | 'lightweight'
   /** Defaults to auto, independently of mesh quality. */
   stepLayout?: 'auto' | 'separate' | 'grouped'
