@@ -1,0 +1,13 @@
+design SculptedGrip
+param joinWidth = 3mm
+part stem = loft((10mm,10mm,0mm),(9mm,8mm,8mm),(13mm,11mm,15mm)) |> fair(yes)
+part grip = loft((5mm,6mm,0mm),(18mm,13mm,6mm),(12mm,10mm,13mm)) |> fair(yes) |> at(5mm,0mm,9mm)
+part bore = cylinder(6mm,30mm) |> at(0mm,0mm,-4mm)
+cast handle {
+    members stem grip
+    cutters bore
+    pitch 1mm
+    blend joinWidth
+    subdivide 1
+    color AD623B
+}

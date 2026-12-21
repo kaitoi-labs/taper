@@ -328,7 +328,19 @@ pub struct Dimension {
     pub value: Length,
 }
 #[derive(Debug, Clone, PartialEq)]
+pub struct Casting {
+    pub members: Vec<String>,
+    pub cutters: Vec<String>,
+    pub pitch: Length,
+    pub blend: Length,
+    pub subdivide: u8,
+    pub adapt: Length,
+    pub color: Option<Color>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum Operation {
+    Cast(Casting),
     /// Match final instance colors after overrides. An empty palette is the scene default.
     Finish {
         surface: Finish,

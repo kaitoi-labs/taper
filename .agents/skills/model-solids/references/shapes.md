@@ -4,6 +4,26 @@ Start with `design Name`. Each part has a stable identifier. Use explicit units,
 
 Before detailing a shell, compare a front section with a side section. For an uncertain depth, try the shallowest and deepest profiles consistent with the visible returns. Mark which depth you inferred. Check the spacing between repeated ornaments around the entire perimeter in an end view. Keep the outline, openings and change in width of each support in proportion when narrowing a joint.
 
+## Blend a branching solid
+
+Follow the contour through a shoulder, fork or handle root in both views. If a single loft or guided surface works, keep that surface. For a branching solid with no physical seam, start with overlapping volumes and try `example sculpt`. Preserve the input parameters. This example uses previously defined parts.
+
+```
+cast handle {
+  members stem grip
+  cutters bore
+  pitch 1mm
+  blend 3mm
+  subdivide 1
+}
+```
+
+- List placed part names, a whole instance set or a path such as `rail.left.base`. The block replaces these inputs and any cutters with one solid in world coordinates, using the first member’s color unless overridden. Casts run in source order after placement. Keep real joints, separate materials and precise mechanical fits outside.
+- Set `pitch` to fit at least four intervals across the narrowest wall or opening. Omit `blend` for a hard union. A positive width rounds joins in member order and can fill gaps. The width is limited to twelve pitches and differs from a fillet radius. Optional `cutters` subtract after the union. Leave a path to the exterior.
+- Check the coarse result first. Optional `subdivide 1` or `2` smooths the entire shell, quadrupling facets per pass. It can shrink edges. Recheck holes, highlights and contact. Look at `resolved_cells` in `inspect` for ambiguous samples. If a branch pinches or a gap disappears, decrease pitch or change the overlap and check again. Increase pitch for a grid budget error only if the features still resolve.
+- If the subdivided cast makes STEP too large, try a separate line such as `adapt 50um` for a 1 mm pitch. This removes samples on locally flat regions of the last subdivision in **every** format. The threshold is at most a quarter pitch, with zero as the default. It tests local flatness and does not bound total surface error. Compare the reduced version with the full one at the same pitch. Check narrow passages, joints and highlights before keeping it. Keep precision fits analytic.
+- The result is approximate. All exports use the same facets, including STEP. Changing the export chord cannot restore lost detail. Check the atlas for seams. For precise bores, mating surfaces and editable CAD faces, prefer analytic operations and `combine` where supported.
+
 ## Interpolate crossing curves
 
 For a seamless molded part, start at the midplane. Draw one side only, beginning each row at X = 0. Add `|> symmetry(x)` to `sheet` before a window. The first whole row can also lie on the plane. Use `y` or `z` for another axis. Keep all other controls strictly on one side. With guides, provide the center curve once and the guides on that side. Trim percentages cover the finished skin. Compare the middle highlight and the edge of the opening from both ends. Mirror a group for separate cheek plates or brackets.

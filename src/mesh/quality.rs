@@ -111,6 +111,7 @@ impl Resolution {
                     .fold(0., f64::max),
                 Solid::Cylinder { radius, .. } => *radius,
                 Solid::Shell(s) => s.plan.width.mm() / 2.,
+                Solid::Cast(_) => continue,
                 Solid::Composite(c) => {
                     adaptive |= c.radius > 0.;
                     c.radius

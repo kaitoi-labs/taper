@@ -277,6 +277,28 @@ pub(super) const OPS: &[Spec] = &[
         },
     },
     Spec {
+        name: "cast",
+        constructor: None,
+        fields: &[
+            field("members", &[Paths], false, "placed parts or instance paths in blend order. The result replaces these parts and inherits the first color"),
+            field("cutters", &[Paths], true, "subtract these placed parts after blending. Keep an opening to the exterior"),
+            field("pitch", &[Dim], false, "sampling step of the new faceted solid. Resolve the thinnest wall with at least four steps. Independent of export chord"),
+            field("blend", &[Dim], true, "width of the smooth union in distance space. Zero for a hard union. May bridge gaps or swell fine features"),
+            field("adapt", &[Dim], true, "reduce the final subdivision on flat regions. Local flatness threshold up to a quarter pitch. Zero keeps every facet"),
+            field("subdivide", &[Count], true, "one or two Catmull-Clark refinements of the whole shell. Rounds edges and may shrink features. Omit for no subdivision"),
+            COLOR,
+        ],
+        lower: |a| Operation::Cast(Casting {
+            members:a["members"].ids.clone(),
+            cutters:a.get("cutters").map(|v|v.ids.clone()).unwrap_or_default(),
+            pitch:a["pitch"].dims[0],
+            blend:a.get("blend").map_or(Length::default(),|v|v.dims[0]),
+            adapt:a.get("adapt").map_or(Length::default(),|v|v.dims[0]),
+            subdivide:a.get("subdivide").map_or(0,|v|v.counts[0]),
+            color:a.get("color").map(|v|v.color),
+        }),
+    },
+    Spec {
         name: "group",
         constructor: None,
         fields: &[

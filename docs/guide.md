@@ -283,6 +283,10 @@ cargo run --quiet --release -- deliver examples/beacons.taper "$out/lens" --part
 
 Use an exact name from `inspect` for `--part`. The part keeps its assembly placement. Fit checks can still involve other parts. Touching parts in a combined STL or OBJ can share edges after import if the receiving tool welds coincident vertices. For separate printable pieces, deliver each part to its own directory and check it individually.
 
+**Sculpted solids.** Try the `sculpt` example for a branching grip with a through hole. A `cast` block blends the placed members into one sampled solid and subtracts any cutters. All exports share that boundary, including faceted STEP. Keep precision fits on separate analytic parts.
+
+Set `pitch` to resolve the thinnest feature with at least four intervals. For smoother edges try `subdivide 1`. If the file is large, try `adapt 50um` on its own line at a pitch of 1 mm. This removes some facets on flatter areas of the last subdivision in all exports. The local flatness threshold defaults to zero and can be at most a quarter of the pitch. Recheck openings and silhouettes after changing either setting.
+
 **Automatic UVs for painting or baking.** Add `--atlas 2048` to a native OBJ or GLB export or to `deliver`. The size sets the spacing on a square texture sheet. Use a power of two from 256 to 16384. This writes coordinates only. Supply the image in your texturing tool.
 
 ```sh
@@ -291,6 +295,8 @@ cargo run --quiet --release -- deliver "$mount" "$out/paint" --atlas 2048
 ```
 
 OBJ keeps the original faces and adds per-corner texture indices. GLB uses `TEXCOORD_0` for the atlas unless a material already uses a texture. In that case choose `TEXCOORD_1` for the whole assembly. Every instance gets separate space. This can increase file size. STEP and STL stay unchanged. In Rust, pass `Target::from(scene).with_atlas(2048)?` to the encoder.
+
+The atlas joins small patches across smooth edges and can unwrap a toothed rim by perimeter. It tries quarter turns and places smaller islands in the free space around curved outlines. The original rectangle layout remains available as a fallback. Long bands can still limit texture resolution.
 
 The packer leaves four pixels around each island at the chosen resolution. Extend paint into the margin before generating mipmaps. Check small features with a numbered grid. If the islands do not fit, increase the size or export one part. An edit can repack the sheet, so check the UVs before reusing a painted texture.
 

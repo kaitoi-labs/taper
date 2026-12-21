@@ -398,6 +398,7 @@ pub fn commit(
         Some((Encoding::Shared, &producer)),
     )?;
     let cad = match delivery(&scene) {
+        Delivery::Faceted => "includes faceted casts",
         Delivery::Analytic => "analytic",
         Delivery::Trimmed => "analytic with fitted trims",
         Delivery::Fitted => "fitted splines",

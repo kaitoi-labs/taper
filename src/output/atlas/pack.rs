@@ -57,6 +57,164 @@ fn fit(rects: &[Rect], side: usize, density: f64) -> Option<Vec<[usize; 2]>> {
     Some(origins)
 }
 
+// The conservative vertical span of each strip of the island. Include
+// a margin on all sides before comparing against the filled columns.
+// An extremum in a strip is either a vertex or an edge crossing.
+fn profile(s: &Charts, r: &Rect, mirrored: bool, scale: f64, step: usize, swap: bool) -> Vec<Uv> {
+    let margin = PAD as f64;
+    let step = step as f64;
+    let span = (r.size[usize::from(swap)] * scale + 2. * margin) / step;
+    let mut result = vec![[f64::INFINITY, 0.]; span.ceil() as usize];
+    let transform = |[x, y]: Uv| {
+        let x = if mirrored { r.size[0] - x } else { x };
+        if swap {
+            [r.size[1] - y, x]
+        } else {
+            [x, y]
+        }
+    };
+    for &f in &s.islands[r.island].faces {
+        let p = s.faces[f].map(transform);
+        for i in 0..4 {
+            let [mut a, mut b] = [p[i], p[(i + 1) % 4]];
+            if a[0] > b[0] {
+                std::mem::swap(&mut a, &mut b)
+            }
+            let x = a[0] * scale;
+            let end = b[0] * scale;
+            let left = (x / step) as usize;
+            let right = (((end + 2. * margin) / step).ceil() as usize).min(result.len());
+            let slope = if end > x {
+                (b[1] - a[1]) * scale / (end - x)
+            } else {
+                0.
+            };
+            for (j, h) in result[left..right].iter_mut().enumerate() {
+                let u = (left + j) as f64 * step;
+                let p = a[1] * scale + (u - 2. * margin - x).max(0.) * slope;
+                let q = b[1] * scale - (end - u - step).max(0.) * slope;
+                h[0] = h[0].min(p.min(q));
+                h[1] = h[1].max(p.max(q) + 2. * margin)
+            }
+        }
+    }
+    result
+}
+
+fn outlines(
+    rects: &[Rect],
+    side: usize,
+    density: f64,
+    shapes: &[&Charts],
+    ids: &[usize],
+    scene: &Scene,
+) -> Option<Vec<Placement>> {
+    // Limit the scan to 256 columns. Heights retain texel precision.
+    let step = (side / 256).max(1);
+    // At every row remember the top of the closest occupied span below it.
+    // A collision skips that entire span, leaving cavities usable.
+    let mut sky = vec![vec![0u16; side]; side / step];
+    let mut placements = Vec::with_capacity(rects.len());
+    for r in rects {
+        let mut best = side + 1;
+        let mut pos = None;
+        for swap in [false, true] {
+            let height = r.size[usize::from(!swap)] * density + 2. * PAD as f64;
+            if height.ceil() as usize >= best {
+                continue;
+            }
+            let mut bars = profile(
+                shapes[ids[r.part]],
+                r,
+                scene.parts()[r.part].frame.reflected,
+                density,
+                step,
+                swap,
+            );
+            let width = bars.len() * step;
+            if width > side {
+                continue;
+            }
+            for reverse in [false, true] {
+                if reverse {
+                    if bars.iter().all(|b| b[0] < 1. && b[1] > height - 1.) {
+                        break;
+                    }
+                    bars.reverse();
+                    for b in &mut bars {
+                        *b = [height - b[1], height - b[0]];
+                    }
+                }
+                let steps: Vec<_> = bars
+                    .iter()
+                    .map(|b| {
+                        [
+                            b[0].max(0.).floor() as usize,
+                            b[1].ceil().min(height.ceil()) as usize,
+                        ]
+                    })
+                    .collect();
+                if steps.iter().any(|b| b[1] <= b[0]) {
+                    continue;
+                }
+                let mut y = best - height.ceil() as usize;
+                let mut at = None;
+                for (i, cols) in sky.windows(steps.len()).enumerate() {
+                    let mut row = 0;
+                    while row < y {
+                        let mut lift = row;
+                        for (col, &[a, b]) in cols.iter().zip(&steps) {
+                            lift = lift.max((col[row + b - 1] as usize).saturating_sub(a));
+                            if lift >= y {
+                                break;
+                            }
+                        }
+                        if lift == row {
+                            y = row;
+                            at = Some(i);
+                            break;
+                        }
+                        row = lift;
+                    }
+                    if y == 0 {
+                        break;
+                    }
+                }
+                if let Some(x) = at {
+                    best = y + height.ceil() as usize;
+                    let mut origin = [(x * step + PAD) as f64, (y + PAD) as f64];
+                    if reverse {
+                        origin[0] +=
+                            width as f64 - 2. * PAD as f64 - r.size[usize::from(swap)] * density;
+                    }
+                    pos = Some((x, y, steps, (origin, swap as u8 + 2 * reverse as u8)));
+                }
+            }
+        }
+        let (x, y, bars, placement) = pos?;
+
+        for (col, [a, b]) in sky[x..].iter_mut().zip(bars) {
+            let start = y + a;
+            let end = y + b;
+            // A gap shorter than both margins cannot hold a new island.
+            // Coalesce those gaps while keeping the column monotone.
+            let top = (col[(end + 2 * PAD - 1).min(side - 1)] as usize).max(end);
+            let left = col[..start].partition_point(|&v| (v as usize) + 2 * PAD <= start);
+            let right = col.partition_point(|&v| (v as usize) <= top);
+            col[left..right].fill(top as u16);
+        }
+        placements.push(placement);
+    }
+    Some(placements)
+}
+
+type Placement = (Uv, u8);
+struct Layout {
+    density: f64,
+    area: f64,
+    uv: Vec<Vec<Corners>>,
+}
+
 pub(in crate::output) fn pack(
     shapes: &[Charts],
     ids: &[usize],
@@ -64,6 +222,32 @@ pub(in crate::output) fn pack(
     scene: &Scene,
     flip_v: bool,
 ) -> Result<Vec<Vec<Corners>>> {
+    let current: Vec<_> = shapes.iter().collect();
+    let candidate = place(&current, ids, side, scene, flip_v, true);
+    // Compare the actual occupied area. A tidier unwrap can be longer
+    // and force the entire assembly to use fewer texels per millimetre.
+    if candidate.is_err() || shapes.iter().any(|s| s.original.is_some()) {
+        let prior: Vec<_> = shapes
+            .iter()
+            .map(|s| s.original.as_deref().unwrap_or(s))
+            .collect();
+        if let Ok(base) = place(&prior, ids, side, scene, flip_v, false) {
+            if !matches!(&candidate,Ok(c) if c.area>=base.area && c.density>=base.density) {
+                return Ok(base.uv);
+            }
+        }
+    }
+    candidate.map(|c| c.uv)
+}
+
+fn place(
+    shapes: &[&Charts],
+    ids: &[usize],
+    side: usize,
+    scene: &Scene,
+    flip_v: bool,
+    outline: bool,
+) -> Result<Layout> {
     let mut rects = vec![];
     let mut longest = 0_f64;
     for (part, &id) in ids.iter().enumerate() {
@@ -102,7 +286,33 @@ pub(in crate::output) fn pack(
             }
         }
         if let Some((pos, density)) = best {
-            answer = Some((rects.clone(), pos, density))
+            answer = Some((
+                rects.clone(),
+                pos.into_iter()
+                    .map(|o| (o.map(|v| v as f64), 0))
+                    .collect::<Vec<_>>(),
+                density,
+            ))
+        }
+    }
+    // Retain the rectangular solution as a floor. Skip nesting when
+    // already width limited or when dense instances would dominate cost.
+    if outline && lo < 1024 && rects.len() <= 12000 {
+        rects.sort_by(|a, b| {
+            b.size[0]
+                .max(b.size[1])
+                .total_cmp(&a.size[0].max(a.size[1]))
+        });
+        let mut hi = 1025;
+        while hi > lo + (lo / 64).max(3) {
+            let mid = (lo + hi) / 2;
+            let density = (side - 2 * PAD) as f64 / longest * (mid as f64 / 1024.);
+            if let Some(pos) = outlines(&rects, side, density, shapes, ids, scene) {
+                lo = mid;
+                answer = Some((rects.clone(), pos, density));
+            } else {
+                hi = mid
+            }
         }
     }
     let (rects, pos, density) =
@@ -111,8 +321,9 @@ pub(in crate::output) fn pack(
         .iter()
         .map(|&i| vec![[[0_f32; 2]; 4]; shapes[i].faces.len()])
         .collect();
-    for (r, origin) in rects.iter().zip(pos) {
-        let s = &shapes[ids[r.part]];
+    let mut area = 0.;
+    for (r, (origin, rot)) in rects.iter().zip(pos) {
+        let s = shapes[ids[r.part]];
         // OBJ reverses the corner order. glTF preserves it and applies
         // the reflection through a group node. Text should read both ways.
         let mirror = scene.parts()[r.part].frame.reflected;
@@ -120,7 +331,14 @@ pub(in crate::output) fn pack(
         for &i in &s.islands[r.island].faces {
             let uv = s.faces[i].map(|[x, y]| {
                 let x = if mirror { r.size[0] - x } else { x };
-                let [u, v] = from_fn(|j| ([x, y][j] * density + origin[j] as f64) / side as f64);
+                let [w, h] = r.size;
+                let [x, y] = match rot {
+                    1 => [h - y, x],
+                    2 => [w - x, h - y],
+                    3 => [y, w - x],
+                    _ => [x, y],
+                };
+                let [u, v] = from_fn(|j| ([x, y][j] * density + origin[j]) / side as f64);
                 [u as f32, (if flip_v { 1. - v } else { v }) as f32]
             });
             let [a, b, c, d] = uv.map(|t| t.map(f64::from));
@@ -132,8 +350,13 @@ pub(in crate::output) fn pack(
                         .into(),
                 );
             }
+            area += sign * (turn(a, b, c) + turn(a, c, d));
             result[r.part][i] = uv;
         }
     }
-    Ok(result)
+    Ok(Layout {
+        density,
+        area,
+        uv: result,
+    })
 }
