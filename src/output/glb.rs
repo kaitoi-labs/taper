@@ -155,16 +155,17 @@ pub(super) fn glb(
     size: Option<usize>,
 ) -> Result<Vec<u8>> {
     let atlas = if let Some(side) = size {
-        let mut charts = Vec::with_capacity(batch.shapes.len());
-        for m in &batch.shapes {
-            let cells = m
-                .faces
-                .iter()
-                .map(|&[a, b, c]| [a, b, c, a])
-                .collect::<Vec<_>>();
-            charts.push(atlas::Charts::new(m, &cells)?);
-        }
-        Some(atlas::pack(&charts, &batch.indices, side, scene, true)?)
+        Some(atlas::coordinates(
+            batch,
+            side,
+            scene,
+            true,
+            |id, _, emit| {
+                for &[a, b, c] in &batch.shapes[id].faces {
+                    emit([a, b, c, a]);
+                }
+            },
+        )?)
     } else {
         None
     };

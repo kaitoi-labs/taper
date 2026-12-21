@@ -4,6 +4,7 @@ use super::*;
 use std::{array::from_fn, collections::HashMap};
 
 mod pack;
+mod strips;
 
 type Uv = [f64; 2];
 type Polygon = [u32; 4];
@@ -15,7 +16,7 @@ struct Island {
     size: Uv,
 }
 
-pub(super) struct Charts {
+struct Charts {
     original: Option<Box<Self>>,
     faces: Vec<[Uv; 4]>,
     islands: Vec<Island>,
@@ -42,8 +43,46 @@ struct Surface<'a> {
     adjacent: Vec<[usize; 4]>,
 }
 
+pub(super) fn coordinates(
+    batch: &Batch,
+    side: usize,
+    scene: &Scene,
+    flip_v: bool,
+    visit: impl Fn(usize, &Instance, &mut dyn FnMut(Polygon)),
+) -> Result<Vec<Vec<Corners>>> {
+    let mut shapes = Vec::with_capacity(batch.shapes.len());
+    let mut trials = Vec::with_capacity(batch.shapes.len());
+    let mut cells = vec![];
+    // Batch assigns shape IDs in order of first appearance.
+    for (part, &id) in scene.parts().iter().zip(&batch.indices) {
+        if id < shapes.len() {
+            continue;
+        }
+        if id != shapes.len() {
+            return Err("Missing mesh for UV atlas".into());
+        }
+        cells.clear();
+        visit(id, part, &mut |q| cells.push(q));
+        let surface = Surface::new(&batch.shapes[id], &cells);
+        let charts = surface.charts()?;
+        trials.push(surface.strips(part, &charts, batch.indices.len() == 1));
+        shapes.push(charts);
+    }
+    pack::pack(&shapes, &trials, &batch.indices, side, scene, flip_v)
+}
+
 impl Charts {
-    pub(super) fn new(mesh: &Mesh, cells: &[Polygon]) -> Result<Self> {
+    fn empty(count: usize) -> Self {
+        Self {
+            faces: vec![[[0.; 2]; 4]; count],
+            islands: vec![],
+            original: None,
+        }
+    }
+}
+
+impl<'a> Surface<'a> {
+    fn new(mesh: &'a Mesh, cells: &'a [Polygon]) -> Self {
         let mut edges = HashMap::new();
         let mut adjacent = vec![[usize::MAX; 4]; cells.len()];
         let mut normals = Vec::with_capacity(cells.len());
@@ -60,30 +99,24 @@ impl Charts {
                 }
             }
         }
-        let surface = Surface {
+        Self {
             mesh,
             cells,
             normals,
             adjacent,
-        };
-        let mut out = Self {
-            faces: vec![[[0.; 2]; 4]; cells.len()],
-            islands: vec![],
-            original: None,
-        };
-        surface.partition(&mut out, vec![true; cells.len()])?;
+        }
+    }
+    fn charts(&self) -> Result<Charts> {
+        let mut out = Charts::empty(self.cells.len());
+        self.partition(&mut out, vec![true; self.cells.len()])?;
         // Keep simple solids on their original charts. A trial is useful
         // only when there are small patches to reconnect.
         if out.islands.len() > 6 && out.islands.iter().any(|s| s.faces.len() <= 64) {
-            let mut joined = Self {
-                faces: vec![[[0.; 2]; 4]; cells.len()],
-                islands: vec![],
-                original: None,
-            };
+            let mut joined = Charts::empty(self.cells.len());
             if out.islands.len() >= 12 {
-                let mut pending = vec![true; cells.len()];
-                surface.bands(&mut joined, &mut pending);
-                if !joined.islands.is_empty() && surface.partition(&mut joined, pending).is_err() {
+                let mut pending = vec![true; self.cells.len()];
+                self.bands(&mut joined, &mut pending);
+                if !joined.islands.is_empty() && self.partition(&mut joined, pending).is_err() {
                     return Ok(out);
                 }
             }
@@ -91,7 +124,7 @@ impl Charts {
                 joined.faces.clone_from(&out.faces);
                 joined.islands.clone_from(&out.islands);
             }
-            surface.stitch(&mut joined);
+            self.stitch(&mut joined);
             if joined.islands.len() < out.islands.len() {
                 joined.original = Some(Box::new(out));
                 return Ok(joined);
@@ -243,17 +276,32 @@ impl Surface<'_> {
         // A cut can disconnect a partial band. Give separate islands
         // independent padding instead of sharing one rectangle.
         let mut todo: std::collections::HashSet<_> = patch.iter().copied().collect();
-        todo.remove(&patch[0]);
-        let mut stack = vec![patch[0]];
+        self.flood(out, &mut todo, patch[0], usize::MAX);
+        todo.is_empty()
+    }
+
+    // Traverse only welded UV edges. Optionally leave one edge open
+    // to see whether it separates a narrow strip into two charts.
+    fn flood(
+        &self,
+        out: &Charts,
+        todo: &mut std::collections::HashSet<usize>,
+        seed: usize,
+        stop: usize,
+    ) {
+        todo.remove(&seed);
+        let mut stack = vec![seed];
         while let Some(i) = stack.pop() {
             for (j, &other) in self.adjacent[i].iter().enumerate() {
-                if todo.contains(&other) && out.faces[other].contains(&out.faces[i][j]) {
+                if (i != seed || other != stop)
+                    && todo.contains(&other)
+                    && out.faces[other].contains(&out.faces[i][j])
+                {
                     todo.remove(&other);
                     stack.push(other);
                 }
             }
         }
-        todo.is_empty()
     }
 }
 
@@ -556,5 +604,3 @@ fn overlaps(tris: &mut [[Uv; 3]]) -> bool {
     }
     false
 }
-
-pub(super) use pack::pack;

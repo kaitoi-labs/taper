@@ -296,7 +296,9 @@ cargo run --quiet --release -- deliver "$mount" "$out/paint" --atlas 2048
 
 OBJ keeps the original faces and adds per-corner texture indices. GLB uses `TEXCOORD_0` for the atlas unless a material already uses a texture. In that case choose `TEXCOORD_1` for the whole assembly. Every instance gets separate space. This can increase file size. STEP and STL stay unchanged. In Rust, pass `Target::from(scene).with_atlas(2048)?` to the encoder.
 
-The atlas joins small patches across smooth edges and can unwrap a toothed rim by perimeter. It tries quarter turns and places smaller islands in the free space around curved outlines. The original rectangle layout remains available as a fallback. Long bands can still limit texture resolution.
+The atlas joins small patches across smooth edges and can unwrap a toothed rim by perimeter. On a round helix it follows the turns in strips, with a lengthwise seam toward the shaft and separate end caps. A spring exported alone can use shorter strips to fill the square. A tight bend can keep the general unwrap if straightening it would stretch the texture too much.
+
+The packer tries quarter turns and places smaller islands around curved outlines. If one long, narrow rim limits the whole sheet, the packer can add a short seam across an existing edge. This requires at least 10% more pixels per millimetre without reducing coverage. Wider surfaces stay together. The original rectangle layout remains a fallback.
 
 The packer leaves four pixels around each island at the chosen resolution. Extend paint into the margin before generating mipmaps. Check small features with a numbered grid. If the islands do not fit, increase the size or export one part. An edit can repack the sheet, so check the UVs before reusing a painted texture.
 

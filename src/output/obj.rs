@@ -200,20 +200,7 @@ pub(super) fn obj(
         }
     };
     let atlas = if let Some(side) = size {
-        let mut charts: Vec<_> = (0..batch.shapes.len()).map(|_| None).collect();
-        let mut cells = vec![];
-        for (part, &id) in scene.parts().iter().zip(&batch.indices) {
-            if charts[id].is_none() {
-                cells.clear();
-                visit(id, part, &mut |q| cells.push(q));
-                charts[id] = Some(atlas::Charts::new(&batch.shapes[id], &cells)?);
-            }
-        }
-        let shapes = charts
-            .into_iter()
-            .collect::<Option<Vec<_>>>()
-            .ok_or("missing mesh for UV atlas")?;
-        Some(atlas::pack(&shapes, &batch.indices, side, scene, false)?)
+        Some(atlas::coordinates(batch, side, scene, false, visit)?)
     } else {
         None
     };
