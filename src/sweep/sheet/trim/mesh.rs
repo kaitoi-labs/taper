@@ -4,6 +4,29 @@ use super::*;
 use crate::mesh::{QUAD_COSINE, QUAD_WARP};
 use std::{array::from_fn, collections::BTreeMap};
 
+mod strips;
+
+fn quad(f: &mut Vec<[u32; 3]>, [a, b, c, d]: [u32; 4]) {
+    f.extend([[a, b, c], [a, c, d]]);
+}
+fn skins(f: &mut Vec<[u32; 3]>, q: [u32; 4]) {
+    let [a, b, c, d] = q.map(|i| 2 * i);
+    quad(f, [a, b, c, d]);
+    quad(f, [a + 1, d + 1, c + 1, b + 1]);
+}
+
+fn triangle(f: &mut Vec<[u32; 3]>, a: u32, b: u32, c: u32) {
+    f.extend([[2 * a, 2 * b, 2 * c], [2 * a + 1, 2 * c + 1, 2 * b + 1]]);
+}
+
+// Join two intervals on one edge to one on the opposite edge.
+fn step(f: &mut Vec<[u32; 3]>, [l, m, r]: [u32; 3], [p, q]: [u32; 2], reverse: bool) {
+    for [s, t] in [[l, p], [p, q], [q, r]] {
+        let (s, t) = if reverse { (t, s) } else { (s, t) };
+        triangle(f, m, s, t);
+    }
+}
+
 fn mid(a: Uv, b: Uv) -> Uv {
     from_fn(|i| (a[i] + b[i]) * 0.5)
 }
@@ -337,12 +360,6 @@ impl Sheet {
         };
         let mut extra = BTreeMap::new();
         let mut faces = vec![];
-        let quad = |f: &mut Vec<[u32; 3]>, [a, b, c, d]: [u32; 4]| f.extend([[a, b, c], [a, c, d]]);
-        let skins = |f: &mut Vec<_>, q: [u32; 4]| {
-            let [a, b, c, d] = q.map(|i| 2 * i);
-            quad(f, [a, b, c, d]);
-            quad(f, [a + 1, d + 1, c + 1, b + 1]);
-        };
         let wall = |f: &mut Vec<_>, a: u32, b: u32| quad(f, [2 * b, 2 * a, 2 * a + 1, 2 * b + 1]);
         for band in &bands {
             let locate = |k: usize, val: f64| axes[k].partition_point(|&x| x < val - 1e-10);
@@ -398,13 +415,11 @@ impl Sheet {
                     let (wide, narrow) = if x > y { (a, b) } else { (b, a) };
                     let [l, m, r] = [0, 1, 2].map(|j| wide[2 * k + j]);
                     let (p, q) = (narrow[k], narrow[k + 1]);
-                    for [s, t] in [[l, p], [p, q], [q, r]] {
-                        let (s, t) = if x > y { (s, t) } else { (t, s) };
-                        faces.extend([[2 * m, 2 * s, 2 * t], [2 * m + 1, 2 * t + 1, 2 * s + 1]]);
-                    }
+                    step(&mut faces, [l, m, r], [p, q], x < y);
                 }
             }
         }
+        let connected = strips::connect(self, &extra, &mut uv, (nx + 1) as u32, &mut faces);
         for y in 0..ny {
             for x in 0..nx {
                 let center = mid([xs[x], ys[y]], [xs[x + 1], ys[y + 1]]);
@@ -429,6 +444,9 @@ impl Sheet {
                 }
                 let edges = [(a, b), (b, c), (c, d), (d, a)];
                 if let Some(side) = edges.iter().position(|e| extra.contains_key(e)) {
+                    if connected.contains(&edges[side]) {
+                        continue;
+                    }
                     let start = faces.len();
                     let m = 2 * push(&mut uv, center);
                     for (u, v) in edges {
