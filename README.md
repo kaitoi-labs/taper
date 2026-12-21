@@ -71,6 +71,12 @@ Ask your agent to edit the script in the same folder.
 npx @kaitoi/taper@latest skills install --global
 ```
 
+**[Skills.sh](https://skills.sh/kaitoi-labs/taper/model-solids).** Use this alternative for the GitHub version of the skill. It includes the instructions and helpers. The agent can run the CLI through npm on demand. Choose one installer per project. The npm installer above also bundles examples and matches the released CLI.
+
+```sh
+npx skills add kaitoi-labs/taper --skill model-solids
+```
+
 **One project.** Run these commands in an empty project folder. `--prefix .` keeps the installation here even if a parent folder contains a `package.json`.
 
 ```sh
@@ -80,7 +86,7 @@ npx taper example synth > synth.taper
 npx taper deliver synth.taper ./synth-output
 ```
 
-Restart your agent after either installation.
+Restart your agent after installing the skill.
 
 </details>
 
@@ -327,7 +333,7 @@ echo "$out"
 
 ## Skill locations
 
-The [global install](#install-the-cli-and-agent-skills) puts the folders below in your home directory. For Kaitoi Code and Desktop, that’s `~/.kaitoi/skills/` on macOS and Linux or `%USERPROFILE%\.kaitoi\skills` on Windows. For one project, omit `--global` when installing the skills from the project root.
+The [global npm skill install](#install-the-cli-and-agent-skills) puts the folders below in your home directory. For Kaitoi Code and Desktop, that’s `~/.kaitoi/skills/` on macOS and Linux or `%USERPROFILE%\.kaitoi\skills` on Windows. For one project, omit `--global` when installing the skills from the project root.
 
 | Agent | Project folder |
 | --- | --- |

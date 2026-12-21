@@ -4,10 +4,9 @@ Keep the source script and the exported GLB and STEP files together. The two pre
 
 ## Render a GLB
 
-Use an installed Blender 4.2 or later in a new background process. Resolve `skill` to the directory containing this skill's SKILL.md. The example assumes you installed the skills for this project and exported to `mount-output`.
+Use an installed Blender 4.2 or later in a new background process. Resolve `skill` to the directory containing this skill's SKILL.md. Keep that path when you change projects. The example uses an export in `mount-output`.
 
 ```sh
-skill=".agents/skills/model-solids"
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
   --python "$skill/scripts/render_glb.py" -- mount-output/view.glb hero.png \
   --azimuth 28 --elevation 24 --size 1440 1080 --samples 32
@@ -21,7 +20,7 @@ For animated previews use Eevee and check moving highlights and transparent part
 
 ## Inspect a STEP export
 
-Use a local project installation of the npm package. Set `cli` to the executable name from the package's `bin` field. It matches `package.name` in Cargo.toml. The following installs the two optional viewer packages in your project.
+Use a local project installation of the npm package. Set `cli` to the local executable name from the package’s `bin` field. The following installs the two optional viewer packages in your project.
 
 ```sh
 npm install -D occt-wasm@5.27.1 three-cad-viewer@5.2.2

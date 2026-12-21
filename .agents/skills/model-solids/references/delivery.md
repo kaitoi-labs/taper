@@ -69,7 +69,7 @@ For twisted pairs, reuse the guide, radius and pitch with a second winding offse
 
 For small round stock, an adaptive assembly can balance a quarter circle with fewer chords. Tangent positions stay on the designed surface. Other samples may lie just outside it, still within the requested chord envelope. Fully rounded boxes share those edge samples with their spherical corners. A contact on a curved shoulder can move slightly in the triangle mesh. For a required fit, declare it, measure the actual export and deliver the nominal STEP. Use an explicit segment count for inscribed fillet samples.
 
-With adaptive assembly sampling, uncut rounded boxes get a smooth finish by default. On continuous rounds the renderer uses normals from the designed surface. A low crease can split a turn as the sampler changes. Try 40° for a smooth round or zero for faceted stock. Inspect both the highlight and the actual silhouette, including the underside. In the [dial example](../../../../examples/marker.taper), the major ticks extend inward from the minute marks. They share an edge and neither face covers the other. The contrasting pointer pivots separately. Check its height against the hub in side view.
+With adaptive assembly sampling, uncut rounded boxes get a smooth finish by default. On continuous rounds the renderer uses normals from the designed surface. A low crease can split a turn as the sampler changes. Try 40° for a smooth round or zero for faceted stock. Inspect both the highlight and the actual silhouette, including the underside. In the dial example (`example marker`), the major ticks extend inward from the minute marks. They share an edge and neither face covers the other. The contrasting pointer pivots separately. Check its height against the hub in side view.
 
 For multi-stop or wavy gradients, inspect `paint` in the mesh report. It lists the largest sampled color difference per mesh and color buffer, the zero-based triangle and how many triangles exceeded eight sRGB levels in a channel. The check compares the intended color with linear-light interpolation at the center and at edge crossings of straight stops or midpoints for waves. This screen can miss narrow waves. A warning calls for inspection. Even a low model-wide error can hide a visible streak. Match the reported part and triangle to the wireframe. Compare a second export with just that part on a separate uniform finish, preserving gloss, grain and geometry. Leave plain metal uniform. For real painted stripes, align rows to the changes or simplify the pattern. Keep a two-color fade for a genuine fade. Inspect the final and alternate views again. Avoid a global increase in polygon count for one stripe.
 
@@ -108,9 +108,9 @@ Optional helper, in millimetres. It prints candidates and leaves the source unto
 
 ```sh
 # Three consecutive XYZ knots. Try one returned middle_mm at a time.
-"$py" .agents/skills/model-solids/scripts/recover.py bend 0 0 0 3 1 2 4 0 6
+"$py" "$skill/scripts/recover.py" bend 0 0 0 3 1 2 4 0 6
 # Width followed by XY pairs. Use right_mm and left_mm in the same point order.
-"$py" .agents/skills/model-solids/scripts/recover.py strip 0.6 -3 10 0 12 3 10
+"$py" "$skill/scripts/recover.py" strip 0.6 -3 10 0 12 3 10
 ```
 
 The edges are sampled in the flat drawing. Split a folded or crossing stroke at a natural break. Check the wrapped result from the side for floating or buried details. Restore all families and retry the full export at the original settings. Compare part paths, materials, counts and close-ups. Repeat one local edit including its trim and check untouched parts. Reopen the new files before treating the repair as verified. If the retry fails, use the best previously verified complete revision. Report the missing features. Never deliver a reduced probe.
@@ -159,7 +159,7 @@ For a change in offset, add rays through the moving and fixed outlets and the th
 
 Use the default synchronization for saved results. For disposable previews, `export` and `deliver` accept `--flush buffered`. Both stage the output. The bundle command verifies all three files before publishing the directory. Buffered mode skips disk synchronization and risks losing recent writes on a crash. Use a fresh directory every time. Compare otherwise identical runs, including the storage policy.
 
-For a WebAssembly host, see the [portable build instructions](../../../../README.md#portable-build). The guest takes one UTF-8 script, integer micrometres, layout and preview direction. It returns one preview and the three files together. Test with the same script and chord on the CLI. A chord target is a sampling control. For scripts that need fixed segments or mesh-only surfaces, use the corresponding native export. Keep a script with the model and verify all outputs after editing.
+For a WebAssembly host, see the Portable build section of the source README or the npm package’s USAGE.md. The guest takes one UTF-8 script, integer micrometres, layout and preview direction. It returns one preview and the three files together. Test with the same script and chord on the CLI. A chord target is a sampling control. For scripts that need fixed segments or mesh-only surfaces, use the corresponding native export. Keep a script with the model and verify all outputs after editing.
 
 ### Checking feet and bases
 
@@ -167,12 +167,12 @@ For a tabletop assembly, add `--ground` to the mesh report. The optional check f
 
 ## Screen an assembly
 
-To find large interferences on an unfamiliar assembly, run `python3 .agents/skills/model-solids/scripts/assembly.py view.glb --scan 32` with Shapely 2. The number limits section probes to the largest shared bounding boxes. For each pair the report gives the sampled overlap in mm² and the fraction of the smaller section it fills. It reports unresolved pairs and whether the budget cut the list short. Check for stacked controls filling the same recess. Use `--section` with the reported pair, axis, position and your area limit for a repeatable check. Screening is advisory. A clean section can miss an intersection elsewhere. Check the actual STEP solids before relying on a fit.
+To find large interferences on an unfamiliar assembly, run `python3 "$skill/scripts/assembly.py" view.glb --scan 32` with Shapely 2. The number limits section probes to the largest shared bounding boxes. For each pair the report gives the sampled overlap in mm² and the fraction of the smaller section it fills. It reports unresolved pairs and whether the budget cut the list short. Check for stacked controls filling the same recess. Use `--section` with the reported pair, axis, position and your area limit for a repeatable check. Screening is advisory. A clean section can miss an intersection elsewhere. Check the actual STEP solids before relying on a fit.
 
 Use an isolated Python 3.11+ environment with numpy, trimesh 4 or newer, scipy and rtree. Run on trusted GLBs. The example below checks the outlet from the shape guide. Use the same checks after changing the diameter, port count or placement.
 
 ~~~sh
-check=.agents/skills/model-solids/scripts/assembly.py
+check="$skill/scripts/assembly.py"
 python3 "$check" view.glb --span z 90 --tolerance 0.2 --connected \
   --passage 0,0,49 74,0,49 --passage 0,6,49 74,6,49
 ~~~
@@ -188,7 +188,7 @@ python3 "$check" view.glb --cap cap z 1 --section cap collar z 19.125 0.001
 - All coordinates are world millimetres, Z up. Prefix a negative coordinate triple with a space in quotes. The report includes span limits by node name and separated groups of bounding boxes. A separated group can be deliberate. Add --connected to fail on separation. A shared box group cannot establish contact.
 - Add `--surface-connected` to require a chain of actual mesh surfaces within tolerance, even when box groups look connected. Use `--join hub axle` for a particular pair or `--contact hub axle 12,0,5` to require both surfaces within tolerance of a known point. Use named pairs when separate groups are intentional. A chain alone does not prove that a part touches its intended seat.
 - Proximity includes crossing surfaces. A loose pin may be close at only one end. Check distinct points around a flange. Add `--step solid.step --cad-python /path/to/python` with cadquery-ocp installed in that interpreter. This runs the checkout’s `tools/check_fit.py` on the STEP to check positive common volumes. Pair numbers refer to the STEP import order. Review intentional overlaps separately.
-- For moving hardware, run `python3 tools/check_fit.py solid.step --scene scene.json --moving cover` on STEP and inspect JSON from the same pose. Use your moving group name. This isolates intersections with the rest of the assembly, including while swinging past a fixed rail. Run the full check separately to catch clashes on each side. Check the bore around a fixed pin, including joint clearance. Test more poses where the gap narrows.
+- For moving hardware, run `python3 "$skill/tools/check_fit.py" solid.step --scene scene.json --moving cover` on STEP and inspect JSON from the same pose. Use your moving group name. This isolates intersections with the rest of the assembly, including while swinging past a fixed rail. Run the full check separately to catch clashes on each side. Check the bore around a fixed pin, including joint clearance. Test more poses where the gap narrows.
 - For a suspect pair, add `--views hub axle fit.png` with Pillow installed. This writes front, top and side projections at the same scale to a new file. The two parts are teal and orange. Purple marks projected overlap. Parts can overlap in one view while separated in another. After bounds and projection tests, the surface checks compare candidate triangles, including skew edges and face crossings. If the pair budget is exhausted, isolate the interface or verify CAD. Treat an incomplete check as unresolved.
 - Probe the full intended opening early. Use `--bore 0,0,49 74,0,49 8.5` for a horizontal outlet with 9 mm nominal radius. This checks the center, 12 rays at half radius and 24 at the requested radius, reporting the first obstruction on each blocked ray. Thin webs can pass between rays. The helper also clips candidate triangles at the two ends and tests their projected edges against the gauge disk. Check both `first_obstructions` and `additional_obstructions`. Give separate segments for bends or changing bore diameters. Keep the test radius inside the clearance allowance. Verify a critical fit by intersecting the entire gauge solid with the reopened CAD.
 - For the `junction` example, run the helper on an assembly GLB at 0.1 mm chord with `--bore 0,0,41 72,0,41 5.6 --bore 0,0,45 72,0,45 7.1 --bore 0,0,49 72,0,49 5.1`. Repeat with negative end X for the other branch. If you move the drills, move the probes too. Inspect the inside waist in wireframe and check a ray that should still hit the lip. Reopen STEP independently before relying on the solid.
@@ -205,10 +205,10 @@ A single contour assumes one subject and fills enclosed holes. Test those separa
 
 ## Check visibility
 
-Look at the output from the same direction as the photograph. Use the Python environment for the assembly checks. From the checkout, run the helper on a trusted GLB with separate nodes.
+Look at the output from the same direction as the photograph. Use the Python environment for the assembly checks. Run the helper on a trusted GLB with separate nodes.
 
 ```sh
-python3 .agents/skills/model-solids/scripts/visibility.py "$work/view.glb" 0 19 \
+python3 "$skill/scripts/visibility.py" "$work/view.glb" 0 19 \
   --expect 'marque.*' --overlay "$work/front.png" > "$work/visibility.json"
 ```
 
@@ -217,7 +217,7 @@ Replace the pattern with a visible part or label prefix in your model. Quote glo
 A band may wrap out of sight. Check it from both known angles before moving it. For example, require at least 85% of each visible stroke in one of the two views.
 
 ```sh
-python3 .agents/skills/model-solids/scripts/visibility.py "$work/view.glb" 0 15 \
+python3 "$skill/scripts/visibility.py" "$work/view.glb" 0 15 \
   --also 180 15 --fraction 0.85 --expect 'belt.*'
 ```
 

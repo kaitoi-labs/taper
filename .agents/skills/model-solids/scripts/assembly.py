@@ -407,8 +407,6 @@ def main():
         if args.step:
             skill = Path(__file__).resolve().parents[1]
             checker = skill / "tools/check_fit.py"
-            if not checker.is_file():
-                checker = skill.parents[2] / "tools/check_fit.py"
             result = subprocess.run([args.cad_python, checker, args.step], text=True, capture_output=True)
             if result.returncode not in (0, 2) or not result.stdout:
                 raise ValueError(result.stderr or result.stdout)

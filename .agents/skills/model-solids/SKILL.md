@@ -1,9 +1,27 @@
 ---
 name: model-solids
-description: Author, revise, optimize and verify parametric solid scripts, parts or scenes using this Rust checkout. Use for photo reconstruction, solids with named features, mesh topology, file size, STEP, STL, OBJ and GLB delivery, Blender stills and interactive STEP inspection.
+description: Author, revise, optimize and verify Taper scripts, parametric solids and scenes. Use for photo reconstruction, solids with named features, mesh topology, file size, STEP, STL, OBJ and GLB delivery, Blender stills and interactive STEP inspection.
 ---
 
 # Model parametric solids
+
+## Run the CLI
+
+Stay in the user's project. The skill provides instructions and helpers. Resolve `skill` to the directory containing this SKILL.md. Prefix helper paths like `scripts/report.mjs` with `"$skill/"`, even if the skill was installed globally. Keep designs and outputs outside that directory.
+
+Use the project's `./node_modules/.bin/taper` or an installed `taper`. With only the skill installed, use `npx @kaitoi/taper@latest` in place of the executable when downloads are allowed (Node.js 20.11+). No Rust checkout is needed for this workflow. Respect a pinned project version.
+
+Run `--version`, `spec brief` and `example` with the chosen CLI. Use its `spec` and example list as the authority for supported features. GitHub instructions can be ahead of npm. Use `cast` only if the spec includes it and `sculpt` appears in the catalog.
+
+Try this in an empty folder with the CLI on PATH.
+
+```sh
+taper example synth > synth.taper
+taper inspect synth.taper
+taper deliver synth.taper ./synth-output
+```
+
+Keep existing filenames when editing. Use a fresh script path for redirection and a new output folder for each revision. `deliver` writes `view.glb`, `solid.step`, `print.stl` and `preview.ppm`. In the recipes below, substitute the chosen CLI for `"$engine"` with `example SLUG`, `spec`, `check` and `inspect`. On npm, use `deliver INPUT NEW_FOLDER auto assembly front` for a front preview. Use `--help` for other views, quality in whole micrometres and atlas options. Commands for OBJ, history, `preview` and native flags like `--chord` require a native build.
 
 ## Check the available tools
 
@@ -71,34 +89,21 @@ For [repeating relief](references/shapes.md#ornament-at-object-scale), count row
 
 For profiles, glass, moving controls, folds, handles and markings see [construction details](references/shapes.md#construction-details).
 
-Work from the checkout containing this skill and Cargo.toml. If installed elsewhere, locate the user's checkout first. Use the current binary's specification for the syntax. Derive the executable from the manifest. Give new scripts the full package name as their file extension. Keep existing filenames when editing. Store authored scripts with the user's project and previews in a fresh directory.
-
-```sh
-test -f Cargo.lock || cargo generate-lockfile
-cargo build --release --locked
-ext="$(sed -n 's/^name = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
-engine="target/release/$ext"
-# For optional Python checks, set py to the interpreter reported by doctor.
-"$engine" spec brief
-"$engine" example
-work="$(mktemp -d)"
-```
-
 For `stop` or `wave`, inspect [paint errors](references/delivery.md) with `paint[].over_8` above zero. Compare the GLB to the wireframe even without Python. If a highlight follows triangle edges, try a uniform finish on just that part with the same geometry, camera and light. If the streak vanishes, fix the finish. Otherwise check normals and coplanar faces. For polygon quality, pass a matching native OBJ to the mesh report with `--obj view.obj`. Inspect `fans_12_plus` and `thin_each` by part in a close wireframe. See [delivery checks](references/delivery.md) for what to measure on trimmed plates and grouped spline surfaces.
 
 ## Start from a runnable example
 
-Read one close match with `"$engine" example stand`. The verification block below creates an editable copy. The command prints its path and refuses overwrites. Each script runs independently. Read `"$engine" spec` before adapting it to another shape.
+Run `example SLUG` with the chosen CLI to print one complete script, for example `example stand`. The npm skill also keeps copies under `examples/`. Read `spec` before adapting a script.
 
 | Goal | Example | First edit to try |
 | --- | --- | --- |
 | Holes and raised features on a common axis | `mount` | Change `bore` while the head recess stays fixed. |
-| Lid, clasp or swing arm | [hinge](../../../examples/hinge.taper) | Keep the pin fixed. Compare the free edge closed, midway and open. |
-| Color bands following a surface | [bands](../../../examples/bands.taper) | Use `stop` for bands. Reserve `wave` for patterned paint. It produces spokes on end faces. |
+| Lid, clasp or swing arm | `hinge` | Keep the pin fixed. Compare the free edge closed, midway and open. |
+| Color bands following a surface | `bands` | Use `stop` for bands. Reserve `wave` for patterned paint. It produces spokes on end faces. |
 | Curved profile and enamel | `arch` | Raise the crown. Keep the opening fixed and inspect the fade after rotating the group. |
 | Angled bracket with rounded shoulders | `gusset` | Reduce `blend` and check the short edges beside the two openings. |
 | A cut crosses a round | `edge-tray` | Change `turn` and check both ends of the trimmed arc. |
-| Fine graduations and a dial | [marker](../../../examples/marker.taper) | Use `style(matrix)` for dot-matrix displays. Use `style(dial)` for condensed analog numerals and `arc(radius)` for circular legends. Rotate the pointer group. Check the hub and major divisions from above and across the rim. |
+| Fine graduations and a dial | `marker` | Use `style(matrix)` for dot-matrix displays. Use `style(dial)` for condensed analog numerals and `arc(radius)` for circular legends. Rotate the pointer group. Check the hub and major divisions from above and across the rim. |
 | Repeated radial hardware | `camera`, `radial` | Place one detail off axis, then use `ring(z,12)` or `ring(y,7)`. Check the first and last placement. |
 | Moving furniture | `sideboard` | Set `travel` to 0 mm and check the pull, tray and front together. |
 | Cross-drilled round stock | `hub` | Check the two exit rims, the remaining wall and the distance to each end. |
@@ -211,9 +216,23 @@ On a smooth loft, align the same landmarks along every loop. Place controls wher
 
 Start with `--chord auto` for visual output. Keep `assembly` for existing work. For a smaller wire mesh, compare `--layout lightweight` at the same chord, especially on patterned finishes. Inspect the actual GLB, then compare one tighter numeric target with the same lights and camera. Check tiny glyph counters, wire gaps and highlight continuity. Use explicit validated tolerances for manufacture. Read [delivery choices](references/delivery.md) for the limits.
 
-For a triangle budget, run `"$py" .agents/skills/model-solids/scripts/budget.py "$engine" "$model" 50000 --cap` with the native CLI. Omit `--cap` for the closest count on either side. The script compares placed counts including repeats. Volume and contact checks can make a looser chord cost more. Use the chosen `--chord` with `--layout assembly` and inspect that export against the original before accepting it. Limit `--microns` to tolerances the design allows.
+For a triangle budget, run `"$py" "$skill/scripts/budget.py" "$engine" "$model" 50000 --cap` with the native CLI. Omit `--cap` for the closest count on either side. The script compares placed counts including repeats. Volume and contact checks can make a looser chord cost more. Use the chosen `--chord` with `--layout assembly` and inspect that export against the original before accepting it. Limit `--microns` to tolerances the design allows.
 
-Use a complete design. Here is a self-contained check on the stand. Use inspection and delivery from the same saved revision and parameters.
+### Optional native CLI
+
+Only run this setup in an engine source checkout containing Cargo.toml. Build there, then keep the absolute executable path when returning to the project. The manifest name gives the executable and script extension.
+
+```sh
+cargo build --release --locked
+ext="$(sed -n 's/^name = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+engine="$PWD/target/release/$ext"
+# For optional Python checks, set py to the interpreter reported by doctor.
+"$engine" spec brief
+"$engine" example
+work="$(mktemp -d)"
+```
+
+This native example creates a fresh copy of the stand. Inspect and export the same saved revision and parameters. The mesh comparison uses Python.
 
 ```sh
 model=$("$engine" example stand "$work") || exit 1
@@ -223,7 +242,7 @@ model=$("$engine" example stand "$work") || exit 1
 "$engine" deliver "$model" "$work/shared" --chord 0.2mm
 "$engine" deliver "$model" "$work/compact" --chord 0.2mm --layout compact
 for mode in shared compact; do
-  "$py" .agents/skills/model-solids/scripts/mesh_report.py "$work/$mode/view.glb" "$work/design.json" > "$work/$mode.json" || exit 1
+  "$py" "$skill/scripts/mesh_report.py" "$work/$mode/view.glb" "$work/design.json" > "$work/$mode.json" || exit 1
   head -n 6 "$work/$mode.json"
 done
 ```
@@ -239,4 +258,4 @@ For a still, use [the Blender helper](references/preview.md) when Blender is ava
 
 Record first-build success, repairs and edit success separately. Before modeling, list the visible reference cues and what must stay fixed. Include negative space, joint profiles, surface breaks, repeated hardware, material changes and the visible interior after motion. Compare the same views and scale. Mark each cue present, partial, missing or unverifiable. Save one close-up per disputed feature. Extra bodies, triangle counts and a successful parse cannot establish fidelity.
 
-Compare mesh cost only after matching the features, dimensions and measured surface error. Keep STEP, GLB and triangles separate. Use identical-source replays to isolate sampler changes. For mechanical assemblies, check both end poses and intermediate positions. If available, use [the optional STEP check](../../../tools/check_fit.py) in an environment with `cadquery-ocp`. Review positive volumes and unresolved pairs. Model collars and fins with annular sections when a shaft passes through them. Valid solids can still overlap.
+Compare mesh cost only after matching the features, dimensions and measured surface error. Keep STEP, GLB and triangles separate. Use identical-source replays to isolate sampler changes. For mechanical assemblies, check both end poses and intermediate positions. If available, use [the optional STEP check](tools/check_fit.py) in an environment with `cadquery-ocp`. Review positive volumes and unresolved pairs. Model collars and fins with annular sections when a shaft passes through them. Valid solids can still overlap.

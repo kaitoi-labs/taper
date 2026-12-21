@@ -98,7 +98,7 @@ For projections around a hub, check an end fitting’s apparent length and openi
 
 Check a grazing highlight before choosing a profile. A round wire makes a bright line along both edges. A stamped rib usually has a wide slope, one narrow shoulder and ends that fade into the host.
 
-- For formed metal or plastic, give the crest one guide between two stationary neighbors on the same sheet. Lower the crest and narrow the rib toward each end without pinching the width to zero. See [crest](../../../../examples/crest.taper) and check both sides of the wall.
+- For formed metal or plastic, give the crest one guide between two stationary neighbors on the same sheet. Lower the crest and narrow the rib toward each end without pinching the width to zero. See `example crest` and check both sides of the wall.
 - For attached trim, [probe the surface](#fit-relief-to-a-curved-support) across the width as well as down the path. A small fair sheet can follow the turn. Place the first and last controls of each cross section just inside the host, lift one interior control, then bring the next one down more steeply. This stays a separate solid. Check the edges in a second view.
 - For an open scroll, check whether a missing stroke is buried or its endpoint is short. Adjust depth for the former and the drawing for the latter. At a tight turn, reduce the width locally and keep the neighboring cross sections from crossing. Adding samples to the entire body makes both the mesh and the CAD control net heavier.
 
@@ -154,7 +154,7 @@ Read `window(u0,v0,u1,v1,round)` as two opposite corners in whole percentages fr
 
 For a long slot, start with the two ends and the gap measured halfway along it. Put a row on either side of a turned lip and carry those rows around the back. Use `window` alone for parallel edges. Trace a short outline for converging sides or a notch. Inspect the two ends in wireframe and look through the opening from the side. Verify that the back rim rises or dips in the intended direction in the other view. A dark material can hide a closed slot.
 
-For [repeated cutouts](../../../../examples/tracery.taper), draw one counterclockwise profile with 3–32 points. Use `outline(@motif)` once to fit that profile into each window. Find one point inside the outline from which every edge is visible. On an L shape look inside the elbow. A U with two deep arms needs another construction. Start at zero rounding. Ease corners while checking the narrowest bridge and reduce the amount if a curve doubles back around that point.
+For repeated cutouts (`example tracery`), draw one counterclockwise profile with 3–32 points. Use `outline(@motif)` once to fit that profile into each window. Find one point inside the outline from which every edge is visible. On an L shape look inside the elbow. A U with two deep arms needs another construction. Start at zero rounding. Ease corners while checking the narrowest bridge and reduce the amount if a curve doubles back around that point.
 
 Measure the pitch, the width of a hole and the solid strip between holes **at the same height**. For evenly spaced columns use `tiles(9)` for nine copies of the layout. U percentages are local to a single repeat. V still runs through the full row span. On a closed sheet an opening can cross into the next tile, including the last into the first. Keep up to 64 openings in total, counting every repeat, and two clear column lines across the whole pattern. Check the last interval across the join. On a flared wall compare both rims, the thinnest bridge and the silhouette from the end. Uneven control spacing changes physical widths. Use a pierced planar panel for a flat plate, a sheet window for visible daylight through a curved wall, or shallow relief for a raised motif.
 
@@ -206,7 +206,7 @@ part body = combine(foot) |> union(web) |> subtract(pin)
 
 ## Drill through a round shaft
 
-Use [hub](../../../../examples/hub.taper) directly. A cylinder begins at local Z zero. Rotate the cutter about Y by 90 degrees for a bore along X. Start it beyond the negative X wall and end beyond the positive wall. For a hole along positive Y rotate by −90 degrees about X. Check that the cutter radius plus the side offset stays strictly below the outer radius, and inspect the thinner side. For inclined cuts allow extra axial space. Keep separate holes parallel and clear of each other and the end caps. A blind pocket or a notch through a cap needs another construction.
+Use `example hub` directly. A cylinder begins at local Z zero. Rotate the cutter about Y by 90 degrees for a bore along X. Start it beyond the negative X wall and end beyond the positive wall. For a hole along positive Y rotate by −90 degrees about X. Check that the cutter radius plus the side offset stays strictly below the outer radius, and inspect the thinner side. For inclined cuts allow extra axial space. Keep separate holes parallel and clear of each other and the end caps. A blind pocket or a notch through a cap needs another construction.
 
 ## Drill across a step
 
@@ -216,11 +216,11 @@ At zero shift the drill divides the step wall into two patches. The bore removes
 
 ## Two open channels
 
-In [flutes](../../../../examples/flutes.taper), a single outer plane parallel to both axes cuts both through channels. Along the normal to that plane, the larger circle must strictly contain the smaller interval. Keep stock below both tools. Avoid tangency, a third crossing and other faces cutting into the joint. An inclined feed within that plane is allowed. Inspect all four corners and the lower saddle in CAD and mesh. For a round hub with a cross hole, verify support before modeling the handle. Replacing the hub with a polygon changes the design.
+In `example flutes`, a single outer plane parallel to both axes cuts both through channels. Along the normal to that plane, the larger circle must strictly contain the smaller interval. Keep stock below both tools. Avoid tangency, a third crossing and other faces cutting into the joint. An inclined feed within that plane is allowed. Inspect all four corners and the lower saddle in CAD and mesh. For a round hub with a cross hole, verify support before modeling the handle. Replacing the hub with a polygon changes the design.
 
 ## Drill a gallery
 
-Start from `"$engine" example gallery`. Finish the planar stock, including lands and reliefs, before subtracting the cylinders. Use a through cutter longer than the full oblique section. For a blind bore keep the flat bottom fully inside the stock and clear of crossings. For a blind end use complete single-face openings. For a step, use through cutters on all the bores. Start with [service](../../../../examples/service.taper). The feed passes below the recess. The three outlets cut the ledge, cross the feed and leave through the base. Change `shift` to 6 mm and verify all three paths and the thin overhang. For closed galleries, keep a continuous band of material around the crossing. Keep the whole overlap away from an exposed rim. A step that reaches into the crossing, a blind breakout and coincident rims are outside this recipe.
+Start from `"$engine" example gallery`. Finish the planar stock, including lands and reliefs, before subtracting the cylinders. Use a through cutter longer than the full oblique section. For a blind bore keep the flat bottom fully inside the stock and clear of crossings. For a blind end use complete single-face openings. For a step, use through cutters on all the bores. Start with `example service`. The feed passes below the recess. The three outlets cut the ledge, cross the feed and leave through the base. Change `shift` to 6 mm and verify all three paths and the thin overhang. For closed galleries, keep a continuous band of material around the crossing. Keep the whole overlap away from an exposed rim. A step that reaches into the crossing, a blind breakout and coincident rims are outside this recipe.
 
 ```
 design Cross
@@ -237,7 +237,7 @@ Keep a partial crossing to a single pair. For several full branches on one galle
 
 ## Boxes and rectangular tools
 
-Read [edge-tray](../../../../examples/edge-tray.taper). Use `round(3mm)` for all twelve outside edges on a box, including spherical corners. Keep the whole footprint of each named tool inside the flat cap. For selective edges or cuts crossing rounds, choose `fillet(frontLeft,8mm)` instead. Repeat for individual local vertical edges. Use `fillet(vertical,3mm)` for all four, or `fillet(well.vertical,3mm)` for a rectangular pocket. Avoid overlapping selectors. Viewed from above with +Y up, front means −Y and left means −X. A named rectangular cutter or boss has its own local corners, e.g. `fillet(well.backRight,4mm)`. A tool corner follows the tool's XY bounds even when its two defining points are reversed.
+Read `example edge-tray`. Use `round(3mm)` for all twelve outside edges on a box, including spherical corners. Keep the whole footprint of each named tool inside the flat cap. For selective edges or cuts crossing rounds, choose `fillet(frontLeft,8mm)` instead. Repeat for individual local vertical edges. Use `fillet(vertical,3mm)` for all four, or `fillet(well.vertical,3mm)` for a rectangular pocket. Avoid overlapping selectors. Viewed from above with +Y up, front means −Y and left means −X. A named rectangular cutter or boss has its own local corners, e.g. `fillet(well.backRight,4mm)`. A tool corner follows the tool's XY bounds even when its two defining points are reversed.
 
 - The selected radius extends along the edge before intersections. A blind notch can leave a round below it. A through notch can split a round. This does not roll the newly exposed opening rim. For another parallel edge family, design the extrusion along local Z and rotate the finished group. That rotates its cuts too.
 - Use a plain box. Keep twice each selected radius at least 1 µm below both rectangle spans. No simultaneous all-edge round, plan bevel, hollow or row drill pattern. Named joins precede cuts. Extend through cutters slightly beyond both end faces. Keep real gaps and overlap at joins. A grazing cut, a disconnected result or a tool with no exposed wall can fail.
@@ -357,7 +357,7 @@ Check a low reflection across the shoulders of an unpainted shell. Place the wid
 
 
 
-- Turned feet, knobs and vessels use `revolve` with radius-height pairs. For a solid meridian, `revolve(solid,(9mm,0mm),(14mm,8mm),(9mm,16mm))` closes to the axis. For a bowl, return down the inner wall, leave a floor and close at the axis. See `examples/mug.taper` for a joined handle.
+- Turned feet, knobs and vessels use `revolve` with radius-height pairs. For a solid meridian, `revolve(solid,(9mm,0mm),(14mm,8mm),(9mm,16mm))` closes to the axis. For a bowl, return down the inner wall, leave a floor and close at the axis. See `example mug` for a joined handle.
 - Use `profile rim = [polar(20mm+cosTurn(1mm,8*i,96),i,96) for i in range(96)]` once, then `extrude(0mm,3mm,@rim)` or `cutPrism(0mm,3mm,@rim)`. A profile is a top-level list of (x,y) lengths, explicit or generated. `cosTurn(length,i,n)` and `sinTurn(length,i,n)` are signed projections at i/n turns. Sample the full loop once. Increase samples for lobes until highlights hold up. A chord setting cannot repair coarse authored vertices. Prefer true circles for plain bores.
 - When the closing face should be flat, leave the last section in a plane. A smooth ruled loft keeps the reflection level across that face. For straight walls, repeat the same profile at both ends of the straight run. Matching points keep highlights parallel right up to the shoulder. A shifted contour introduces a slope. The crease angle decides whether the shoulder shares its normal. For a crisp edge, set the angle below the turn into the last station. For a domed end, add smaller contours at increasing heights. Inspect the silhouette before adding triangles.
 - If reflections show stripes on an apparently smooth loft, inspect a section perpendicular to the stripes. Trace the depth and turning direction of successive samples. Small oscillations create real ridges even with smooth normals. Fit the intended outline first. For a symmetric casting, mirror a clean half once, omit duplicate seam points and keep station order across levels. Check with a grazing light at the same chord and crease. Preserve flutes when the reference actually shows them.
@@ -368,16 +368,16 @@ Check a low reflection across the shoulders of an unpainted shell. Place the wid
 - This winding uses a smooth cubic interpolant through 32 stations per turn. It follows the guide by approximate arc length. Use `helix` for an exact straight-axis helix. The turns share one body and two end caps. Leads or ferrules added as separate solids still need a connection check. Nearby parts can demand denser meshes. Check the exported winding first. For a clearance error, the interval numbers follow the winding, including its leads. Adjacent intervals point to a tight local bend. Distant intervals can indicate interference between turns. Preserve the observed turn count if more space or a phase change solves it.
 - Use `|> leads((-76mm,20mm,8mm),(76mm,20mm,8mm))` on the patch example to run the same wire out to both connectors. The terminal points are local positions. For a hanging lead or an angled socket use four points (start, start handle, end handle, end). Place the start handle along the exit from the first socket and the end handle along the exit from the other socket. Leave each a short distance from its terminal. The two handles only steer the curve. Check the clearance again at both ends. Inspect both exit directions from the side. If a lead curls back into the first turn, try a quarter-turn change in phase, move the first guide point or allow more slack. Check the cable separately from the connector bodies for intended overlap or clearance.
 - A loft or swept outline is normalized around its **area centroid**. On an asymmetric section, the midpoint of its bounding box can be several millimetres away. Use `inspect` to read `unit_outline` and `centers_mm`. Multiply each unit coordinate by the corresponding half span, then add its center, before seating a badge or a mating part. Prism profiles keep their original XY coordinates.
-- For changing oval sections, see `examples/profiles.taper`. Loft levels give full width, depth and absolute height. A returning sequence models a cavity. Put levels where slope changes. More angular samples cannot fix the wrong meridian.
+- For changing oval sections, see `example profiles`. Loft levels give full width, depth and absolute height. A returning sequence models a cavity. Put levels where slope changes. More angular samples cannot fix the wrong meridian.
 - For a spring around a round pin, measure the inside gap as path radius minus half the wire diameter minus pin radius. Allow for tilt over the entire pin. The adaptive assembly mesh can preserve separation while visibly narrowing a small gap. Use a chord well below half that gap for close-ups or clearance checks. Inspect the solids directly for fit.
 - A row of wires can look dense when only one copy sits near a sleeve. All copies of a shared wire use one mesh. Check every placement and the actual wire-to-sleeve gap before raising the resolution. Keep a deliberate contact or clearance visible in the model and verify it in section. For a finer metal rim beside wires, try a radial floor with an adaptive chord before forcing a high fixed count on the whole assembly.
 - For repeated small oval ribs, use a solid `route` and compare assembly sampling with the shared grid. Sparse assembly rings balance area by moving intermediate points slightly outward within the chord budget. Keep fit checks explicit. Inspect tight twists from the end and measure clearances on the shared grid or in CAD.
 - Use `rail` for round wire, `coil` for curved windings, `helix` for straight springs, and `route` with `oval`, `rectangle` or `outline` for guided sections. Cubic paths take 4, 7, 10… control points. Align incoming and outgoing handles for smooth joins. At a shared point B, the vectors B−A and C−B must point in exactly the same direction. For a tight curl, move the handle away from the endpoint along the intended tangent. Test the rail alone before repeating it. For a bent strip, orient the broad face across the bend. Use a guide along the width, a small second dimension and an optional narrower tip. For example, use `route((0mm,0mm,0mm),(28mm,0mm,0mm),(50mm,3mm,22mm),(50mm,6mm,50mm)) |> rectangle(120mm,6mm) |> guide(y) |> tip(72mm,5mm)`. Check the inside turn from both ends. When the section rolls or twists, the clearance check uses the full enclosing radius. If the bend fails, widen its radius or reorient the guide. Keep the guide axis clear of tangents. Check both ends with an asymmetric section before using twist. A core percentage controls the opening dimensions, so it does not imply a uniform wall thickness.
-- For holes and fixtures on curved walls, check `examples/drilled_lug.taper`, `examples/mug.taper` and the wall fields in `spec`. Confirm supported axes and section limits. Do not hide failed unions by stacking parts for a manufacturing deliverable.
+- For holes and fixtures on curved walls, check `example drilled_lug`, `example mug` and the wall fields in `spec`. Confirm supported axes and section limits. Do not hide failed unions by stacking parts for a manufacturing deliverable.
 
 ## Change the profile at each height
 
-Use the [diffuser](../../../../examples/diffuser.taper) to transition between different section shapes. Use literal XY positions in each profile. Avoid `centers` and `outline` on this form. The first point is the seam. Match counts to pair corners by index. For unequal counts the union of perimeter breakpoints preserves small flats. The shared grid is limited to 256 points and merged edges must be at least 1 µm. If it becomes crowded, author corresponding landmarks on each profile. Inspect `sections_mm` after edits.
+Use `example diffuser` to transition between different section shapes. Use literal XY positions in each profile. Avoid `centers` and `outline` on this form. The first point is the seam. Match counts to pair corners by index. For unequal counts the union of perimeter breakpoints preserves small flats. The shared grid is limited to 256 points and merged edges must be at least 1 µm. If it becomes crowded, author corresponding landmarks on each profile. Inspect `sections_mm` after edits.
 
 Keep each loop counterclockwise and visible from its area centroid. For a solid use 2–64 strictly increasing heights and 3–128 points per loop. The engine checks the entire span for folds. Add a real intermediate section for a changing shoulder. Use a tighter chord for a smooth twist between already correct sections. A chord setting never rounds the authored corners.
 
@@ -431,7 +431,7 @@ For straight pulls with a changing outline, start with ruled walls and inspect t
 
 If the bare face looks flat under a moving light, check the cross section first. Pitch tilts the entire section. Camber bends it. A broad strip needs points across its width to carry that bend. Adding more levels along the length cannot fix a flat cross section.
 
-Use `example impeller` for [a complete rotor](../../../../examples/impeller.taper). Join lists with `+` in one profile. Walk the lower edge forward and the upper edge back. Each list can use its own index or include a single point for a rolled lip. Keep the first point and the count on each side consistent at every level. Never repeat an endpoint at a join.
+Use `example impeller` for a complete rotor. Join lists with `+` in one profile. Walk the lower edge forward and the upper edge back. Each list can use its own index or include a single point for a rolled lip. Keep the first point and the count on each side consistent at every level. Never repeat an endpoint at a join.
 
 ```
 design Channel
@@ -459,7 +459,7 @@ When two arms of a casting meet, check the inside silhouette and a reflected lig
 
 ## Reuse and assembly
 
-Use `instances heads = Head(bore,fin) at ring(y,7)` for an evenly spaced pattern. Offset each member in the component definition. The local axis passes through the origin. Each copy has its own frame and a key from `i0` through `i6`. Wrap the collection in a group for one shared transform. Override one color by key. Changing the count changes spacing. Use explicit keyed sites for irregular placements. See [the dial and lens](../../../../examples/camera.taper) and [the crankcase](../../../../examples/radial.taper).
+Use `instances heads = Head(bore,fin) at ring(y,7)` for an evenly spaced pattern. Offset each member in the component definition. The local axis passes through the origin. Each copy has its own frame and a key from `i0` through `i6`. Wrap the collection in a group for one shared transform. Override one color by key. Changing the count changes spacing. Use explicit keyed sites for irregular placements. See the dial and lens (`example camera`) and the crankcase (`example radial`).
 
 For a drawer, slide or tailstock, collect the moving shell, feet, fasteners and pull in one group. Keep stationary rails outside. Apply one transform to the group. A rotation without `at` keeps the parent origin. Check both positions from the side. Compare named mesh positions to catch detached pieces and unintended motion.
 
@@ -471,16 +471,16 @@ part collar = revolve(mm,(12,0),(40,0),(40,50),(12,50))
   |> at(0mm,0mm,12mm)
 ```
 
-For small knobs and grips, keep the round below half the shortest edge. Start from one working instance before repeating it. In [synth](../../../../examples/synth.taper) the keybed uses a range and the controls use named locations so individual dials can be recolored.
+For small knobs and grips, keep the round below half the shortest edge. Start from one working instance before repeating it. In `example synth` the keybed uses a range and the controls use named locations so individual dials can be recolored.
 
-See `examples/beacons.taper` for keyed sites, group pivots and one color override. A component change affects every copy. For one unique shape, separate its key and instantiate a variant. Keep color variations as overrides. Define repeated parts in local space so translated copies share geometry. Add group rotation in X, Y, Z order. Check world positions with `inspect` after placement.
+See `example beacons` for keyed sites, group pivots and one color override. A component change affects every copy. For one unique shape, separate its key and instantiate a variant. Keep color variations as overrides. Define repeated parts in local space so translated copies share geometry. Add group rotation in X, Y, Z order. Check world positions with `inspect` after placement.
 
 
 ## Curved brackets
 
 For an angled or stepped casting, sketch the side outline once in XY. Use `extrude(...) |> round(r)` for tangent arcs at all vertical edges including inward corners. Add named holes and pockets in that frame, then rotate the finished part. The top and bottom rims stay sharp. This differs from the twelve-edge round on a box.
 
-Start from [the angled gusset](../../../../examples/gusset.taper) with `"$engine" example gusset`. Edit `blend` from 3 mm to 5 mm and check both shoulders and the pivot wall.
+Start from the angled gusset with `"$engine" example gusset`. Edit `blend` from 3 mm to 5 mm and check both shoulders and the pivot wall.
 
 At an angled corner the setback along each edge equals the radius times the tangent of half the change in direction. Leave at least 1 µm of straight edge between neighboring arcs and room around nearby folds. Reduce the radius or remove tiny jogs when the setback crowds another edge. Keep an intentional bevel when the image calls for a flat face. A rounded polygon cannot serve as an operand of `combine`.
 
@@ -496,7 +496,7 @@ label time = text("07:56",4mm,0.08mm) |> style(matrix) |> at(0mm,-5mm,0mm)
 
 For a small circular legend, allow space at the inside corners of the glyphs. When the radius has to stay fixed, reduce height or increase pitch slightly if there is enough arc. If the run exceeds one revolution, shorten the legend or reduce the overall size. For narrow analog numerals use `label mark = text("28.6°",3mm,0.08mm) |> style(dial) |> arc(24mm) |> at(0mm,0mm,2mm)`. Omit `arc` for a straight line. The condensed figures keep open counters. Pitch defaults to 0.72 × height and must exceed 0.60 × height. An arc puts the middle of the run at twelve o’clock, clockwise, on the radius through the letter centers. Each glyph stays rigid. Rotate a group about the center for another bearing. For evenly spaced ticks use a component at `ring(z,60)`. Keep cardinal numbers upright with separate straight labels if the reference does. Use the observed type, case and spacing. Check legibility at final size and from an oblique view. Give each marking real thickness and seat its base on the face. Never float it above a curve.
 
-The [indicator](../../../../examples/indicator.taper) uses a solid 5 × 7 panel face with lowercase and punctuation. Try `label time = text("06:45",7mm,0.25mm,6mm) |> style(panel)`. Physical openings stay open in STEP. The built-in 5 × 7 strokes touch across cells. Inspect at the target distance.
+The indicator (`example indicator`) uses a solid 5 × 7 panel face with lowercase and punctuation. Try `label time = text("06:45",7mm,0.25mm,6mm) |> style(panel)`. Physical openings stay open in STEP. The built-in 5 × 7 strokes touch across cells. Inspect at the target distance.
 
 For a distinct logo, use `glyph("e",@bowl,@eye)` on a label containing the exact lowercase e. Supply a simple counterclockwise outline, then zero to two counter profiles. All profiles use actual lengths relative to the character center. You can call a profile directly in any of these slots. For example, define `profile oval(a,b) = [(cosTurn(a,i,24),sinTurn(b,i,24)) for i in range(24)]` and use `glyph("O",@oval(2mm,3mm),@oval(1.3mm,2.3mm))` for a 6 mm letter. Keep counters inside the outline with a visible stroke on every side. Repeat `glyph("i",@dot)` after the stem to make its dot. Reuse profiles for repeated characters. On a curved band, orient separate groups tangent to the surface and adjust spacing by eye. Inspect left and right views to catch buried or floating letters.
 
@@ -519,7 +519,7 @@ The finish selects by the original color, then interpolates two sRGB stops in li
 
 ## Rolled ends and openings
 
-Inspect the [transport controls](../../../../examples/transport.taper). A single shell defines the opening, inside walls and floor. Look along the rim for a thin flat strip of reflected light and turn the part to check the depth of the recess.
+Inspect the transport controls (`example transport`). A single shell defines the opening, inside walls and floor. Look along the rim for a thin flat strip of reflected light and turn the part to check the depth of the recess.
 
 ```text
 part bezel = loft((96mm,41mm,2mm),(100mm,45mm,5mm),(100mm,45mm,14mm),
@@ -580,7 +580,7 @@ Check seam direction, height and continuity from a low side angle. A recessed sl
 Use the same camera for the reference and a clean preview with a plain background, visible margins and no floor or shadows. Crop the reference to just the object using pixel bounds (left, top, right, bottom). Pick a few unmistakable material and air locations. Coordinates for each probe are percentages of this crop from the top left. Run the optional helper with Python and Pillow.
 
 ```sh
-python3 .agents/skills/model-solids/scripts/landmarks.py photo.jpg render.png check.png --box 80 30 880 630 --solid 32 55 --gap 68 42 --detail 68 42 24
+python3 "$skill/scripts/landmarks.py" photo.jpg render.png check.png --box 80 30 880 630 --solid 32 55 --gap 68 42 --detail 68 42 24
 ```
 
 Use up to six `--detail X Y SPAN` crops. X and Y are percentages across and down the reference box. SPAN is the square width as a percentage of the longer side. Enlargements keep the original registration. Inspect the feature on both sides even when it falls outside the expected position.
@@ -618,7 +618,7 @@ part body = revolve(mm,(0,0),(31,0),(31,70),(28,70),(28,4),(0,4))
 
 The setback extends the footprint outward by 4 mm and follows the branch axis 4 mm toward the lip. A quadratic section meets both surfaces tangentially. Use it for a flowing shoulder. A dimensioned constant-radius fillet needs a different operation. Omit `blend` for a sharp shoulder. Increasing the smoothing angle cannot add this geometry.
 
-For a shoulder that crosses changes of slope, run `"$engine" example junction`. The full [junction example](../../../../examples/junction.taper) uses a parameter for the spacing of three holes.
+For a shoulder that crosses changes of slope, run `"$engine" example junction`. The example uses a parameter for the spacing of three holes.
 
 ~~~text
 part body = revolve(mm,(0,0),(37,0),(45,40),(45,50),(37,90),(31,90),(31,5),(0,5))
@@ -695,8 +695,8 @@ Use `scripts/register.py` for a single upright view. Mark four or more spread-ou
 ```
 
 ```sh
-python3 .agents/skills/model-solids/scripts/register.py first.json > camera.json
-python3 .agents/skills/model-solids/scripts/register.py revision.json --camera camera.json
+python3 "$skill/scripts/register.py" first.json > camera.json
+python3 "$skill/scripts/register.py" revision.json --camera camera.json
 ```
 
 For a photograph taken at a tilt, try the first fit again with `--fit-roll`. Use landmarks at several depths. Compare the RMS error on independent `check` points before choosing the camera. A better fit on the anchors alone can hide a misplaced feature. The optional last camera value is counterclockwise image rotation in degrees. Preserve the chosen JSON with `--camera` on revisions. Keep the model upright.
@@ -738,7 +738,7 @@ For a 5 mm radius projected to half height, use `profile socket = [(sinTurn(5mm,
 
 For a printed scale, sight along the baseline. Centering an entire flat legend on the tangent can leave both ends in the air. Shorten the span of each group or use `skin` on long strokes. When the parent is rotated or translated, compare the final world positions of both parts.
 
-Start with [a complete example](../../../../examples/grip.taper). At each level follow the actual curvature across the opening. Several adjacent edges can carry a single opening. A rounded rectangle begins at the left end of its bottom edge. Keep corner counts and seam positions aligned. For rounded profiles keep the radius and chord error the same across levels, or count the vertices. Reuse the same profile at multiple levels if the section is constant.
+Start with a complete example (`example grip`). At each level follow the actual curvature across the opening. Several adjacent edges can carry a single opening. A rounded rectangle begins at the left end of its bottom edge. Keep corner counts and seam positions aligned. For rounded profiles keep the radius and chord error the same across levels, or count the vertices. Reuse the same profile at multiple levels if the section is constant.
 
 ```
 profile grip = rounded(0mm,21mm,31mm,17mm,3mm,30um)
@@ -754,7 +754,7 @@ An optional final length rounds the **floor** of each convex tool. Leave it out 
 
 For a dimensional target on both arcs, split the error between the outline and the exported fillet. Start with half for each, measure the finished corner, then loosen one setting at a time. For a small round, changing just the outline is cheaper than refining the whole housing. The lip samples the original curved wall, so nearby mesh triangles can change out to the two rails. If a second part must fit the wall, check a section through its seat after cutting. Refining a cage changes the underlying surface. Apply the same cage to every part derived from it.
 
-For a flush [switch or inspection window](../../../../examples/inlay.taper), repeat the parent loft with `inlay(0deg,-7mm,@slot)`. A sharp pocket and its exact insert recover the original body. For a real seam, shrink a rounded outline by twice the clearance on both dimensions and once on the radius. Keep its center fixed. Raise just the front with a positive fourth argument, or set it back with a negative one. This is a translation along the cutter axis. The back stays flat on the specified floor. A raised insert with the same footprint as the pocket has zero side clearance.
+For a flush switch or inspection window (`example inlay`), repeat the parent loft with `inlay(0deg,-7mm,@slot)`. A sharp pocket and its exact insert recover the original body. For a real seam, shrink a rounded outline by twice the clearance on both dimensions and once on the radius. Keep its center fixed. Raise just the front with a positive fourth argument, or set it back with a negative one. This is a translation along the cutter axis. The back stays flat on the specified floor. A raised insert with the same footprint as the pocket has zero side clearance.
 
 For trim that bends around a crown, draw a single outline in the tool view. Both sides can cross several section edges and come back. Follow each side from bottom to top with increasing heights. Keep the ends within the host and check the floor against the thinnest section. Inspect the silhouette from both ends in wireframe. Extra short rows can be necessary near a ridge. Preserve the outer contour and compare the pocket and insert sections at the tightest bend before simplifying.
 
@@ -792,9 +792,9 @@ Start with the seam that runs the length of the product. Give neighboring parts 
 
 A freeform loft cannot take an arbitrary `cutPrism`. For a softly blended thumb pocket without a flat floor, keep a single loft. Mark the approach, rim, floor, rim and exit on the affected side of each loop. Above and below the pocket these points follow the uncut wall. Move only the interior points inward over the pocket height. Add a section at each end of the floor. Keep points on a printed face coplanar and inspect the lettering again. Compare straight spans and `fair(yes)` under a grazing light. Cage refinement moves points and can soften a crisp lip. Use the rail method below for a separate insert. An oblique cutter with a specified tool radius needs a different construction.
 
-For an integral handle or wings, open [the two-grip case](../../../../examples/yoke.taper). Begin each section at the inside bend. Continue around one tip and the back, then the other tip. The two bends must survive at every level, even where they become very shallow. Round with a cage only after matching these landmarks. The lower and upper parts share the same master and seam parameter. Move that seam to check the fit. View underneath for duplicate floors, then check the side for a crease. On a flat top, put real through cuts in a matching faceplate. Make its thickness equal to the seat depth. Leave enough room for the hardware below it.
+For an integral handle or wings, open the two-grip case (`example yoke`). Begin each section at the inside bend. Continue around one tip and the back, then the other tip. The two bends must survive at every level, even where they become very shallow. Round with a cage only after matching these landmarks. The lower and upper parts share the same master and seam parameter. Move that seam to check the fit. View underneath for duplicate floors, then check the side for a crease. On a flat top, put real through cuts in a matching faceplate. Make its thickness equal to the seat depth. Leave enough room for the hardware below it.
 
-Run `example paddle` or open [the working source](../../../../examples/paddle.taper). Pick local Z along the seam progression. Sketch complete counterclockwise loops, one per height. Start each at the same landmark. Shape both limits of the opening with corresponding points on every loop. Add a station where the control narrows. Keep neighboring edges even. An edge almost reduced to a point will pinch the highlight.
+Run `example paddle`. Pick local Z along the seam progression. Sketch complete counterclockwise loops, one per height. Start each at the same landmark. Shape both limits of the opening with corresponding points on every loop. Add a station where the control narrows. Keep neighboring edges even. An edge almost reduced to a point will pinch the highlight.
 
 1. Form a single master with named profiles and `fair(yes)`. Copy its **whole** level list and cage settings to every piece. Reusing only the nearby levels changes the end tangents. Share the names and height parameters so edits propagate.
 2. `slice(12mm,33mm)` keeps that portion in its original coordinates. Use adjacent intervals for the housing ends. A slice through a cubic keeps its exact tangent. Measure cage heights after relaxation. A deep concave return can use straight spans or matched fair loops with optional cage smoothing. Check the smoothed profile because the cage changes the fit. If separation fails, line up the seams and add a station.
@@ -805,7 +805,7 @@ A strip spans the retained height. Split the housing at both ends of a shorter r
 
 ## Fitted panels
 
-Open the [console](../../../../examples/panel.taper) or run the bundled `example panel`. Use this when you can draw the plan in XY and see the openings looking down Z. Group the whole mechanism before tilting. A loft still fits undercuts and changing widths better.
+Open the console (`example panel`) or run the bundled `example panel`. Use this when you can draw the plan in XY and see the openings looking down Z. Group the whole mechanism before tilting. A loft still fits undercuts and changing widths better.
 
 - Draw the real outline with `extrude`, optionally `round` the XY corners and cut the wells first. Use named `cutPrism` and `cutCylinder` operations. They may cross. Extend a tool past the nominal top. Dimensions describe the blank before lifting.
 - Add `skin((-30mm,@front),(0mm,@middle),(30mm,@rear))`. Each profile supplies 2 to 4 **(x, height offset)** Bézier poles. Use the same increasing, evenly spaced X values for every row. Use 2 to 4 increasing, evenly spaced Y values. Cover the entire part. Interior poles pull the surface toward them. A single elevated center pole in a 3 × 3 grid contributes a quarter of its height at center.
@@ -823,7 +823,7 @@ Measure a missing inlay twice with [the visibility check](delivery.md#check-visi
 For a seam line, stripe or raised stroke, trace its turns in the reference plane. Measure the face shown by the named GLB node. For example, use a plane centered on the front of a curved part.
 
 ```sh
-python3 .agents/skills/model-solids/scripts/fit_skin.py "$work/panel.glb" insert \
+python3 "$skill/scripts/fit_skin.py" "$work/panel.glb" insert \
   --origin 0 0 12 --view 0 0 --trace -4 0 0 1 4 0 --tolerance 0.08 --rise 0.1
 ```
 
@@ -832,7 +832,7 @@ Supply 2–9 **right, up** pairs in millimetres relative to the origin. The help
 Reuse the actual host surface when possible. A spline sheet’s controls and a Bézier panel’s poles can describe different surfaces even with similar numbers. For a small continuous patch, use the optional [fit helper](../scripts/fit_skin.py) with the assembly probe dependencies. This example uses the `panel` example exported at a 0.025 mm chord target.
 
 ```sh
-python3 .agents/skills/model-solids/scripts/fit_skin.py "$work/panel.glb" insert \
+python3 "$skill/scripts/fit_skin.py" "$work/panel.glb" insert \
   --origin 17.5 0 16.5 --view 0 90 --span 24 30 --tolerance 0.05
 ```
 
