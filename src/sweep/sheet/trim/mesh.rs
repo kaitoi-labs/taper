@@ -4,6 +4,7 @@ use super::*;
 use crate::mesh::{QUAD_COSINE, QUAD_WARP};
 use std::{array::from_fn, collections::BTreeMap};
 
+mod fine;
 mod strips;
 
 fn quad(f: &mut Vec<[u32; 3]>, [a, b, c, d]: [u32; 4]) {
@@ -358,6 +359,10 @@ impl Sheet {
             uv.push(p);
             (uv.len() - 1) as u32
         };
+        // Keep the ordinary mesh as both a fallback and a strict face budget.
+        let scale = strips::flat_scale(self);
+        let mut trial = scale.map(|scale| (scale, fine::Rows::default()));
+        let grid_len = uv.len();
         let mut extra = BTreeMap::new();
         let mut faces = vec![];
         let wall = |f: &mut Vec<_>, a: u32, b: u32| quad(f, [2 * b, 2 * a, 2 * a + 1, 2 * b + 1]);
@@ -375,6 +380,14 @@ impl Sheet {
             band.landmarks(&mut path);
             let depth = band.refine(&mut path, &point, tol)?;
             check(uv.len() + path.len() + depth.iter().sum::<usize>())?;
+            if let Some((scale, rows)) = &mut trial {
+                if !band.contour.is_empty()
+                    || depth.iter().any(|&n| n > 1)
+                    || !rows.add(band, &path, *scale, self.thickness, &uv[..grid_len])
+                {
+                    trial = None;
+                }
+            }
             let mut ring = Vec::new();
             let mut prev = 0;
             let mut split = vec![];
@@ -419,64 +432,84 @@ impl Sheet {
                 }
             }
         }
-        let connected = strips::connect(self, &extra, &mut uv, (nx + 1) as u32, &mut faces);
-        for y in 0..ny {
-            for x in 0..nx {
-                let center = mid([xs[x], ys[y]], [xs[x + 1], ys[y + 1]]);
-                if bands
-                    .iter()
-                    .any(|w| (0..2).all(|k| center[k] > w.lo[k] && center[k] < w.hi[k]))
-                {
-                    continue;
+        let fill =
+            |uv: &mut Vec<Uv>, extra: &BTreeMap<_, _>, faces: &mut Vec<[u32; 3]>, dense: bool| {
+                let connected =
+                    strips::connect(scale, ends, extra, uv, (nx + 1) as u32, faces, dense);
+                // The bowed frames need full rows along every subdivided side.
+                if dense && connected.len() != extra.len() {
+                    return None;
                 }
-                let [a, b, c, d] = [id(x, y), id(x + 1, y), id(x + 1, y + 1), id(x, y + 1)];
-                if y == 0 {
-                    wall(&mut faces, a, b)
-                }
-                if y + 1 == ny {
-                    wall(&mut faces, c, d)
-                }
-                if !g.closed && x == 0 {
-                    wall(&mut faces, d, a)
-                }
-                if !g.closed && x + 1 == nx {
-                    wall(&mut faces, b, c)
-                }
-                let edges = [(a, b), (b, c), (c, d), (d, a)];
-                if let Some(side) = edges.iter().position(|e| extra.contains_key(e)) {
-                    if connected.contains(&edges[side]) {
-                        continue;
-                    }
-                    let start = faces.len();
-                    let m = 2 * push(&mut uv, center);
-                    for (u, v) in edges {
-                        let mut i = 2 * u;
-                        for &j in extra.get(&(u, v)).into_iter().flatten().chain([&v]) {
-                            faces.extend([[m, i, 2 * j], [m + 1, 2 * j + 1, i + 1]]);
-                            i = 2 * j;
+                let mut plain = vec![];
+                for y in 0..ny {
+                    for x in 0..nx {
+                        let center = mid([xs[x], ys[y]], [xs[x + 1], ys[y + 1]]);
+                        if bands
+                            .iter()
+                            .any(|w| (0..2).all(|k| center[k] > w.lo[k] && center[k] < w.hi[k]))
+                        {
+                            continue;
+                        }
+                        let [a, b, c, d] = [id(x, y), id(x + 1, y), id(x + 1, y + 1), id(x, y + 1)];
+                        if y == 0 {
+                            wall(faces, a, b)
+                        }
+                        if y + 1 == ny {
+                            wall(faces, c, d)
+                        }
+                        if !g.closed && x == 0 {
+                            wall(faces, d, a)
+                        }
+                        if !g.closed && x + 1 == nx {
+                            wall(faces, b, c)
+                        }
+                        let edges = [(a, b), (b, c), (c, d), (d, a)];
+                        if let Some(side) = edges.iter().position(|e| extra.contains_key(e)) {
+                            if connected.contains(&edges[side]) {
+                                continue;
+                            }
+                            let start = faces.len();
+                            let m = 2 * push(uv, center);
+                            for (u, v) in edges {
+                                let mut i = 2 * u;
+                                for &j in extra.get(&(u, v)).into_iter().flatten().chain([&v]) {
+                                    faces.extend([[m, i, 2 * j], [m + 1, 2 * j + 1, i + 1]]);
+                                    i = 2 * j;
+                                }
+                            }
+                            // One split side, at least eight spokes. Each step has
+                            // one triangle outside and its reversed partner inside.
+                            let cuts = extra[&edges[side]].len();
+                            let fan = faces[start..].as_chunks_mut::<2>().0;
+                            if cuts >= 4 && fan.len() == cuts + 4 {
+                                redirect_corners(fan, side, |i| point(uv[i as usize / 2]), tol);
+                            }
+                        } else if dense {
+                            plain.push([a, b, c, d]);
+                        } else {
+                            skins(
+                                faces,
+                                if (x + y) % 2 == 0 {
+                                    [a, b, c, d]
+                                } else {
+                                    [b, c, d, a]
+                                },
+                            );
                         }
                     }
-                    // One split side, at least eight spokes. Each step has
-                    // one triangle outside and its reversed partner inside.
-                    let cuts = extra[&edges[side]].len();
-                    let fan = faces[start..].as_chunks_mut::<2>().0;
-                    if cuts >= 4 && fan.len() == cuts + 4 {
-                        redirect_corners(fan, side, |i| point(uv[i as usize / 2]), tol);
-                    }
-                } else {
-                    skins(
-                        &mut faces,
-                        if (x + y) % 2 == 0 {
-                            [a, b, c, d]
-                        } else {
-                            [b, c, d, a]
-                        },
-                    );
                 }
-            }
-        }
+                Some(plain)
+            };
+        let _ = fill(&mut uv, &extra, &mut faces, false);
         if faces.len() > MAX_TRIANGLES {
             return Err("sheet exceeds triangle budget".into());
+        }
+        if let Some((scale, mut rows)) = trial {
+            if let Some(rows) = fill(&mut rows.uv, &rows.cuts, &mut rows.faces, true)
+                .and_then(|cells| rows.finish(scale, faces.len(), cells))
+            {
+                return Ok(rows.mesh(point));
+            }
         }
         let mut m = Mesh {
             vertices: uv.into_iter().flat_map(point).collect(),

@@ -7,7 +7,7 @@ type Edge = (u32, u32);
 
 // On an orthogonal, uniformly spaced control net the parameter grid is
 // linear on both skins, so removing an interior point preserves the plane.
-fn flat_scale(sheet: &Sheet) -> Option<Uv> {
+pub(super) fn flat_scale(sheet: &Sheet) -> Option<Uv> {
     let g = sheet.grid;
     if g.closed || sheet.opening_count() < 2 {
         return None;
@@ -30,18 +30,20 @@ fn flat_scale(sheet: &Sheet) -> Option<Uv> {
 }
 
 pub(super) fn connect(
-    sheet: &Sheet,
+    scale: Option<Uv>,
+    limits: Uv,
     cuts: &BTreeMap<Edge, Vec<u32>>,
     uv: &mut Vec<Uv>,
     row: u32,
     faces: &mut Vec<[u32; 3]>,
+    dense: bool,
 ) -> BTreeSet<Edge> {
     let mut used = BTreeSet::new();
-    let Some(scale) = flat_scale(sheet) else {
+    let Some(scale) = scale else {
         return used;
     };
     let mut border = vec![];
-    let limits = [sheet.grid.spans() as f64, (sheet.grid.rows - 1) as f64];
+
     for (&(a, b), one) in cuts {
         let n = one.len() + 1;
         if n < 4 || used.contains(&(a, b)) {
@@ -81,10 +83,15 @@ pub(super) fn connect(
         if across == 0. || across == limits[1 - axis] {
             // Three or four intervals per half keep each new fan small.
             if matches!(n, 6 | 8) && (2.25..=9.).contains(&depth(a, d)) {
-                // On deep margins offset the centers by at least a
-                // quarter of the depth to avoid sharp corners at the ends.
-                let inset = 0.25 * (depth(a, d) / n as f64).max(1.);
-                border.push(([a, b, c, d], one, inset));
+                // On a deep margin, measure the inset relative to depth.
+                // A bowed frame needs more space at each end.
+                let tall = dense && depth(a, d) > n as f64;
+                let inset = if tall {
+                    0.3 * depth(a, d) / n as f64
+                } else {
+                    0.25 * (depth(a, d) / n as f64).max(1.)
+                };
+                border.push(([a, b, c, d], one, inset, tall));
             }
             continue;
         }
@@ -107,7 +114,16 @@ pub(super) fn connect(
         }
         let start = faces.len();
         let aligned = |i, j| (at(i) - at(j)).abs() * scale[axis] <= 1e-8 * pitch;
-        if bridge(faces, [a, b, c, d], one, two, seam, aligned) {
+        // Orient the diagonals consistently across both directions of the grid.
+        if bridge(
+            faces,
+            [a, b, c, d],
+            one,
+            two,
+            seam,
+            aligned,
+            dense && axis == 1,
+        ) {
             used.extend([(a, b), (c, d)]);
         } else {
             faces.truncate(start);
@@ -116,9 +132,18 @@ pub(super) fn connect(
     // Each flat gap saved at least one center. Spend at most that many
     // splitting large outer fans, leaving every boundary edge untouched.
     if border.len() <= used.len() / 2 {
-        for ([a, b, c, d], run, inset) in border {
-            let left = mid(uv[a as usize], uv[d as usize]);
-            let right = mid(uv[b as usize], uv[c as usize]);
+        for ([a, b, c, d], run, inset, tall) in border {
+            // Move the two centers slightly toward the rim on the long span.
+            let at_depth = |a: u32, d: u32| {
+                let (p, q) = (uv[a as usize], uv[d as usize]);
+                if tall {
+                    from_fn(|k| p[k] + 0.425 * (q[k] - p[k]))
+                } else {
+                    mid(p, q)
+                }
+            };
+            let left = at_depth(a, d);
+            let right = at_depth(b, c);
             let at = |t: f64| from_fn(|k| left[k] + t * (right[k] - left[k]));
             let l = uv.len() as u32;
             let r = l + 1;
@@ -151,6 +176,7 @@ fn bridge(
     two: &[u32],
     seam: Option<[u32; 2]>,
     aligned: impl Fn(u32, u32) -> bool,
+    reverse: bool,
 ) -> bool {
     let mut other = two.iter().rev().chain([&c]).peekable();
     let (mut l, mut r) = (a, d);
@@ -177,7 +203,7 @@ fn bridge(
         } else if let Some([_, j]) = seam.filter(|_| u == b) {
             step(faces, [v, j, u], [r, l], false);
         } else {
-            skins(faces, [l, u, v, r]);
+            skins(faces, if reverse { [u, v, r, l] } else { [l, u, v, r] });
         }
         (l, r) = (u, v);
     }
