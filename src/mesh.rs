@@ -11,6 +11,10 @@ use quality::check_segments;
 pub use quality::{chord_segments, Resolution};
 use std::{cmp::Ordering, f64::consts::TAU};
 
+// Conservative limits for treating adjacent triangles as one quad.
+pub(crate) const QUAD_WARP: f64 = 0.002;
+pub(crate) const QUAD_COSINE: f64 = 0.999;
+
 pub(crate) const MAX_TRIANGLES: usize = 1_000_000;
 
 #[derive(Default)]

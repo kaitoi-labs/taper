@@ -1,13 +1,12 @@
 //! Recover safe quad cells and write indexed OBJ faces.
 use super::*;
-
-const MAX_WARP: f64 = 0.002;
+use crate::mesh::{QUAD_COSINE, QUAD_WARP};
 
 // Mesh strips emit the two halves of a cell consecutively. Recover a
 // four-sided face only if both diagonals are safe. Preserve the original
 // diagonal as corners 0 and 2, including under a reflected placement.
 pub(super) fn cell(mesh: &Mesh, pair: &[[u32; 3]]) -> Option<[u32; 4]> {
-    join(mesh, pair, false, MAX_WARP)
+    join(mesh, pair, false, QUAD_WARP)
 }
 fn join(mesh: &Mesh, pair: &[[u32; 3]], panel: bool, warp: f64) -> Option<[u32; 4]> {
     let mut abc = pair[0];
@@ -38,7 +37,7 @@ fn join(mesh: &Mesh, pair: &[[u32; 3]], panel: bool, warp: f64) -> Option<[u32; 
                 for j in 0..4 {
                     let (u, v) = (e[j], e[(j + 1) % 4]);
                     let n = cross(u, v);
-                    if dot(n, normal) <= 0.999 * area * dot(n, n).sqrt()
+                    if dot(n, normal) <= QUAD_COSINE * area * dot(n, n).sqrt()
                         || dot(u, v).powi(2) > 0.93 * dot(u, u) * dot(v, v)
                     {
                         return None;
@@ -66,7 +65,7 @@ fn faces(m: &Mesh, panel: bool) -> impl Iterator<Item = [u32; 4]> + '_ {
     let mut remaining = m.faces.as_slice();
     std::iter::from_fn(move || {
         let &[a, b, c] = remaining.first()?;
-        let face = join(m, remaining, panel, MAX_WARP).unwrap_or([a, b, c, a]);
+        let face = join(m, remaining, panel, QUAD_WARP).unwrap_or([a, b, c, a]);
         remaining = &remaining[arity(face) - 2..];
         Some(face)
     })
@@ -77,12 +76,11 @@ fn faces(m: &Mesh, panel: bool) -> impl Iterator<Item = [u32; 4]> + '_ {
 fn sheet(mesh: &Mesh, sag: f64, mut emit: impl FnMut([u32; 4])) {
     type Pair = [[u32; 3]; 2];
     let merge = |p: &Pair, q: &Pair| {
-        let skin = |i: usize| join(mesh, &[p[i], q[i]], false, sag.min(MAX_WARP));
+        let skin = |i: usize| join(mesh, &[p[i], q[i]], false, sag.min(QUAD_WARP));
         Some([skin(0)?, skin(1)?])
     };
     let pairs = mesh.faces.as_chunks::<2>().0;
-    for mut fan in
-        pairs.chunk_by(|p, q| p[0][0] != p[1][0] && p[0][0] == q[0][0] && p[1][0] == q[1][0])
+    for fan in pairs.chunk_by(|p, q| p[0][0] != p[1][0] && p[0][0] == q[0][0] && p[1][0] == q[1][0])
     {
         let [a, b, c] = fan[0][0];
         if fan[0][1][..2] == [a, c] {
@@ -90,22 +88,38 @@ fn sheet(mesh: &Mesh, sag: f64, mut emit: impl FnMut([u32; 4])) {
             emit([a, b, c, fan[0][1][2]]);
             continue;
         }
-        // A closed fan also shares a spoke across the end of the run.
-        if fan.len() > 2 {
-            if let Some(cells) = merge(&fan[fan.len() - 1], &fan[0]) {
+        // The plane test starts on the first triangle. In a crowded
+        // fan try the other plane only for two otherwise unused triangles.
+        let n = fan.len();
+        let fit = |i: usize| {
+            let j = (i + 1) % n;
+            merge(&fan[i], &fan[j]).or_else(|| {
+                if n < 8
+                    || merge(&fan[(i + n - 1) % n], &fan[i]).is_some()
+                    || merge(&fan[j], &fan[(j + 1) % n]).is_some()
+                {
+                    return None;
+                }
+                merge(&fan[j], &fan[i])
+            })
+        };
+        let mut rest = 0..n;
+        if n > 2 {
+            if let Some(cells) = fit(n - 1) {
                 cells.into_iter().for_each(&mut emit);
-                fan = &fan[1..fan.len() - 1];
+                rest = 1..n - 1;
             }
         }
-        while let Some((pair, rest)) = fan.split_first() {
-            if let Some(cells) = rest.first().and_then(|next| merge(pair, next)) {
-                cells.into_iter().for_each(&mut emit);
-                fan = &rest[1..];
-            } else {
-                for &[u, v, w] in pair {
-                    emit([u, v, w, u]);
+        while let Some(i) = rest.next() {
+            if !rest.is_empty() {
+                if let Some(cells) = fit(i) {
+                    cells.into_iter().for_each(&mut emit);
+                    rest.next();
+                    continue;
                 }
-                fan = rest;
+            }
+            for [u, v, w] in fan[i] {
+                emit([u, v, w, u]);
             }
         }
     }
