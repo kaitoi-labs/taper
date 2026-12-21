@@ -37,7 +37,13 @@ fn reserve(size: u32, limit: u32) -> *mut u8 {
         v.as_mut_ptr()
     })
 }
-fn build(source: &[u8], chord: u32, layout: u32, view: u32) -> Result<output::Files> {
+fn build(
+    source: &[u8],
+    chord: u32,
+    layout: u32,
+    view: u32,
+    atlas: Option<u32>,
+) -> Result<output::Files> {
     if source.len() > 262144 {
         return Err("source exceeds 256 KiB".into());
     }
@@ -72,7 +78,11 @@ fn build(source: &[u8], chord: u32, layout: u32, view: u32) -> Result<output::Fi
             um,
         )
     };
-    let mut files = output::guest(&scene, q, mode, view, step_layout)?;
+    let mut target = output::Target::from(&scene);
+    if let Some(side) = atlas {
+        target = target.with_atlas(side as usize)?
+    }
+    let mut files = output::guest(target, q, mode, view, step_layout)?;
     files.insert(
         KEYS[0],
         format!("{} parts, {} µm chord target", scene.parts().len(), microns).into_bytes(),
@@ -81,7 +91,12 @@ fn build(source: &[u8], chord: u32, layout: u32, view: u32) -> Result<output::Fi
 }
 #[no_mangle]
 pub extern "C" fn run(chord_um: u32, layout: u32, view: u32) -> u32 {
-    execute(|s| build(s, chord_um, layout, view))
+    execute(|s| build(s, chord_um, layout, view, None))
+}
+
+#[no_mangle]
+pub extern "C" fn run_atlas(chord_um: u32, layout: u32, view: u32, size: u32) -> u32 {
+    execute(|s| build(s, chord_um, layout, view, Some(size)))
 }
 
 #[no_mangle]
