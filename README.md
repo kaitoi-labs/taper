@@ -36,6 +36,17 @@ taper skills install --global
 
 Start a new agent session to load the skills. For detailed models from photos, we recommend **GPT-6.3 Astra** with **at least High reasoning**. We used **Max** for the gallery. Ask your agent to compare each preview with the reference photo as it works.
 
+**Optional checks for photo and CAD work**
+
+The first command reports available tools. Run the second only if you want the extra checks. It downloads missing tools into an isolated environment for your account. Add `--vision` for a smaller photo-only setup.
+
+```sh
+taper doctor
+taper tools install
+```
+
+Modeling and exports work without Python. Both commands use Node.js 20.11 or newer. Blender is detected separately.
+
 ### Build the keyboard
 
 In an empty folder, save the keyboard script and export the model.

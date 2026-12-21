@@ -10,6 +10,8 @@ const { name, version, bin } = JSON.parse(await readFile(join(root, 'package.jso
 const [cmd, arg, dest, quality = 'auto', layout = 'assembly', view = 'iso', stepLayout = 'auto'] = process.argv.slice(2)
 const id = Object.keys(bin)[0]
 const help = `${name} ${version}
+  ${id} doctor [--json]
+  ${id} tools install [--vision]
   ${id} skill
   ${id} skills install [DIRECTORY|--global]
   ${id} spec [brief]
@@ -65,8 +67,12 @@ async function installSkills(target) {
 
 // Only replace byte-for-byte known versions. Preserve local instructions.
 const previousFiles = new Map([
-  ['USAGE.md', ['67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
-  ['SKILL.md', [
+  [join('references', 'delivery.md'), ['b3d292df462473dc536f8ef3670e4a22ec3e434c3ff0d96f605fc5e1ad0f8652']],
+  [join('references', 'shapes.md'), ['d5b4673e530bafd3b3468157eb8411e7972c950ff9129ba93bae9524c409bd1b']],
+  [join('scripts', 'report.mjs'), ['27c7caea115408d134aea65444c4a52e243045db55b61582d3cdbabb889834a8']],
+  [join('scripts', 'depth.py'), ['da0fd3fc6c449980effd0fe8b3bae01da0c6c3018c8a9b2b4b6909752870f7d9']],
+  ['USAGE.md', ['e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
+  ['SKILL.md', ['5b5924ba799a5fb466cb06d0d53ecbf501c0ff0e8b9196f5e11f13a587a253bb',
     '5a12d610a2d33b21f39622a42c6fd12b4683e4dfc5bd4ae6f934e79a06145c58',
     'ece9673844bda4b52c99a80b7ac188b8769f1b3f796714f43207d7bebf8129c2',
     '85b68f639df523f478c4a5f77a6859dba5c930c572ecda1ef2b616226fd3fa14'
@@ -81,8 +87,9 @@ async function checkInstalled(from, to, existing, updates) {
     const a = join(from, file), b = join(to, file)
     const local = await lstat(b).catch(error => {
       if (error.code !== 'ENOENT') throw conflict
-      // Older installations lack the report helper and gallery script/prompt pairs.
-      if (file === join('scripts', 'report.mjs')) return
+      // Add new bundled files without silently restoring arbitrary deleted files.
+      if ([join('scripts', 'report.mjs'), join('scripts', 'recover.py'), join('scripts', 'trace_mark.py'),
+        join('references', 'photo-fit.md'), join('examples', 'parting.' + id)].includes(file)) return
       const { dir, name, ext } = parse(file)
       if (dir !== 'examples' || !['.md', '.' + id].includes(ext)
         || !files.has(join(dir, name + (ext === '.md' ? '.' + id : '.md')))) throw conflict
@@ -107,7 +114,10 @@ async function checkInstalled(from, to, existing, updates) {
 try {
   if (cmd === undefined || cmd === '--help') console.log(help)
   else if (cmd === '--version') console.log(version)
-  else if (cmd === 'skill' && !arg) console.log(join(root, 'skills', 'model-solids', 'SKILL.md'))
+  else if (cmd === 'doctor' || cmd === 'tools') {
+    const { tools } = await import('./src/cli/tools.mjs')
+    await tools(id, process.argv.slice(2))
+  } else if (cmd === 'skill' && !arg) console.log(join(root, 'skills', 'model-solids', 'SKILL.md'))
   else if ((cmd === 'skills' || cmd === 'skill') && arg === 'install' && process.argv.length <= 5
     && (!dest?.startsWith('-') || dest === '--global')) await installSkills(dest)
   else if (cmd === 'spec' && (!arg || arg === 'brief') && !dest)

@@ -1,13 +1,15 @@
 //! Recover safe quad cells and write indexed OBJ faces.
 use super::*;
 
+const MAX_WARP: f64 = 0.002;
+
 // Mesh strips emit the two halves of a cell consecutively. Recover a
 // four-sided face only if both diagonals are safe. Preserve the original
 // diagonal as corners 0 and 2, including under a reflected placement.
 pub(super) fn cell(mesh: &Mesh, pair: &[[u32; 3]]) -> Option<[u32; 4]> {
-    join(mesh, pair, false)
+    join(mesh, pair, false, MAX_WARP)
 }
-fn join(mesh: &Mesh, pair: &[[u32; 3]], panel: bool) -> Option<[u32; 4]> {
+fn join(mesh: &Mesh, pair: &[[u32; 3]], panel: bool, warp: f64) -> Option<[u32; 4]> {
     let mut abc = pair[0];
     let next = *pair.get(1)?;
     for _ in 0..3 {
@@ -30,7 +32,7 @@ fn join(mesh: &Mesh, pair: &[[u32; 3]], panel: bool) -> Option<[u32; 4]> {
                 let area = dot(normal, normal).sqrt();
                 // A conservative 2 micrometre warp cap for readers that
                 // triangulate the other way. Reject folds and acute corners.
-                if area == 0. || dot(normal, sub(p[3], p[0])).abs() > 0.002 * area {
+                if area == 0. || dot(normal, sub(p[3], p[0])).abs() > warp * area {
                     return None;
                 }
                 for j in 0..4 {
@@ -64,10 +66,49 @@ fn faces(m: &Mesh, panel: bool) -> impl Iterator<Item = [u32; 4]> + '_ {
     let mut remaining = m.faces.as_slice();
     std::iter::from_fn(move || {
         let &[a, b, c] = remaining.first()?;
-        let face = join(m, remaining, panel).unwrap_or([a, b, c, a]);
+        let face = join(m, remaining, panel, MAX_WARP).unwrap_or([a, b, c, a]);
         remaining = &remaining[arity(face) - 2..];
         Some(face)
     })
+}
+// A trim transition emits one triangle on each skin per step. Stay
+// within a single fan and remove a spoke only if both sides can join.
+// Neighboring cells and the actual render triangles remain untouched.
+fn sheet(mesh: &Mesh, sag: f64, mut emit: impl FnMut([u32; 4])) {
+    type Pair = [[u32; 3]; 2];
+    let merge = |p: &Pair, q: &Pair| {
+        let skin = |i: usize| join(mesh, &[p[i], q[i]], false, sag.min(MAX_WARP));
+        Some([skin(0)?, skin(1)?])
+    };
+    let pairs = mesh.faces.as_chunks::<2>().0;
+    for mut fan in
+        pairs.chunk_by(|p, q| p[0][0] != p[1][0] && p[0][0] == q[0][0] && p[1][0] == q[1][0])
+    {
+        let [a, b, c] = fan[0][0];
+        if fan[0][1][..2] == [a, c] {
+            // The sheet sampler certifies both splits on regular cells.
+            emit([a, b, c, fan[0][1][2]]);
+            continue;
+        }
+        // A closed fan also shares a spoke across the end of the run.
+        if fan.len() > 2 {
+            if let Some(cells) = merge(&fan[fan.len() - 1], &fan[0]) {
+                cells.into_iter().for_each(&mut emit);
+                fan = &fan[1..fan.len() - 1];
+            }
+        }
+        while let Some((pair, rest)) = fan.split_first() {
+            if let Some(cells) = rest.first().and_then(|next| merge(pair, next)) {
+                cells.into_iter().for_each(&mut emit);
+                fan = &rest[1..];
+            } else {
+                for &[u, v, w] in pair {
+                    emit([u, v, w, u]);
+                }
+                fan = rest;
+            }
+        }
+    }
 }
 // Keep the structured grid first. Near cuts and curved outlines try
 // remaining neighbors in order of their worst corner quality. The
@@ -151,22 +192,9 @@ pub(super) fn obj(
         };
         if let Some(faces) = strips {
             faces[index].iter().copied().for_each(&mut emit)
-        } else if sag.is_some() && matches!(part.solid.as_ref(), crate::eval::Solid::Sheet(_)) {
-            // Unmodified sheet cells meet the chord bound for *both* splits.
-            // Retain their topology without inferring faces from angles.
-            for pair in m.faces.as_chunks::<2>().0 {
-                let [a, b, c] = pair[0];
-                if pair[1][..2] == [a, c] {
-                    emit([a, b, c, pair[1][2]]);
-                } else {
-                    // Local trim transitions pair opposite skins.
-                    for &[u, v, w] in pair {
-                        emit([u, v, w, u]);
-                    }
-                }
-            }
         } else {
             match (sag, part.solid.as_ref()) {
+                (Some(t), crate::eval::Solid::Sheet(_)) => sheet(m, t, emit),
                 (Some(t), crate::eval::Solid::Panel(p)) if p.bowl().is_none() => {
                     borders(m, p.cell_check(t), emit)
                 }
