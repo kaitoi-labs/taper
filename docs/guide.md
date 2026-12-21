@@ -283,6 +283,17 @@ cargo run --quiet --release -- deliver examples/beacons.taper "$out/lens" --part
 
 Use an exact name from `inspect` for `--part`. The part keeps its assembly placement. Fit checks can still involve other parts. Touching parts in a combined STL or OBJ can share edges after import if the receiving tool welds coincident vertices. For separate printable pieces, deliver each part to its own directory and check it individually.
 
+**Automatic UVs for painting or baking.** Add `--atlas 2048` to a native OBJ or GLB export or to `deliver`. The size sets the spacing on a square texture sheet. Use a power of two from 256 to 16384. This writes coordinates only. Supply the image in your texturing tool.
+
+```sh
+cargo run --quiet --release -- export "$mount" "$out/paint.obj" --atlas 2048
+cargo run --quiet --release -- deliver "$mount" "$out/paint" --atlas 2048
+```
+
+OBJ keeps the original faces and adds per-corner texture indices. GLB uses `TEXCOORD_0` for the atlas unless a material already uses a texture. In that case choose `TEXCOORD_1` for the whole assembly. Every instance gets separate space. This can increase file size. STEP and STL stay unchanged. In Rust, pass `Target::from(scene).with_atlas(2048)?` to the encoder.
+
+The packer leaves four pixels around each island at the chosen resolution. Extend paint into the margin before generating mipmaps. Check small features with a numbered grid. If the islands do not fit, increase the size or export one part. An edit can repack the sheet, so check the UVs before reusing a painted texture.
+
 - `--chord` selects a sampling resolution on supported shapes. Check actual surface error separately. `--segments` sets a fixed count from 12 to 512 in multiples of four. Use one option at a time.
 - For a drilled plate the largest round bore sets the required angular grid. Hex sockets keep six sides. Declared fits can increase the grid. The exporter also checks the final rounding allowance.
 - Automatic display sampling supports a freeform `joinPath` handle. Use `--segments` to refine it manually. Explicit chord lengths remain unsupported for this handle.

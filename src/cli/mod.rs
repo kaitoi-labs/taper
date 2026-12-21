@@ -22,7 +22,7 @@ fn run() -> Result<()> {
             return Ok(());
         }
         "" | "-h" | "--help" => {
-            println!("{NAME} {VERSION}\n  {NAME} doctor [--json]  Check optional agent tools with Node.js 20.11+\n  {NAME} tools install [--vision]\n  {NAME} example [SLUG [DIRECTORY]]   List examples, print one, or create SLUG.{NAME} without overwriting\n  {NAME} spec [brief|checks]\n  {NAME} seats INPUT [--set field=value ...]  Print candidate clearance checks for aligned circular seats\n  {NAME} check INPUT [--checks RULES] [--set field=value ...] [--against BASE] [--expect kind=path ...]\n    Compare all part changes and group frames. Without --against, --set compares to the original input.\n    Kinds are added, removed, reshaped, moved, recolored, reparented and group.\n    For export and deliver, use --against BASE with optional --expect kind=path entries to check the full design before writing.\n  {NAME} inspect INPUT [--set field=value ...]\n  {NAME} export INPUT OUTPUT.step|.glb|.stl|.obj [--step-layout auto|separate|grouped] [--flush sync|buffered] [--checks RULES] [--part PATH] [--set field=value ...] [--segments N | --chord 0.02mm [--min-radial N]] [--layout shared|rings|compact|assembly|lightweight|loops|seams (last two OBJ only)]\n    --layout rings retains more circles on drilled walls. Lightweight uses assembly sampling with fewer wire faces where possible. Check patterned finishes before delivery. Compact simplifies wall and planar divisions. With --chord it also balances wire sections, whose corners can extend outside the nominal circle. Shared is the default. Loops adds support rings on long closed quad strips in OBJ. Seams adds strips along sharp edges. For edits, select adjacent support vertices too.\n    --chord auto selects a display target and defaults to assembly layout. Explicit --chord sets STL, GLB and OBJ resolution from stock radius or half the shell width. Arc handles also account for bend and tube size. Sweeps adapt both the angle and the height spacing. OBJ exports mixed quads and triangles in millimetres. It is not a total error bound.\n  {NAME} deliver INPUT NEW_FOLDER [--step-layout auto|separate|grouped] [--flush sync|buffered] [--checks RULES] [--part PATH] [--set field=value ...] [--segments N | --chord 0.02mm [--min-radial N]] [--layout shared|rings|compact|assembly|lightweight]\n  {NAME} save INPUT OUTPUT.{NAME} [--set field=value ...]\n  {NAME} preview INPUT OUT.ppm [--part PATH] [--chord LENGTH | --segments N] [--layout compact|assembly|lightweight|shared|rings]\n    --part uses one exact part name from inspect. Placement and assembly fits are preserved.\n  {NAME} init INPUT FOLDER\n  {NAME} edit FOLDER --base N --set field=value\n  {NAME} undo FOLDER --base N\n  {NAME} upgrade FOLDER --base N\n  {NAME} verify FOLDER\n  {NAME} audit FOLDER\n    Verify requires exact replay. Audit reports archive integrity and replay separately. Upgrade saves a new revision with the current generator.");
+            println!("{NAME} {VERSION}\n  {NAME} doctor [--json]  Check optional agent tools with Node.js 20.11+\n  {NAME} tools install [--vision]\n  {NAME} example [SLUG [DIRECTORY]]   List examples, print one, or create SLUG.{NAME} without overwriting\n  {NAME} spec [brief|checks]\n  {NAME} seats INPUT [--set field=value ...]  Print candidate clearance checks for aligned circular seats\n  {NAME} check INPUT [--checks RULES] [--set field=value ...] [--against BASE] [--expect kind=path ...]\n    Compare all part changes and group frames. Without --against, --set compares to the original input.\n    Kinds are added, removed, reshaped, moved, recolored, reparented and group.\n    For export and deliver, use --against BASE with optional --expect kind=path entries to check the full design before writing.\n  {NAME} inspect INPUT [--set field=value ...]\n  {NAME} export INPUT OUTPUT.step|.glb|.stl|.obj [--atlas SIZE] [--step-layout auto|separate|grouped] [--flush sync|buffered] [--checks RULES] [--part PATH] [--set field=value ...] [--segments N | --chord 0.02mm [--min-radial N]] [--layout shared|rings|compact|assembly|lightweight|loops|seams (last two OBJ only)]\n    --atlas packs UVs for OBJ or GLB, including the GLB from deliver. SIZE is a power of two from 256 to 16384.\n    --layout rings retains more circles on drilled walls. Lightweight uses assembly sampling with fewer wire faces where possible. Check patterned finishes before delivery. Compact simplifies wall and planar divisions. With --chord it also balances wire sections, whose corners can extend outside the nominal circle. Shared is the default. Loops adds support rings on long closed quad strips in OBJ. Seams adds strips along sharp edges. For edits, select adjacent support vertices too.\n    --chord auto selects a display target and defaults to assembly layout. Explicit --chord sets STL, GLB and OBJ resolution from stock radius or half the shell width. Arc handles also account for bend and tube size. Sweeps adapt both the angle and the height spacing. OBJ exports mixed quads and triangles in millimetres. It is not a total error bound.\n  {NAME} deliver INPUT NEW_FOLDER [--atlas SIZE] [--step-layout auto|separate|grouped] [--flush sync|buffered] [--checks RULES] [--part PATH] [--set field=value ...] [--segments N | --chord 0.02mm [--min-radial N]] [--layout shared|rings|compact|assembly|lightweight]\n  {NAME} save INPUT OUTPUT.{NAME} [--set field=value ...]\n  {NAME} preview INPUT OUT.ppm [--part PATH] [--chord LENGTH | --segments N] [--layout compact|assembly|lightweight|shared|rings]\n    --part uses one exact part name from inspect. Placement and assembly fits are preserved.\n  {NAME} init INPUT FOLDER\n  {NAME} edit FOLDER --base N --set field=value\n  {NAME} undo FOLDER --base N\n  {NAME} upgrade FOLDER --base N\n  {NAME} verify FOLDER\n  {NAME} audit FOLDER\n    Verify requires exact replay. Audit reports archive integrity and replay separately. Upgrade saves a new revision with the current generator.");
             return Ok(());
         }
         "doctor" | "tools" => {
@@ -78,12 +78,16 @@ fn run() -> Result<()> {
     let mut minimum = None;
     let mut flush = None;
     let mut layout = None;
+    let mut atlas = None;
     let mut step_layout = None;
     let mut part = None;
     let compares = matches!(cmd.as_str(), "check" | "export" | "deliver");
     while let Some(k) = args.next() {
         let v = args.next().ok_or("missing option value")?;
         match k.as_str() {
+            "--atlas" if matches!(cmd.as_str(),"export"|"deliver") && atlas.is_none() => {
+                atlas=Some(v.parse::<usize>().map_err(|_|"invalid atlas size")?);
+            }
             "--step-layout" if matches!(cmd.as_str(),"export"|"deliver") && step_layout.is_none() => {
                 step_layout=Some(match v.as_str(){
                   "auto"=>StepLayout::Auto, "separate"=>StepLayout::Separate, "grouped"=>StepLayout::Grouped, _=> return Err("choose auto, separate or grouped for --step-layout".into())
@@ -337,10 +341,16 @@ fn run() -> Result<()> {
         }
         fixed.into()
     };
-    let selection = match &part {
+    let mut selection = match &part {
         Some(name) => output::Target::part(scene, name)?,
         None => scene.into(),
     };
+    if let Some(side) = atlas {
+        if cmd != "deliver" && !matches!(ext.as_str(), "glb" | "obj") {
+            return Err("--atlas requires GLB or OBJ".into());
+        }
+        selection = selection.with_atlas(side)?;
+    }
     if cmd == "deliver" {
         return store::deliver_with_options(
             selection,

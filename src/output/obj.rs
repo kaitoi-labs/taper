@@ -1,6 +1,7 @@
 //! Recover safe quad cells and write indexed OBJ faces.
 use super::*;
 use crate::mesh::{QUAD_COSINE, QUAD_WARP};
+use std::collections::HashMap;
 
 // Mesh strips emit the two halves of a cell consecutively. Recover a
 // four-sided face only if both diagonals are safe. Preserve the original
@@ -181,29 +182,11 @@ pub(super) fn obj(
     batch: &Batch,
     strips: Option<&[ObjFaces]>,
     sag: Option<f64>,
+    size: Option<usize>,
 ) -> Result<Vec<u8>> {
     use std::fmt::Write;
-    let mut out = String::from("# Units mm, Z up\n");
-    writeln!(out, "# {}", Producer::default().credit()).unwrap();
-    let mut start = 1;
-    for (part, &index) in scene.parts().iter().zip(&batch.indices) {
+    let visit = |index: usize, part: &Instance, mut emit: &mut dyn FnMut([u32; 4])| {
         let m = &batch.shapes[index];
-        writeln!(out, "o {}", part.path).unwrap();
-        for &v in &m.vertices {
-            let [x, y, z] = placed(part, v);
-            writeln!(out, "v {x} {y} {z}").unwrap();
-        }
-        let mut emit = |mut points: [u32; 4]| {
-            let n = arity(points);
-            if part.frame.reflected {
-                points[1..n].reverse()
-            }
-            out.push('f');
-            for id in &points[..n] {
-                write!(out, " {}", start + id).unwrap()
-            }
-            out.push('\n');
-        };
         if let Some(faces) = strips {
             faces[index].iter().copied().for_each(&mut emit)
         } else {
@@ -215,6 +198,67 @@ pub(super) fn obj(
                 _ => polygons(m).for_each(emit),
             }
         }
+    };
+    let atlas = if let Some(side) = size {
+        let mut charts: Vec<_> = (0..batch.shapes.len()).map(|_| None).collect();
+        let mut cells = vec![];
+        for (part, &id) in scene.parts().iter().zip(&batch.indices) {
+            if charts[id].is_none() {
+                cells.clear();
+                visit(id, part, &mut |q| cells.push(q));
+                charts[id] = Some(atlas::Charts::new(&batch.shapes[id], &cells)?);
+            }
+        }
+        let shapes = charts
+            .into_iter()
+            .collect::<Option<Vec<_>>>()
+            .ok_or("missing mesh for UV atlas")?;
+        Some(atlas::pack(&shapes, &batch.indices, side, scene, false)?)
+    } else {
+        None
+    };
+    let mut next = 1;
+
+    let mut out = String::from("# Units mm, Z up\n");
+    writeln!(out, "# {}", Producer::default().credit()).unwrap();
+    let mut start = 1;
+    for (i, (part, &index)) in scene.parts().iter().zip(&batch.indices).enumerate() {
+        let m = &batch.shapes[index];
+        writeln!(out, "o {}", part.path).unwrap();
+        for &v in &m.vertices {
+            let [x, y, z] = placed(part, v);
+            writeln!(out, "v {x} {y} {z}").unwrap();
+        }
+
+        let mut ids = HashMap::new();
+        let mut face = 0;
+        visit(index, part, &mut |points| {
+            let n = arity(points);
+            let mut indices = [0; 4];
+            if let Some(uv) = &atlas {
+                for (j, [u, v]) in uv[i][face][..n].iter().copied().enumerate() {
+                    indices[j] = *ids.entry((u.to_bits(), v.to_bits())).or_insert_with(|| {
+                        writeln!(out, "vt {u} {v}").unwrap();
+                        next += 1;
+                        next - 1
+                    });
+                }
+            }
+            face += 1;
+            out.push('f');
+            for j in 0..n {
+                let k = if part.frame.reflected && j > 0 {
+                    n - j
+                } else {
+                    j
+                };
+                write!(out, " {}", start + points[k]).unwrap();
+                if atlas.is_some() {
+                    write!(out, "/{}", indices[k]).unwrap()
+                }
+            }
+            out.push('\n')
+        });
         start += m.vertices.len() as u32;
     }
     Ok(out.into_bytes())
