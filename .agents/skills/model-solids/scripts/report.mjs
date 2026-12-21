@@ -8,7 +8,7 @@ import { deflateSync } from 'node:zlib'
 
 const usage = `node scripts/report.mjs start NEW_FOLDER --title NAME [--photo IMAGE] [--model MODEL] [--prompt TEXT] [--portrait]
 node scripts/report.mjs update FOLDER --preview PPM --script SOURCE [--capture IMAGE --note TEXT] [--glb FILE --step FILE]
-node scripts/report.mjs finish FOLDER [--cycles IMAGE] [--obj FILE --wire IMAGE] [--cad IMAGE] [--summary TEXT]
+node scripts/report.mjs finish FOLDER [--cycles IMAGE] [--obj FILE --wire IMAGE] [--cad IMAGE] [--summary TEXT] [--checks TEXT]
 
 A new --preview starts a revision. Supply its files then or later. Use --elapsed
 for recorded seconds, otherwise the clock starts when the report is created.
@@ -74,7 +74,7 @@ function image(dir, file, report) {
 }
 
 function main() {
-  const text = ['title','model','prompt','summary','wire-label','cad-label']
+  const text = ['title','model','prompt','summary','checks','wire-label','cad-label']
   const files = ['script','glb','step','obj','stl']
   const views = ['photo','preview','wire','cad','cycles']
   const fields = [...text, ...files, ...views, 'capture', 'note', 'elapsed']
@@ -109,7 +109,7 @@ function main() {
   if (values.portrait) report.portrait = true
   if (values.preview) {
     report.files = {}
-    for (const key of ['cycles','cad','wire','source','wire_label','cad_label']) delete report[key]
+    for (const key of ['cycles','cad','wire','source','wire_label','cad_label','checks']) delete report[key]
   }
   for (const key of text) if (values[key]) report[key.replace('-', '_')] = values[key]
   for (const key of views) {
@@ -191,7 +191,7 @@ dialog button{min-width:34px;font-size:20px}dialog p{max-width:70ch;flex:1;min-w
 <path d="M158 116 250 63 341 115 250 129 213 151 213 176Z M155.5 121 213 193 250 215 272 202 247.5 279.5 155.5 226.5Z M265 138 344.5 120 344.5 226.5 253.5 279.5 287 193 287 151Z"/>
 </svg>Build report</small><small id="model"></small><div class="tools" role="status"><small id="status">Opening</small><time id="clock"></time></div></header>
 <section><div class="row"><h1 id="title">Model</h1><a id="jump" href="#script" hidden>View script ↓</a></div>
-<p id="prompt"></p><div id="views"></div><nav id="downloads" aria-label="Model files"></nav><p id="summary"></p></section>
+<p id="prompt"></p><div id="views"></div><nav id="downloads" aria-label="Model files"></nav><p id="summary"></p><p id="checks" hidden></p></section>
 <section id="history" hidden><div class="row"><h2>Build history</h2><div class="tools"><small id="total"></small>
 <button id="back" aria-label="Earlier captures">←</button><button id="next" aria-label="Later captures">→</button></div></div><div id="trail"></div></section>
 <section id="script" hidden><div class="row"><h2 id="sourceName">Script</h2><div class="tools"><small id="lines"></small><button id="expand">Expand</button><button id="copy">Copy script</button></div></div>
@@ -299,6 +299,8 @@ function showBuild(d) {
   set('title',d.title); set('model',d.model); set('prompt',d.prompt ? '“' + d.prompt + '”' : '');
   set('status',d.done ? 'Complete' : 'In progress');
   set('clock',stamp(d.elapsed));
+  $('checks').hidden = !d.checks;
+  set('checks',d.checks && 'Checks · ' + d.checks);
   set('summary',d.summary || (!d.done && d.shots.at(-1)?.note));
   const brand = d.brand ? d.brand + ' ' : '';
   set('by', (brand || 'Model ') + '· Build report');

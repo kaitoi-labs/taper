@@ -5,6 +5,13 @@ description: Author, revise, optimize and verify parametric solid scripts, parts
 
 # Model parametric solids
 
+## Check the available tools
+
+For photo builds, detailed assemblies or fit checks, run the modeling CLI with `doctor --json` once before choosing helpers. The CLI can be local, global or a native build. Use the reported `python` path (quoted) for helper commands, including examples that say `python3`. Standard builds, previews and exports need no Python.
+
+- If a needed check is missing and downloads are allowed, run the same CLI with `tools install --vision` for photo landmarks and mark tracing, or `tools install` for assembly and STEP checks too. Recheck once. Use the isolated environment. Never install into the system or the user's project.
+- If setup is blocked, the command is missing or a helper fails, continue with the built-in tools. Compare same-scale crops by eye, count features, check clearances from a second angle and explain what remains unverified. Skip irrelevant setup. Do not require Blender for modeling.
+
 ## Match the reference as you work
 
 For photo builds, inspect the original and the **current export side by side** at the same angle, framing and scale. Do this after the first recognizable shape, after each significant revision and before delivery. Keep the camera fixed between revisions.
@@ -22,6 +29,8 @@ For multi-step builds, share one local report link early and update it as you wo
 1. Run `node scripts/report.mjs start REPORT --title "…" --photo PHOTO` and link `REPORT/index.html`. Omit missing inputs. Include `--model` only when known. Use `--portrait` for tall objects.
 2. Show a draft inline as soon as the shape is recognizable and again after meaningful changes. Save separate captures. Run `node scripts/report.mjs update REPORT --preview preview.ppm --script SOURCE --capture VIEW --note "…"` at each checkpoint. The native preview can be the capture. Say what changed, what the comparison showed and what needs fixing. Keep going unless the user requested a pause.
 3. Update with the final native preview and `--script SOURCE --glb GLB --step STEP` **before** starting [Blender](references/preview.md). If available, render the unchanged GLB with Cycles. Run `node scripts/report.mjs finish REPORT` with `--cycles PNG` only on success. Otherwise keep the native preview. Include `--obj OBJ --wire PNG` for a real OBJ wireframe and `--cad PNG` for actual STEP edges when available. Note limitations in `--summary`.
+
+On the final report update or finish, pass `--checks "…"` with the checks actually performed and any important omissions. For example, `--checks "Matched front and side previews by eye. STEP interference unverified."` An available helper alone is no evidence that a check passed. Leave out local paths and machine details.
 
 Use the same revision throughout the final views. Share the source, GLB and STEP directly for preview along with the report and reference comparison. If the helper cannot run, still share the images and files. Never wait on a render to show progress.
 
@@ -64,13 +73,11 @@ For profiles, glass, moving controls, folds, handles and markings see [construct
 Work from the checkout containing this skill and Cargo.toml. If installed elsewhere, locate the user's checkout first. Use the current binary's specification for the syntax. Derive the executable from the manifest. Give new scripts the full package name as their file extension. Keep existing filenames when editing. Store authored scripts with the user's project and previews in a fresh directory.
 
 ```sh
-# Python 3.11 or newer is required for these helper commands.
-py=python3.11
-"$py" -V
 test -f Cargo.lock || cargo generate-lockfile
 cargo build --release --locked
-ext="$("$py" -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["name"])')"
+ext="$(sed -n 's/^name = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
 engine="target/release/$ext"
+# For optional Python checks, set py to the interpreter reported by doctor.
 "$engine" spec brief
 "$engine" example
 work="$(mktemp -d)"
