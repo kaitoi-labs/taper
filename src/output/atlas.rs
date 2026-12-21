@@ -9,12 +9,14 @@ type Uv = [f64; 2];
 type Polygon = [u32; 4];
 pub(super) type Corners = [[f32; 2]; 4];
 
+#[derive(Clone)]
 struct Island {
     faces: Vec<usize>,
     size: Uv,
 }
 
 pub(super) struct Charts {
+    original: Option<Box<Self>>,
     faces: Vec<[Uv; 4]>,
     islands: Vec<Island>,
 }
@@ -67,44 +69,33 @@ impl Charts {
         let mut out = Self {
             faces: vec![[[0.; 2]; 4]; cells.len()],
             islands: vec![],
+            original: None,
         };
-        // Start at hard edges. If a patch folds or stretches too far,
-        // partition it by dominant normal and try the connected pieces.
-        let mut pending = vec![true; cells.len()];
-        for split in [false, true] {
-            let mut retry = vec![false; cells.len()];
-            for seed in 0..cells.len() {
-                if !pending[seed] {
-                    continue;
-                }
-                pending[seed] = false;
-                let mut patch = vec![seed];
-                let mut pos = 0;
-                while pos < patch.len() {
-                    let i = patch[pos];
-                    pos += 1;
-                    for j in surface.adjacent[i] {
-                        if j == usize::MAX || !pending[j] {
-                            continue;
-                        }
-                        let (a, b) = (surface.normals[i], surface.normals[j]);
-                        if dot(a, b) > 0.66 && (!split || axis(a) == axis(b)) {
-                            pending[j] = false;
-                            patch.push(j);
-                        }
-                    }
-                }
-                if !surface.project(&patch, &mut out) {
-                    if split {
-                        surface.divide(&patch, &mut out)?
-                    } else {
-                        for &i in &patch {
-                            retry[i] = true
-                        }
-                    }
+        surface.partition(&mut out, vec![true; cells.len()])?;
+        // Keep simple solids on their original charts. A trial is useful
+        // only when there are small patches to reconnect.
+        if out.islands.len() > 6 && out.islands.iter().any(|s| s.faces.len() <= 64) {
+            let mut joined = Self {
+                faces: vec![[[0.; 2]; 4]; cells.len()],
+                islands: vec![],
+                original: None,
+            };
+            if out.islands.len() >= 12 {
+                let mut pending = vec![true; cells.len()];
+                surface.bands(&mut joined, &mut pending);
+                if !joined.islands.is_empty() && surface.partition(&mut joined, pending).is_err() {
+                    return Ok(out);
                 }
             }
-            pending = retry;
+            if joined.islands.is_empty() {
+                joined.faces.clone_from(&out.faces);
+                joined.islands.clone_from(&out.islands);
+            }
+            surface.stitch(&mut joined);
+            if joined.islands.len() < out.islands.len() {
+                joined.original = Some(Box::new(out));
+                return Ok(joined);
+            }
         }
         Ok(out)
     }
@@ -150,16 +141,10 @@ impl Surface<'_> {
         false
     }
 
-    // Cut a closed band along its back. Straight extrusions use the actual
-    // distances between rim samples, even when the section is elliptical.
-    fn wrap(&self, patch: &[usize], z: usize, out: &mut Charts) -> bool {
-        if patch.iter().any(|&i| self.normals[i][z].abs() > 0.93) {
-            return false;
-        }
-        let (x, y) = ((z + 1) % 3, (z + 2) % 3);
+    fn center(&self, faces: impl Iterator<Item = usize>) -> Point {
         let mut lo = [f64::INFINITY; 3];
         let mut hi = [f64::NEG_INFINITY; 3];
-        for &i in patch {
+        for i in faces {
             for p in self.points(i) {
                 for j in 0..3 {
                     lo[j] = lo[j].min(p[j]);
@@ -167,7 +152,17 @@ impl Surface<'_> {
                 }
             }
         }
-        let center = from_fn(|j| (lo[j] + hi[j]) * 0.5);
+        from_fn(|j| (lo[j] + hi[j]) * 0.5)
+    }
+
+    // Cut a closed band along its back. Straight extrusions use the actual
+    // distances between rim samples, even when the section is elliptical.
+    fn wrap(&self, patch: &[usize], z: usize, out: &mut Charts) -> bool {
+        if patch.iter().any(|&i| self.normals[i][z].abs() > 0.93) {
+            return false;
+        }
+        let (x, y) = ((z + 1) % 3, (z + 2) % 3);
+        let center = self.center(patch.iter().copied());
         let radial = |p| {
             let d = sub(p, center);
             [d[x], d[y]]
@@ -263,6 +258,164 @@ impl Surface<'_> {
 }
 
 impl Surface<'_> {
+    fn connected(
+        &self,
+        seed: usize,
+        available: &mut [bool],
+        mut cross_edge: impl FnMut(Point, Point) -> bool,
+    ) -> Vec<usize> {
+        available[seed] = false;
+        let mut patch = vec![seed];
+        let mut pos = 0;
+        while pos < patch.len() {
+            let i = patch[pos];
+            pos += 1;
+            for j in self.adjacent[i] {
+                if j != usize::MAX && available[j] && cross_edge(self.normals[i], self.normals[j]) {
+                    available[j] = false;
+                    patch.push(j);
+                }
+            }
+        }
+        patch
+    }
+
+    fn partition(&self, out: &mut Charts, mut pending: Vec<bool>) -> Result<()> {
+        // Start at hard edges. If a patch folds or stretches too far,
+        // partition it by dominant normal and try the connected pieces.
+        for split in [false, true] {
+            let mut retry = vec![false; self.cells.len()];
+            for seed in 0..self.cells.len() {
+                if !pending[seed] {
+                    continue;
+                }
+                let patch = self.connected(seed, &mut pending, |a, b| {
+                    dot(a, b) > 0.66 && (!split || axis(a) == axis(b))
+                });
+                if !self.project(&patch, out) {
+                    if split {
+                        self.divide(&patch, out)?
+                    } else {
+                        for &i in &patch {
+                            retry[i] = true
+                        }
+                    }
+                }
+            }
+            pending = retry;
+        }
+        Ok(())
+    }
+
+    // A knurled rim turns sharply at the teeth but can still unfold
+    // along its perimeter. Leave transverse slots for normal projection.
+    fn bands(&self, out: &mut Charts, pending: &mut [bool]) {
+        for z in 0..3 {
+            let mut wall: Vec<_> = self
+                .normals
+                .iter()
+                .enumerate()
+                .map(|(i, n)| pending[i] && n[z].abs() < 1e-8)
+                .collect();
+            for seed in 0..wall.len() {
+                if !wall[seed] {
+                    continue;
+                }
+                let mut turns = 0;
+                let mut patch = self.connected(seed, &mut wall, |a, b| {
+                    if dot(a, b) <= 0.66 {
+                        turns += 1
+                    }
+                    true
+                });
+                if turns < 10 {
+                    continue;
+                }
+                let center = self.center(patch.iter().copied());
+                patch.retain(|&f| {
+                    self.points(f).into_iter().all(|p| {
+                        let mut ray = sub(p, center);
+                        ray[z] = 0.;
+                        dot(ray, self.normals[f]).abs() >= 0.27 * dot(ray, ray).sqrt()
+                    })
+                });
+                if patch.len() >= 12 && self.wrap(&patch, z, out) && self.accept(&patch, out) {
+                    for f in patch {
+                        pending[f] = false
+                    }
+                }
+            }
+        }
+    }
+
+    // A normal partition can strand a few faces along a smooth boundary.
+    // Try the longest shared edges first. Never cross a hard edge or
+    // relax the projection, distortion and self-overlap checks.
+    fn stitch(&self, out: &mut Charts) {
+        let mut owner = vec![0; self.cells.len()];
+        for (id, c) in out.islands.iter().enumerate() {
+            for &f in &c.faces {
+                owner[f] = id;
+            }
+        }
+
+        let mut order: Vec<_> = (0..out.islands.len()).collect();
+        order.sort_by_key(|&i| out.islands[i].faces.len());
+        let mut budget = self.cells.len() * 12;
+        for i in order {
+            let a = &out.islands[i];
+            if a.faces.is_empty() || a.faces.len() > 64 {
+                continue;
+            }
+            let mut borders = std::collections::BTreeMap::new();
+            for &f in &a.faces {
+                let v = self.points(f);
+                for (e, &j) in self.adjacent[f].iter().enumerate() {
+                    if j == usize::MAX || owner[j] == i {
+                        continue;
+                    }
+                    let length = borders.entry(owner[j]).or_insert(0_f64);
+                    if dot(self.normals[f], self.normals[j]) <= 0.66 {
+                        *length = f64::NEG_INFINITY;
+                    } else {
+                        let d = sub(v[e], v[(e + 1) % arity(self.cells[f])]);
+                        *length += dot(d, d).sqrt();
+                    }
+                }
+            }
+            let mut near: Vec<_> = borders.into_iter().filter(|p| p.1 > 0.).collect();
+            near.sort_by(|a, b| b.1.total_cmp(&a.1));
+            for (j, _) in near.into_iter().take(3) {
+                let a = &out.islands[i];
+                let b = &out.islands[j];
+                let n = a.faces.len() + b.faces.len();
+                if n > budget || n > 8192 {
+                    continue;
+                }
+                budget -= n;
+                let area = |s: Uv| s[0] * s[1];
+                let cost = area(a.size) + area(b.size);
+                let patch: Vec<_> = b.faces.iter().chain(&a.faces).copied().collect();
+                let old: Vec<_> = patch.iter().map(|&f| out.faces[f]).collect();
+                if self.project(&patch, out) {
+                    let merged = out.islands.pop().unwrap();
+                    if area(merged.size) <= cost * 1.1 {
+                        for &f in &out.islands[i].faces {
+                            owner[f] = j
+                        }
+                        out.islands[j] = merged;
+                        out.islands[i].faces.clear();
+                        break;
+                    }
+                }
+                for (f, uv) in patch.into_iter().zip(old) {
+                    out.faces[f] = uv
+                }
+            }
+        }
+        out.islands.retain(|s| !s.faces.is_empty())
+    }
+
     fn divide(&self, patch: &[usize], out: &mut Charts) -> Result<()> {
         if patch.len() <= 1 {
             return Err("UV projection collapsed a face".into());

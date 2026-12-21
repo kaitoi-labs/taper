@@ -254,10 +254,45 @@ impl Writer {
             sides,
         }
     }
+    // A cast has one explicit faceted boundary in the design. Preserve
+    // shared point identities instead of exporting independent triangles.
+    fn casting(&mut self, label: &str, body: &crate::cast::Body) -> crate::Result<Id> {
+        // The placement needs any reference direction nonparallel to
+        // the normal. Reuse two directions and the polygon's origin.
+        let x_axis = self.direction([1., 0., 0.]);
+        let y_axis = self.direction([0., 1., 0.]);
+        let points: Vec<_> = body.points.iter().map(|&p| self.point(p)).collect();
+        let mut faces = Vec::with_capacity(body.facets.len());
+        for &t in &body.facets {
+            let ids = t.map(|i| points[i as usize]);
+            let ring = self.entity(format!("POLY_LOOP('',({}))", refs(&ids)));
+            let boundary = self.entity(format!("FACE_OUTER_BOUND('',#{ring},.T.)"));
+            let [a, b, c] = t.map(|i| body.points[i as usize]);
+            let x = crate::mesh::sub(b, a);
+            let normal = crate::mesh::cross(x, crate::mesh::sub(c, a));
+            let length = crate::mesh::dot(normal, normal).sqrt();
+            let axis = self.direction(normal.map(|x| x / length));
+            let reference = if normal[0].abs() < 0.8 * length {
+                x_axis
+            } else {
+                y_axis
+            };
+            let origin = ids[0];
+            let placement = self.entity(format!(
+                "AXIS2_PLACEMENT_3D('',#{origin},#{axis},#{reference})"
+            ));
+            let plane = self.entity(format!("PLANE('',#{placement})"));
+            faces.push(self.entity(format!("FACE_SURFACE('',(#{boundary}),#{plane},.T.)")));
+            self.check_size()?;
+        }
+        let shell = self.entity(format!("CLOSED_SHELL('',({}))", refs(&faces)));
+        Ok(self.entity(format!("FACETED_BREP('{label}',#{shell})")))
+    }
     fn body(&mut self, label: &str, at: Point, solid: &Solid, sign: f64) -> Id {
         let [x, y, z] = at;
         let (boundary, h, holes) = match solid {
-            Solid::Composite(_)
+            Solid::Cast(_)
+            | Solid::Composite(_)
             | Solid::Shell(_)
             | Solid::Revolve(_)
             | Solid::Panel(_)
@@ -378,6 +413,7 @@ pub(crate) enum Delivery {
     Analytic,
     Trimmed,
     Fitted,
+    Faceted,
     Unsupported,
 }
 
@@ -386,6 +422,7 @@ pub(crate) fn delivery(scene: &Scene) -> Delivery {
 }
 impl Encoding {
     pub(crate) fn delivery(self, scene: &Scene) -> Delivery {
+        let mut faceted = false;
         let mut result = Delivery::Analytic;
         for p in scene.parts() {
             match p.solid.as_ref() {
@@ -394,6 +431,7 @@ impl Encoding {
                 {
                     return Delivery::Unsupported
                 }
+                Solid::Cast(_) => faceted = true,
                 Solid::Panel(_) => result = Delivery::Fitted,
                 Solid::Revolve(body) if body.pull.is_some() => result = Delivery::Fitted,
                 Solid::Sheet(_) | Solid::Sweep(_) | Solid::Tube(_) | Solid::Route(_) => {
@@ -447,7 +485,11 @@ impl Encoding {
                 _ => {}
             }
         }
-        result
+        if faceted {
+            Delivery::Faceted
+        } else {
+            result
+        }
     }
 }
 
@@ -500,6 +542,7 @@ fn write_scene(
     instances: bool,
 ) -> crate::Result<Vec<u8>> {
     let description = match encoding.delivery(scene) {
+        Delivery::Faceted => "Includes faceted cast solids",
         Delivery::Analytic => "Analytic solids",
         Delivery::Trimmed => "Analytic surfaces with fitted spline boundaries",
         Delivery::Fitted => "Solids with fitted spline surfaces",
@@ -570,6 +613,7 @@ fn write_scene(
             StepLayout::Grouped => true,
         };
         let body = match instance.solid.as_ref() {
+            Solid::Cast(c) => w.casting(&instance.path, c)?,
             Solid::Composite(c) => w.composite(&instance.path, c, sign < 0.)?,
             Solid::Shell(s) => w.enclosure(&instance.path, s)?,
             Solid::Sweep(s) => w.swept(&instance.path, s, sign)?,
@@ -606,10 +650,18 @@ fn write_scene(
     let rep = if instances {
         assembly.connect(&mut w, &bodies, pd, app, ctx)?
     } else {
-        w.entity(format!(
-            "ADVANCED_BREP_SHAPE_REPRESENTATION('',({}),#{ctx})",
-            refs(&bodies)
-        ))
+        let kind = if scene
+            .parts()
+            .iter()
+            .all(|p| matches!(*p.solid, Solid::Cast(_)))
+        {
+            "FACETED_BREP_SHAPE_REPRESENTATION"
+        } else if matches!(encoding.delivery(scene), Delivery::Faceted) {
+            "SHAPE_REPRESENTATION"
+        } else {
+            "ADVANCED_BREP_SHAPE_REPRESENTATION"
+        };
+        w.entity(format!("{kind}('',({}),#{ctx})", refs(&bodies)))
     };
     w.entity(format!("SHAPE_DEFINITION_REPRESENTATION(#{shape},#{rep})"));
     if matches!(encoding, Encoding::Shared | Encoding::SharedV5) {

@@ -75,6 +75,7 @@ Constructors followed by available stages. Append each stage with |> and omit un
         call(&COLOR)
     ));
     s.push_str(&composition::guide());
+    s.push_str("For one sculpted shell from overlapping parts use a cast block after placement. Use separate lines for members body leg, pitch 1mm, optional blend 4mm, cutters bore and subdivide 1. After subdivision, optional adapt 50um saves facets on flatter regions. This approximates the contributing shapes. STEP carries one faceted solid. Keep precision fits separate.\n");
     s.push_str(&format!("Sweep and tip take ellipse radii. Hollow needs a positive floor. For vertical bores use a named cutCylinder as above. Plain cut is a side drill with radial. Profiles close automatically. {} Omit collinear points. For a solid, meet the axis with horizontal edges at both ends. Keep r>0 throughout for a through opening. For a side grip, joinArc x anchors in the wall and rx sets reach. Positive relief raises material, negative cuts. Its span is an angle.\n", profile_guide()));
     s.push_str("Vertical tools on box, extrude, cylinder or revolve. Use |> uniqueName = operation(...) for each. Joins precede cuts. Keep tools clear of slopes. Group each XY pair in parentheses. Rectangle example cutPrism(-1mm,5mm,(-1mm,-4mm),(1mm,4mm)). Triangle example extrude(0mm,5mm,(0mm,0mm),(12mm,0mm),(0mm,8mm)).\n");
     for f in PRISM_STAGES {

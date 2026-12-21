@@ -163,6 +163,15 @@ pub(super) fn decode(
         }
         return Ok(v);
     }
+    if matches!(f.kinds, [Paths]) {
+        for word in words {
+            for key in word.split('.') {
+                id(key)?;
+            }
+            v.ids.push(word.to_string());
+        }
+        return Ok(v);
+    }
     if matches!(f.kinds, [Keys]) {
         v.ids = words.iter().map(|s| id(s)).collect::<Result<_>>()?;
         return Ok(v);
@@ -271,7 +280,7 @@ pub(super) fn decode(
                         u8::from_str_radix(&s[i * 2..i * 2 + 2], 16).map_err(|_| "bad color")?
                 }
             }
-            Keys => unreachable!(),
+            Keys | Paths => unreachable!(),
         }
     }
     Ok(v)

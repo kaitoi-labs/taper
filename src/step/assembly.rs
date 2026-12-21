@@ -8,7 +8,7 @@ use std::{collections::BTreeMap, sync::Arc};
 #[derive(Default)]
 pub(super) struct Parts<'a> {
     definitions: BTreeMap<(*const Solid, bool, Color), usize>,
-    names: Vec<&'a str>,
+    names: Vec<(&'a str, bool)>,
     placements: Vec<(&'a str, usize, Id)>,
 }
 impl<'a> Parts<'a> {
@@ -19,7 +19,8 @@ impl<'a> Parts<'a> {
         if index < self.names.len() {
             return false;
         }
-        self.names.push(&part.path);
+        self.names
+            .push((&part.path, matches!(*part.solid, Solid::Cast(_))));
         true
     }
     pub(super) fn connect(
@@ -35,11 +36,14 @@ impl<'a> Parts<'a> {
         axes.extend(self.placements.iter().map(|p| p.2));
         let root = w.entity(format!("SHAPE_REPRESENTATION('',({}),#{ctx})", refs(&axes)));
         let mut parts = vec![];
-        for (name, body) in self.names.into_iter().zip(&bodies[1..]) {
+        for ((name, cast), body) in self.names.into_iter().zip(&bodies[1..]) {
             let (part, shape) = w.definition(name, app);
-            let rep = w.entity(format!(
-                "ADVANCED_BREP_SHAPE_REPRESENTATION('',(#{zero},#{body}),#{ctx})"
-            ));
+            let kind = if cast {
+                "FACETED_BREP_SHAPE_REPRESENTATION"
+            } else {
+                "ADVANCED_BREP_SHAPE_REPRESENTATION"
+            };
+            let rep = w.entity(format!("{kind}('',(#{zero},#{body}),#{ctx})"));
             w.entity(format!("SHAPE_DEFINITION_REPRESENTATION(#{shape},#{rep})"));
             parts.push((part, rep));
             w.check_size()?;

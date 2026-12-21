@@ -28,6 +28,7 @@ pub struct Bore {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Solid {
+    Cast(Box<crate::cast::Body>),
     Composite(Box<crate::turn::Composite>),
     Shell(Box<crate::turn::wall::Resolved>),
     Revolve(crate::turn::Body),
@@ -53,6 +54,7 @@ impl Solid {
     pub fn volume(&self) -> f64 {
         let circle = |r: f64| std::f64::consts::PI * r * r;
         match self {
+            Self::Cast(c) => c.volume,
             Self::Composite(c) => c.volume,
             Self::Revolve(b) => b.volume(),
             Self::Panel(b) => b.volume,
@@ -354,6 +356,7 @@ fn solid(part: &Part, rows: &BTreeMap<String, Layout>) -> Result<Solid> {
 fn footprint(l: &Layout, shape: &Solid, x: f64) -> Result<()> {
     let w = match shape {
         Solid::Revolve(b) => b.extent() * 2.,
+        Solid::Cast(_) => return Err("cast after row placement".into()),
         Solid::Composite(c) => c.extent * 2.,
         Solid::Panel(b) => b.stock.extent() * 2.,
         Solid::Extrude(b) => b.extent() * 2.,
@@ -550,6 +553,17 @@ pub fn evaluate(d: &Design) -> Result<Scene> {
     }
     crate::frame::resolve(d, &mut scene)?;
     dimension::resolve(d, &mut scene)?;
+    for f in &d.features {
+        if let Operation::Cast(plan) = &f.op {
+            let (cast, consumed) = crate::cast::resolve(&scene, plan, &f.name)
+                .map_err(|e| format!("line {} ({}): {e}", f.line, f.name))?;
+            scene.instances.retain(|p| !consumed.contains(&p.path));
+            scene.instances.push(Instance {
+                finish: palette.get(&cast.color).copied().or(default),
+                ..cast
+            });
+        }
+    }
     let mut checked = BTreeSet::new();
     for f in &d.features {
         if let Operation::Fit(fit) = &f.op {

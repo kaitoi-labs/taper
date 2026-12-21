@@ -8,7 +8,7 @@ Follow a part from its script to its files. The most useful dividing line is bet
 | Language | [Parser](language.rs), [operations](language/operations.rs), [composition](language/composition.rs) | Decode fields and lower statements into [typed designs](design.rs). Reuse the field definitions for discovery. |
 | Authoring | [Assembly](language/assembly.rs), [dimensions](language/dimension.rs), [edits](language/edit.rs) | Expand keyed families, evaluate relationships and keep unchanged source intact. |
 | Evaluation | [Evaluator](eval.rs), [placements](frame.rs), [fits](fit.rs) | Resolve parts and their local frames. Verify named design relationships. |
-| Geometry | [Turned bodies](turn.rs), [prisms](turn/prism.rs), [paths](sweep.rs) | Construct supported surfaces and intersections in local coordinates. |
+| Geometry | [Turned bodies](turn.rs), [prisms](turn/prism.rs), [paths](sweep.rs), [sampled cast solids](cast.rs) | Construct supported surfaces and intersections in local coordinates. |
 | Approximation | [Mesh policy](mesh.rs), [turned surfaces](turn/preview.rs), [formed sectors](turn/preview/formed.rs), [network](turn/preview/network.rs), [mount](turn/preview/mount.rs) | Choose samples, share boundary vertices and triangulate. |
 | Delivery | [Output](output.rs), [assembly grids](output/assembly.rs), [STEP](step.rs), [raster preview](preview.rs) | Package the evaluated model. STEP uses nominal geometry. Mesh formats and the preview use sampled surfaces. |
 | History | [Revisions](revision.rs), [storage](store.rs) | Compare stable identities, accept edits and replay saved work. |

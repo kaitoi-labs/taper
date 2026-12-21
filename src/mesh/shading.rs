@@ -12,7 +12,8 @@ use std::collections::HashMap;
 pub(crate) fn display(p: &Instance) -> Finish {
     p.finish.unwrap_or_else(|| {
         let curved = match p.solid.as_ref() {
-            Solid::Cylinder { .. }
+            Solid::Cast(_)
+            | Solid::Cylinder { .. }
             | Solid::Revolve(_)
             | Solid::Tube(_)
             | Solid::Sweep(_)

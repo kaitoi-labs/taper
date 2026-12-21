@@ -45,6 +45,7 @@ enum Kind {
     Pin,
     EdgeName,
     Keys,
+    Paths,
     Rgb,
     Angle,
     Flag,
@@ -67,6 +68,7 @@ impl Kind {
             Pin => "part|instances.member",
             EdgeName => "corner|tool.corner",
             Keys => "name...",
+            Paths => "path...",
             Rgb => "rgb",
         }
     }

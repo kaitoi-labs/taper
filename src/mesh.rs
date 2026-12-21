@@ -245,6 +245,7 @@ pub(crate) fn sampled(s: &Solid, quality: Resolution, mode: Sampling) -> Result<
         n,
     };
     match s {
+        Solid::Cast(body) => b.mesh = body.surface(),
         Solid::Composite(c) => b.mesh = c.mesh(quality, mode)?,
         Solid::Shell(s) => b.mesh = s.mesh(n, mode)?,
         Solid::Revolve(r) => b.mesh = r.sample(quality, mode)?,
