@@ -93,7 +93,13 @@ For editable CAD, reopen the STEP and select a curved wall. Count its separate f
 
 ## Recover a failed refinement
 
-Keep the working script and outputs together. Give each retry a fresh directory. Diff the rejected script against that checkpoint. Isolate the failing family on a copy and preserve the other edits. A successful export of the reduced copy is only a diagnostic.
+Keep the working script and outputs together. Save the rejected draft separately. Diff those two to identify the work at risk. Make the repair on a fresh copy of the rejected draft.
+
+1. Trace each error from the instance to its definition. Repeated errors can point to one shared curve. Check its opposite member too. An earlier error can mask a second one in the same component.
+2. When allowed, test the smallest complete family separately, with the same section and export options. Keep the endpoints, diameter and any required tangents fixed. For a single cubic `rail`, spread the inner handles slightly. For a loop that nearly crosses itself, separate the two spans in depth. Check the side view and contact with the support.
+3. Compare the **entire retry** with the **rejected draft**. Only the failing definitions should differ. Defer new details until a full export succeeds. If probes count as attempts, save the remaining attempt for the complete model.
+
+For single-line `rail` and `spline` definitions with literal mm points, optionally run `python3 scripts/recover.py guard REJECTED RETRY 12 19` from this skill. Substitute the exact definition line numbers, counted from 1. The check allows changes only to interior points, keeping the point count, endpoints, diameter and remaining source fixed. For expressions, multiline paths or no Python, check the same constraints in a text diff. Always validate geometry with the engine.
 
 - **Tight spline.** Keep the end knots and section fixed. Nudge one free middle knot a small fraction of the way toward the midpoint of its neighbours. Try the smallest move first. Stop if it changes a required landmark or closes the gap inside a return. Keep constrained knots fixed. A diameter hint is useful only if thickness is flexible.
 - **Repeated wire exceeds the budget.** Multiply triangles per placement by copies. The reported wire is where the budget ran out. Check earlier repeats too. Compare one motif at final scale and then a complete row. Keep freestanding strands, cables and functional sections round. For shallow stamped decoration, draw two edges a half-width either side of the centerline, perpendicular to the local direction. Use matching rows in `sheet`, with a slightly raised center row for a ridge. On turned stock [wrap each row](shapes.md#narrow-strips-on-a-changing-radius) onto the same wall. Preserve the repeat count, gaps and visible width. Disclose any approximation.
@@ -107,7 +113,13 @@ Optional helper, in millimetres. It prints candidates and leaves the source unto
 "$py" .agents/skills/model-solids/scripts/recover.py strip 0.6 -3 10 0 12 3 10
 ```
 
-The edges are sampled in the flat drawing. Split a folded or crossing stroke at a natural break. Check the wrapped result from the side for floating or buried details. Restore all families and retry the full export at the original settings. Compare part paths, materials, counts and close-ups. Repeat one local edit including its trim and check untouched parts. Reopen the new files before replacing the checkpoint. If a family still fails, retain the other verified improvements and report the omission.
+The edges are sampled in the flat drawing. Split a folded or crossing stroke at a natural break. Check the wrapped result from the side for floating or buried details. Restore all families and retry the full export at the original settings. Compare part paths, materials, counts and close-ups. Repeat one local edit including its trim and check untouched parts. Reopen the new files before treating the repair as verified. If the retry fails, use the best previously verified complete revision. Report the missing features. Never deliver a reduced probe.
+
+## Refine a saved repair
+
+Skip this pass if the request is already met, the evidence is ambiguous or the budget cannot cover another full export and review. Pick one feature from the reference. State what should look different and what must stay fixed, including any repaired joints. Save a matching close-up for comparison.
+
+Work in a new directory. Check the diff against the saved repair, including changes that spread through shared definitions. Export once at the same settings. Compare the close-up, the whole object and a second view. Check the repaired parts, their contacts, editability and the cost of repeats. If the export or a required check fails, time runs out or the gain is unclear, stop and deliver the saved set. Otherwise deliver the new set together. Say which version you chose and why.
 
 ## Repeated detail
 

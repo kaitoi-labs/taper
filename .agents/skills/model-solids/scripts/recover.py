@@ -1,6 +1,8 @@
 """Suggest local edits in millimetres. Always check the complete model with the engine."""
 import argparse
 import json
+import re
+from pathlib import Path
 from math import dist, hypot, isfinite
 
 
@@ -56,6 +58,35 @@ def strip(points, width):
     return rows
 
 
+def guard(rejected, retry, lines):
+    """Compare complete drafts, allowing only interior points on specified literal curves."""
+    old, new = (text.splitlines(keepends=True) for text in (rejected, retry))
+    if len(old) != len(new):
+        raise ValueError("line count changed. Start from the complete rejected draft")
+    changed = {i for i, pair in enumerate(zip(old, new), 1) if pair[0] != pair[1]}
+    if not changed or changed != set(lines):
+        raise ValueError(f"expected changes on lines {sorted(lines)}, found {sorted(changed)}")
+
+    length = r"-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)mm"
+    point = rf"\(\s*{length}\s*,\s*{length}\s*,\s*{length}\s*\)"
+    curve = re.compile(r"\s*(?:part\s+)?(\w+)\s*=\s*(?:rail|spline)\(\s*"
+                       rf"{length}\s*,\s*{point}\s*,\s*({point}(?:\s*,\s*{point})*)\s*,\s*{point}\s*\)")
+
+    def fixed(row, i):
+        match = curve.match(row)
+        if not match:
+            raise ValueError(f"line {i} needs a single rail or spline with literal mm coordinates")
+        return row[:match.start(2)], row[match.end(2):], match[2].count("("), match[1]
+
+    checked = {}
+    for i in sorted(changed):
+        original = fixed(old[i-1], i)
+        if fixed(new[i-1], i) != original:
+            raise ValueError(f"line {i} changed more than interior coordinates")
+        checked[i] = original[-1]
+    return checked
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     action = cli.add_subparsers(dest="mode", required=True)
@@ -64,9 +95,16 @@ if __name__ == "__main__":
     mark = action.add_parser("strip", help="offset an open 2D stroke for a raised sheet")
     mark.add_argument("width", type=float)
     mark.add_argument("xy", type=float, nargs="+", metavar="XY")
+    retry = action.add_parser("guard", help="check the scope of a repair before exporting")
+    retry.add_argument("rejected", type=Path)
+    retry.add_argument("retry", type=Path)
+    retry.add_argument("lines", type=int, nargs="+", help="one-based definition lines to repair")
     args = cli.parse_args()
     try:
-        if args.mode == "bend":
+        if args.mode == "guard":
+            result = dict(checked_lines=guard(args.rejected.read_bytes().decode("utf-8"),
+                                              args.retry.read_bytes().decode("utf-8"), args.lines))
+        elif args.mode == "bend":
             result = dict(candidates=bends(args.xyz[:3], args.xyz[3:6], args.xyz[6:]))
         else:
             if len(args.xy) % 2:
@@ -74,5 +112,5 @@ if __name__ == "__main__":
             right, left = strip(list(zip(args.xy[::2], args.xy[1::2])), args.width)
             result = dict(right_mm=right, left_mm=left)
         print(json.dumps(result, allow_nan=False))
-    except ValueError as error:
+    except (OSError, ValueError) as error:
         cli.error(str(error))
