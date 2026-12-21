@@ -73,12 +73,19 @@ async function installSkills(target) {
 
 // Only replace byte-for-byte known versions. Preserve local instructions.
 const previousFiles = new Map([
-  [join('references', 'delivery.md'), ['b3d292df462473dc536f8ef3670e4a22ec3e434c3ff0d96f605fc5e1ad0f8652']],
-  [join('references', 'shapes.md'), ['d5b4673e530bafd3b3468157eb8411e7972c950ff9129ba93bae9524c409bd1b']],
+  [join('scripts', 'assembly.py'), ['031f41c620b9cd4810bd4e0fb11f3dd07f3bfd439cf3c9f0173338c21475c5c1']],
+  [join('references', 'preview.md'), ['72182bf3a9783f6df9e6395478be220c725f277c16ec2b2ddd029e067eb30082']],
+  [join('references', 'delivery.md'), [
+    '97ec3d241197962ed1c43e7725f95202c65d7c1fb98c3d1bc385632fa4af7475',
+    'b3d292df462473dc536f8ef3670e4a22ec3e434c3ff0d96f605fc5e1ad0f8652']],
+  [join('references', 'shapes.md'), [
+    '15bb7152d5ca9110242bf9ca5b64bd09cf1d9b44f5054a70d2688fcd3889c44e',
+    'd5b4673e530bafd3b3468157eb8411e7972c950ff9129ba93bae9524c409bd1b']],
   [join('scripts', 'report.mjs'), ['27c7caea115408d134aea65444c4a52e243045db55b61582d3cdbabb889834a8']],
   [join('scripts', 'depth.py'), ['da0fd3fc6c449980effd0fe8b3bae01da0c6c3018c8a9b2b4b6909752870f7d9']],
   ['USAGE.md', ['e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
-  ['SKILL.md', ['5b5924ba799a5fb466cb06d0d53ecbf501c0ff0e8b9196f5e11f13a587a253bb',
+  ['SKILL.md', [
+    '4aaffb62ae7a82036dfd3ece4f87b015f7de777993615d0e5244c4c25ea42b98','5b5924ba799a5fb466cb06d0d53ecbf501c0ff0e8b9196f5e11f13a587a253bb',
     '5a12d610a2d33b21f39622a42c6fd12b4683e4dfc5bd4ae6f934e79a06145c58',
     'ece9673844bda4b52c99a80b7ac188b8769f1b3f796714f43207d7bebf8129c2',
     '85b68f639df523f478c4a5f77a6859dba5c930c572ecda1ef2b616226fd3fa14'
@@ -95,7 +102,8 @@ async function checkInstalled(from, to, existing, updates) {
       if (error.code !== 'ENOENT') throw conflict
       // Add new bundled files without silently restoring arbitrary deleted files.
       if ([join('scripts', 'report.mjs'), join('scripts', 'recover.py'), join('scripts', 'trace_mark.py'),
-        join('references', 'photo-fit.md'), join('examples', 'parting.' + id)].includes(file)) return
+        join('references', 'photo-fit.md'), join('examples', 'parting.' + id),
+        join('examples', 'sculpt.' + id)].includes(file)) return
       const { dir, name, ext } = parse(file)
       if (dir !== 'examples' || !['.md', '.' + id].includes(ext)
         || !files.has(join(dir, name + (ext === '.md' ? '.' + id : '.md')))) throw conflict
