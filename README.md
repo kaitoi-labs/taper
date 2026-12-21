@@ -19,9 +19,12 @@
 
 Turn a description or reference photo into an editable 3D model. Refine dimensions, reuse components, and export **STEP**, **GLB** or **STL** from a single script. The native CLI also exports **OBJ**.
 
-[![Two-octave instrument with orange end cheeks, a meter and five dials](docs/images/synth.jpg)](examples/synth.taper)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/dualshock-3/render.webp">
+  <img src="docs/images/controller-build.webp" width="100%" alt="A DualShock 3 takes shape as the script adds controls, then rotates with GLB materials and switches to STEP edges and a Cycles render.">
+</picture>
 
-[**Build the keyboard**](examples/synth.taper) · One key definition places all 15 white keys. Change `slider` to move the fader.
+[**Open the controller script**](examples/dualshock-3.taper) · Eight stages show how the grips, buttons and sticks come together. Each preview uses the full script up to that step.
 
 ## Quick start
 
@@ -48,6 +51,10 @@ taper tools install
 Modeling and exports work without Python. Both commands use Node.js 20.11 or newer. Blender is detected separately.
 
 ### Build the keyboard
+
+[![Two-octave instrument with orange end cheeks, a meter and five dials](docs/images/synth.jpg)](examples/synth.taper)
+
+[**Build the keyboard**](examples/synth.taper) · One key definition places all 15 white keys. Change `slider` to move the fader.
 
 In an empty folder, save the keyboard script and export the model.
 
