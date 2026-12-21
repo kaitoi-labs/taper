@@ -1,6 +1,7 @@
 //! Replace a rectangle of the regular grid by nested trim loops. Only
 //! cells immediately outside the rectangle receive transition triangles.
 use super::*;
+use crate::mesh::{QUAD_COSINE, QUAD_WARP};
 use std::{array::from_fn, collections::BTreeMap};
 
 fn mid(a: Uv, b: Uv) -> Uv {
@@ -427,7 +428,8 @@ impl Sheet {
                     wall(&mut faces, b, c)
                 }
                 let edges = [(a, b), (b, c), (c, d), (d, a)];
-                if edges.iter().any(|e| extra.contains_key(e)) {
+                if let Some(side) = edges.iter().position(|e| extra.contains_key(e)) {
+                    let start = faces.len();
                     let m = 2 * push(&mut uv, center);
                     for (u, v) in edges {
                         let mut i = 2 * u;
@@ -435,6 +437,13 @@ impl Sheet {
                             faces.extend([[m, i, 2 * j], [m + 1, 2 * j + 1, i + 1]]);
                             i = 2 * j;
                         }
+                    }
+                    // One split side, at least eight spokes. Each step has
+                    // one triangle outside and its reversed partner inside.
+                    let cuts = extra[&edges[side]].len();
+                    let fan = faces[start..].as_chunks_mut::<2>().0;
+                    if cuts >= 4 && fan.len() == cuts + 4 {
+                        redirect_corners(fan, side, |i| point(uv[i as usize / 2]), tol);
                     }
                 } else {
                     skins(
@@ -457,5 +466,71 @@ impl Sheet {
         };
         crate::sweep::compact(&mut m);
         Ok(m)
+    }
+}
+
+// At one densely split edge, try redirecting both corner spokes.
+// Keep the entire fan unless minimum angle and smoothness improve on
+// both skins. Nearly planar fans already pair well as quads.
+fn redirect_corners(
+    fan: &mut [[[u32; 3]; 2]],
+    side: usize,
+    points: impl Fn(u32) -> [Point; 2],
+    tol: f64,
+) {
+    let count = fan.len();
+    // The split edge spans count - 3 steps. At either end the
+    // two neighboring triangles are [o,a,b] and [o,b,c].
+    let ends = [side, side + count - 3].map(|corner| {
+        let i = (corner + count - 1) % count;
+        let j = corner % count;
+        let [o, a, b] = fan[i][0];
+        (i, j, [o, a, b, fan[j][0][2]])
+    });
+    let mut steep = false;
+    for (_, _, ids) in ends {
+        let pts = ids.map(&points);
+        for h in 0..2 {
+            let p = pts.map(|v| v[h]);
+            let e = from_fn::<_, 4, _>(|k| sub(p[(k + 1) % 4], p[k]));
+            let n = from_fn::<_, 4, _>(|k| cross(e[k], e[(k + 1) % 4]));
+            let squared = |u| dot(u, u);
+            let cosine =
+                |i: usize, j: usize| dot(n[i], n[j]) / (squared(n[i]) * squared(n[j])).sqrt();
+            // Sine squared at the smallest angle, opposite the shortest edge.
+            let angle = |i: usize| {
+                let x = squared(e[i]);
+                let y = squared(e[(i + 1) % 4]);
+                let z = squared(sub(p[i], p[(i + 2) % 4]));
+                squared(n[i]) / (x * y).max(z * x.max(y))
+            };
+            let (old, new) = (cosine(0, 2), cosine(1, 3));
+            // Stay on the same side of the surface and bound the
+            // gap between diagonals to a tenth of the chord target.
+            let axis = cross(sub(p[2], p[0]), sub(p[3], p[1]));
+            if !(old > 0.95
+                && new > old + 1e-12
+                && new > 0.99
+                && dot(n[0], n[1]) > 0.
+                && angle(1).min(angle(3)) > angle(0).min(angle(2))
+                && dot(axis, e[0]).abs() <= 0.1 * tol * squared(axis).sqrt())
+            {
+                return;
+            }
+            // Protect any corner that could already be a quad from
+            // either plane. Require a real bend somewhere in the fan.
+            if old < QUAD_COSINE {
+                steep = true;
+            } else if dot(n[0], e[2]).abs() <= QUAD_WARP * squared(n[0]).max(squared(n[2])).sqrt() {
+                return;
+            }
+        }
+    }
+    if !steep {
+        return;
+    }
+    for (i, j, [o, a, b, c]) in ends {
+        fan[i] = [[o, a, c], [o + 1, c + 1, a + 1]];
+        fan[j] = [[a, b, c], [a + 1, c + 1, b + 1]];
     }
 }
