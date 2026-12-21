@@ -1,7 +1,19 @@
-//! Trade redundant samples on flat faces for a row halfway down each
+//! Trade redundant samples on flat faces for rows inside each
 //! opening. This leaves the chords of the cut and all outer edges intact.
 use super::*;
-use std::ops::Range;
+
+// One interior point at a fraction of the thickness, or three at quarters.
+// The same column belongs to the two wall faces meeting at a rim vertex.
+#[derive(Clone, Copy)]
+enum Split {
+    One(f64),
+    Quarters,
+}
+
+struct Wall {
+    first: u32,
+    splits: Vec<Split>,
+}
 
 #[derive(Default)]
 pub(super) struct Rows {
@@ -9,10 +21,72 @@ pub(super) struct Rows {
     pub faces: Vec<[u32; 3]>,
     pub cuts: BTreeMap<(u32, u32), Vec<u32>>,
     shift: Vec<(u32, Uv)>,
-    rings: Vec<Range<u32>>,
+    walls: Vec<Wall>,
+    staggered: bool,
 }
 
 const MIN_ANGLE: f64 = 10_f64.to_radians();
+// Leave extra clearance for the shorter chords when writing f32 positions.
+const DENSE_ANGLE: f64 = 10.1_f64.to_radians();
+
+fn distance(a: Uv, b: Uv, scale: Uv) -> f64 {
+    let [x, y]: Uv = from_fn(|k| (a[k] - b[k]) * scale[k]);
+    (x * x + y * y).sqrt()
+}
+
+fn wall_splits(
+    rim: impl Iterator<Item = Uv> + Clone,
+    n: usize,
+    scale: Uv,
+    thickness: f64,
+) -> Option<(Vec<Split>, bool)> {
+    let slope = MIN_ANGLE.tan();
+    let widths = rim
+        .clone()
+        .zip(rim.clone().cycle().skip(1))
+        .map(|(a, b)| distance(a, b, scale));
+    let (mut shortest, mut longest) = (f64::INFINITY, 0_f64);
+    for w in widths.clone() {
+        shortest = shortest.min(w);
+        longest = longest.max(w);
+    }
+    if shortest >= thickness * slope || longest * slope > 0.5 * thickness {
+        return None;
+    }
+    let dense = shortest < 0.5 * thickness * slope;
+    let splits = if dense {
+        // The nearest split must be within width / tan(min angle) of
+        // each skin. Alternate its side around the closed rim.
+        if !n.is_multiple_of(2)
+            || shortest < 0.25 * thickness * DENSE_ANGLE.tan()
+            || longest > 0.25 * thickness
+        {
+            return None;
+        }
+        let mut prev = widths.clone().last()?;
+        widths
+            .enumerate()
+            .map(|(i, w)| {
+                let pitch = w.min(prev) / thickness;
+                prev = w;
+                let reach = (pitch / (DENSE_ANGLE.tan())).min(0.5);
+                // Limit the skew between neighbors. Subdivide only the
+                // columns where a single point would slant too far.
+                if 1. - 2. * reach > 3.5 * pitch {
+                    Split::Quarters
+                } else if i % 2 == 0 {
+                    Split::One(reach)
+                } else {
+                    Split::One(1. - reach)
+                }
+            })
+            .collect()
+    } else {
+        vec![Split::One(0.5); n]
+    };
+
+    Some((splits, dense))
+}
 
 impl Rows {
     pub fn add(
@@ -24,29 +98,32 @@ impl Rows {
         grid: &[Uv],
     ) -> bool {
         let rim = path.iter().map(|(p, _)| b.uv(*p, 1.));
-        // A single new row must be necessary and sufficient. Check both
-        // aspect extremes, since an edit can leave one long rim edge.
-        let slope = MIN_ANGLE.tan();
-        let mut needed = false;
-        for (a, b) in rim.clone().zip(rim.clone().cycle().skip(1)) {
-            let [x, y]: Uv = from_fn(|k| (a[k] - b[k]) * scale[k]);
-            let length = (x * x + y * y).sqrt();
-            if length < 0.5 * thickness * slope || length * slope > 0.5 * thickness {
-                return false;
-            }
-            needed |= length < thickness * slope;
-        }
-        if !needed {
+        let Some((splits, dense)) = wall_splits(rim.clone(), path.len(), scale, thickness) else {
             return false;
-        }
+        };
+        self.staggered |= dense;
         if self.uv.is_empty() {
             self.uv.extend_from_slice(grid);
         }
         let first = self.uv.len() as u32;
         self.uv.extend(rim);
-        self.rings.push(first..self.uv.len() as u32);
-        // Match two rim chords to one frame edge where their pitches agree.
+        self.walls.push(Wall { first, splits });
         let edge = |k: usize| first + (k % path.len()) as u32;
+        // For shorter chords insert an inner loop at the same stations as
+        // the frame. Both loops use four pitches, including across an edit.
+        let inner = |i, uv: &mut Vec<Uv>| {
+            let p = uv[edge(i) as usize];
+            let id = uv.len() as u32;
+            // Keep this row close to the rim on the short side of an edit.
+            let len = |q| distance(p, q, scale);
+            let pitch =
+                len(uv[edge(i + 1) as usize]).min(len(uv[edge(i + path.len() - 1) as usize]));
+            let offset = 0.15_f64.min(3.75 * pitch / len(b.center));
+            uv.push(from_fn(|k| p[k] + offset * (p[k] - b.center[k])));
+            id
+        };
+        let start_inner = if dense { inner(0, &mut self.uv) } else { 0 };
+        let mut inside = start_inner;
         let mut left = 0;
         for right in 1..=path.len() {
             let Some(end) = path[right % path.len()].1 else {
@@ -67,7 +144,16 @@ impl Rows {
             let mut i = left;
             while i < right {
                 let pair = i + 1 < right && length(i).max(length(i + 1)) <= 1.5 * pitch;
-                let j = i + 1 + usize::from(pair);
+                let mut j = i + 1;
+                if dense {
+                    let mut span = length(i);
+                    while j < right && span + length(j) <= 4. * pitch * (1. + 1e-8) {
+                        span += length(j);
+                        j += 1;
+                    }
+                } else if pair {
+                    j += 1;
+                }
                 let next = if j == right {
                     end
                 } else {
@@ -85,7 +171,25 @@ impl Rows {
                         v == b.lo[s] || v == b.hi[s]
                     })
                 };
-                if pair && right - left == 2 && corner(j) {
+                if dense {
+                    let q = if j == path.len() {
+                        start_inner
+                    } else {
+                        inner(j, &mut self.uv)
+                    };
+                    skins(&mut self.faces, [prev, next, q, inside]);
+                    // The middle chord pairs with the inner loop. Split the
+                    // remaining triangles evenly between its endpoints.
+                    let m = i + (j - i - 1) / 2;
+                    for k in i..m {
+                        triangle(&mut self.faces, edge(k + 1), edge(k), inside);
+                    }
+                    skins(&mut self.faces, [inside, q, edge(m + 1), edge(m)]);
+                    for k in m + 1..j {
+                        triangle(&mut self.faces, edge(k + 1), edge(k), q);
+                    }
+                    inside = q;
+                } else if pair && right - left == 2 && corner(j) {
                     triangle(&mut self.faces, edge(i + 1), edge(i), prev);
                     skins(&mut self.faces, [prev, next, edge(j), edge(i + 1)]);
                 } else if pair && right - left == 2 && corner(i) {
@@ -115,8 +219,18 @@ impl Rows {
 
     pub fn finish(mut self, scale: Uv, limit: usize, plain: Vec<[u32; 4]>) -> Option<Self> {
         margins(plain, &mut self.uv, &mut self.faces, scale);
-        let n: usize = self.rings.iter().map(Range::len).sum();
-        if self.faces.len() + 4 * n > limit {
+        // Each interval is incident to one triangle on either side of
+        // the column, including where the two split counts differ.
+        let walls: usize = self
+            .walls
+            .iter()
+            .flat_map(|w| &w.splits)
+            .map(|s| match s {
+                Split::One(_) => 4,
+                Split::Quarters => 8,
+            })
+            .sum();
+        if self.faces.len() + walls > limit {
             return None;
         }
         for (i, p) in self.shift.drain(..) {
@@ -132,7 +246,13 @@ impl Rows {
             let [x, y] = edge(i, j);
             x * x + y * y
         };
-        let threshold = MIN_ANGLE.sin().powi(2);
+        let threshold = if self.staggered {
+            DENSE_ANGLE
+        } else {
+            MIN_ANGLE
+        }
+        .sin()
+        .powi(2);
         // Faces come in pairs: a quad, or a triangle on each skin.
         for pair in self.faces.as_chunks::<2>().0 {
             let [[a, b, c], [d, e, f]] = *pair;
@@ -160,26 +280,63 @@ impl Rows {
             vertices: self.uv.into_iter().flat_map(point).collect(),
             faces: self.faces,
         };
-        for ring in self.rings {
-            let start = mesh.vertices.len() as u32;
-            let n = ring.len() as u32;
-            for i in 0..n {
-                let j = (i + 1) % n;
-                let a = 2 * (ring.start + i);
-                let b = 2 * (ring.start + j);
-                let p = start + i;
-                let q = start + j;
-                mesh.vertices.push(mix(
-                    mesh.vertices[a as usize],
-                    mesh.vertices[a as usize + 1],
-                    0.5,
-                ));
-                quad(&mut mesh.faces, [a, b, q, p]);
-                quad(&mut mesh.faces, [p, q, b + 1, a + 1]);
+        for wall in self.walls {
+            let first = mesh.vertices.len() as u32;
+            let mut p = first;
+            for (i, (&left, &right)) in wall
+                .splits
+                .iter()
+                .zip(wall.splits.iter().cycle().skip(1))
+                .enumerate()
+            {
+                let a = 2 * (wall.first + i as u32);
+                let b = 2 * (wall.first + ((i + 1) % wall.splits.len()) as u32);
+                let at = |h| mix(mesh.vertices[a as usize], mesh.vertices[a as usize + 1], h);
+                match left {
+                    Split::One(h) => mesh.vertices.push(at(h)),
+                    Split::Quarters => mesh.vertices.extend([0.25, 0.5, 0.75].map(at)),
+                }
+                let q = if b < a {
+                    first
+                } else {
+                    mesh.vertices.len() as u32
+                };
+                let f = &mut mesh.faces;
+                // In both halves the diagonal goes to the nearer split.
+                match (left, right) {
+                    (Split::One(h), Split::One(k)) if h < k => {
+                        quad(f, [b, q, p, a]);
+                        quad(f, [q, b + 1, a + 1, p]);
+                    }
+                    (Split::One(_), Split::One(_)) => {
+                        quad(f, [a, b, q, p]);
+                        quad(f, [p, q, b + 1, a + 1]);
+                    }
+                    (Split::Quarters, Split::Quarters) => {
+                        quad(f, [a, b, q, p]);
+                        quad(f, [p, q, q + 1, p + 1]);
+                        quad(f, [p + 1, q + 1, q + 2, p + 2]);
+                        quad(f, [p + 2, q + 2, b + 1, a + 1]);
+                    }
+                    (Split::Quarters, _) => transition(f, [a, p], [b, q], false),
+                    (_, Split::Quarters) => transition(f, [b, q], [a, p], true),
+                }
+                p = q;
             }
         }
         crate::sweep::compact(&mut mesh);
         mesh
+    }
+}
+
+// Join four intervals to two. Keep the end triangles separate so that
+// the OBJ writer cannot combine a turn into a stretched quad.
+fn transition(f: &mut Vec<[u32; 3]>, [a, p]: [u32; 2], [b, q]: [u32; 2], reverse: bool) {
+    let mut tri = |x, y, z| f.push(if reverse { [x, z, y] } else { [x, y, z] });
+    tri(b, p, a);
+    tri(p + 2, b + 1, a + 1);
+    for pair in [b, p, p + 1, p + 2, b + 1].windows(2) {
+        tri(pair[1], pair[0], q);
     }
 }
 
