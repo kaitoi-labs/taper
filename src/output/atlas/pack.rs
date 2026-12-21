@@ -215,15 +215,16 @@ struct Layout {
     uv: Vec<Vec<Corners>>,
 }
 
-pub(in crate::output) fn pack(
+pub(super) fn pack(
     shapes: &[Charts],
+    trials: &[Option<Charts>],
     ids: &[usize],
     side: usize,
     scene: &Scene,
     flip_v: bool,
 ) -> Result<Vec<Vec<Corners>>> {
     let current: Vec<_> = shapes.iter().collect();
-    let candidate = place(&current, ids, side, scene, flip_v, true);
+    let mut candidate = place(&current, ids, side, scene, flip_v, true);
     // Compare the actual occupied area. A tidier unwrap can be longer
     // and force the entire assembly to use fewer texels per millimetre.
     if candidate.is_err() || shapes.iter().any(|s| s.original.is_some()) {
@@ -233,9 +234,51 @@ pub(in crate::output) fn pack(
             .collect();
         if let Ok(base) = place(&prior, ids, side, scene, flip_v, false) {
             if !matches!(&candidate,Ok(c) if c.area>=base.area && c.density>=base.density) {
-                return Ok(base.uv);
+                candidate = Ok(base);
             }
         }
+    }
+    // Keep thread improvements independent of a possible extra rim
+    // seam. Only cut if that rim sets the scale of the whole texture.
+    if trials.iter().all(Option::is_none) {
+        return candidate.map(|c| c.uv);
+    }
+    let mut selected = current;
+    for split in [false, true] {
+        let mut trial = selected.clone();
+        let mut changed = false;
+        for (i, alt) in trials.iter().enumerate() {
+            let Some(t) = alt else { continue };
+            if split != (t.islands.len() > shapes[i].islands.len()) {
+                continue;
+            }
+            if split
+                && candidate.as_ref().is_ok_and(|c| {
+                    !shapes[i].islands.iter().any(|s| {
+                        s.size[0].max(s.size[1]) * c.density >= (side - 2 * PAD) as f64 - 0.01
+                    })
+                })
+            {
+                continue;
+            }
+            trial[i] = t;
+            changed = true;
+        }
+        if !changed {
+            continue;
+        }
+        let Ok(layout) = place(&trial, ids, side, scene, flip_v, true) else {
+            continue;
+        };
+        let gain = if split { 1.1 } else { 1. };
+        if candidate
+            .as_ref()
+            .is_ok_and(|b| layout.density < gain * b.density || layout.area < b.area)
+        {
+            continue;
+        }
+        selected = trial;
+        candidate = Ok(layout);
     }
     candidate.map(|c| c.uv)
 }
