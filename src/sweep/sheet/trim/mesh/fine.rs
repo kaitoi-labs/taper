@@ -1,5 +1,5 @@
 //! Trade redundant samples on flat faces for rows inside each
-//! opening. This leaves the chords of the cut and all outer edges intact.
+//! opening. This leaves the chords of the cut and the outer silhouette intact.
 use super::*;
 
 // One interior point at a fraction of the thickness, or three at quarters.
@@ -236,6 +236,91 @@ impl Rows {
         true
     }
 
+    pub fn plain(uv: Vec<Uv>, faces: Vec<[u32; 3]>) -> Self {
+        Self {
+            uv,
+            faces,
+            ..Self::default()
+        }
+    }
+
+    // Along a straight border two cells can share the same length more
+    // evenly. Slide only along that border. On a pair of plain skin cells
+    // move the other end too, just enough to clear the angle target.
+    pub fn balance(
+        &mut self,
+        axes: &[Vec<f64>; 2],
+        scale: Uv,
+        thickness: f64,
+        cuts: &BTreeMap<(u32, u32), Vec<u32>>,
+    ) {
+        let mut moved = vec![];
+        let slope = MIN_ANGLE.tan();
+        let long = thickness / slope;
+        let row = axes[0].len();
+        for k in 0..2 {
+            let axis = &axes[k];
+            let other = &axes[1 - k];
+            let stride = if k == 0 { 1 } else { row };
+            for (edge, inside) in [(0, 1), (other.len() - 1, other.len() - 2)] {
+                let index = |i, j| i * stride + j * (row / stride);
+                let depth = (other[edge] - other[inside]).abs() * scale[1 - k];
+
+                for (i, v) in axis.windows(3).enumerate() {
+                    let [a, b] = [0, 1].map(|j| (v[j + 1] - v[j]) * scale[k]);
+                    let mid = index(i + 1, edge);
+                    let inner = index(i + 1, inside);
+                    let shift = if a.max(b) > long && (a + b) * 0.5 <= long {
+                        (b - a) * 0.5
+                    } else if self.walls.is_empty() && a.min(b) < depth * slope {
+                        let width = depth.max(thickness) * DENSE_ANGLE.tan();
+                        if a + b < 2. * width
+                            || [i, i + 2].iter().any(|&x| {
+                                let t = index(x, inside) as u32;
+                                cuts.contains_key(&(inner as u32, t))
+                                    || cuts.contains_key(&(t, inner as u32))
+                            })
+                        {
+                            continue;
+                        }
+                        let delta = if a < b { width - a } else { b - width };
+                        moved.push((inner, k, self.uv[inner][k]));
+                        self.uv[inner][k] += delta / scale[k];
+                        delta
+                    } else {
+                        continue;
+                    };
+                    moved.push((mid, k, self.uv[mid][k]));
+                    self.uv[mid][k] += shift / scale[k];
+                }
+            }
+        }
+        if moved.is_empty() {
+            return;
+        }
+        let mut swaps = vec![];
+        // Check both neighbors again in case two proposed moves overlap.
+        let walls_ok = moved.iter().all(|&(i, k, _)| {
+            let step = if k == 0 { 1 } else { row };
+            [i - step, i].iter().all(|&j| {
+                let span = (self.uv[j + step][k] - self.uv[j][k]) * scale[k];
+                (thickness * slope..=long).contains(&span)
+            })
+        });
+        if !walls_ok || self.minimum(scale, Some(&mut swaps)).is_none() {
+            for (i, k, p) in moved.into_iter().rev() {
+                self.uv[i][k] = p;
+            }
+        } else {
+            // Swap only the diagonals needed to clear the angle target.
+            for i in swaps {
+                let [[a, b, c], [_, _, d]] = self.faces.as_chunks::<2>().0[i];
+                self.faces[2 * i] = [b, c, d];
+                self.faces[2 * i + 1] = [b, d, a];
+            }
+        }
+    }
+
     pub fn finish(
         mut self,
         scale: Uv,
@@ -266,7 +351,7 @@ impl Rows {
         }
         // Keep the last valid layout unless the alternative preserves
         // winding, convexity and the tightest triangle on either skin.
-        let minimum = self.minimum(scale)?;
+        let minimum = self.minimum(scale, None)?;
         if !adjust.is_empty() {
             let mut exchange = |uv: &mut [Uv]| {
                 for (i, p) in &mut adjust {
@@ -274,7 +359,7 @@ impl Rows {
                 }
             };
             exchange(&mut self.uv);
-            if self.minimum(scale).is_none_or(|m| m < minimum) {
+            if self.minimum(scale, None).is_none_or(|m| m < minimum) {
                 exchange(&mut self.uv);
             }
         }
@@ -282,7 +367,7 @@ impl Rows {
     }
 
     // Smallest squared sine from the two longest sides of each triangle.
-    fn minimum(&self, scale: Uv) -> Option<f64> {
+    fn minimum(&self, scale: Uv, mut swaps: Option<&mut Vec<usize>>) -> Option<f64> {
         let mut minimum = 1_f64;
         // Flat, orthogonal control grids let us check both skins
         // in physical units without sampling the surface again.
@@ -301,27 +386,37 @@ impl Rows {
         }
         .sin()
         .powi(2);
+        let sine_squared = |[i, j, k]: [u32; 3]| {
+            let h = area(i, j, k);
+            let (x, y, z) = (squared(i, j), squared(j, k), squared(k, i));
+            let sides = (x * y).max(z * x.max(y));
+            if h <= 0. || h * h < threshold * sides {
+                None
+            } else {
+                Some(h * h / sides)
+            }
+        };
         // Faces come in pairs: a quad, or a triangle on each skin.
-        for pair in self.faces.as_chunks::<2>().0 {
-            let [[a, b, c], [d, e, f]] = *pair;
-            // Reject a concave quad even if its chosen diagonal is valid.
-            if a == d && c == e && a % 2 == c % 2 && (area(b, c, f) <= 0. || area(f, a, b) <= 0.) {
+        for (index, &[p, q]) in self.faces.as_chunks::<2>().0.iter().enumerate() {
+            let [a, b, c] = p;
+            let [d, e, f] = q;
+            if a % 2 != b % 2 || a % 2 != c % 2 {
+                continue;
+            }
+            let cell = a == d && c == e;
+            // A good diagonal alone does not establish convexity.
+            if cell && (area(b, c, f) <= 0. || area(f, a, b) <= 0.) {
                 return None;
             }
-            for &[i, j, k] in pair {
-                // Outer walls use the original boundary.
-                if i % 2 != j % 2 || i % 2 != k % 2 {
-                    continue;
-                }
-                let h = area(i, j, k);
-                let (x, y, z) = (squared(i, j), squared(j, k), squared(k, i));
-                let sides = (x * y).max(z * x.max(y));
-                if h <= 0. || h * h < threshold * sides {
-                    return None;
-                }
-                if h * h < minimum * sides {
-                    minimum = h * h / sides;
-                }
+            if let (Some(x), Some(y)) = (sine_squared(p), sine_squared(q)) {
+                minimum = minimum.min(x).min(y);
+            } else if cell {
+                minimum = minimum
+                    .min(sine_squared([b, c, f])?)
+                    .min(sine_squared([b, f, a])?);
+                swaps.as_mut()?.push(index);
+            } else {
+                return None;
             }
         }
         Some(minimum)

@@ -544,6 +544,11 @@ impl Route {
                 if inner.is_empty() { &ring } else { &inner },
                 steps,
                 reduce.then_some(error),
+                mode == Sampling::Assembly
+                    && sag.is_some()
+                    && !self.corners.is_empty()
+                    && self.pockets.is_empty()
+                    && matches!(self.source, Source::Levels(_)),
             )?;
             // A short turn may miss the volume test by a fraction.
             // Try a proportional correction before halving its allowance.
@@ -573,7 +578,7 @@ impl Route {
                     }
                     halves.push(w[1]);
                 }
-                let paired = self.connect(&halves, &ring, &ring, steps, None)?;
+                let paired = self.connect(&halves, &ring, &ring, steps, None, false)?;
                 if (paired.volume() / self.volume - 1.).abs() <= 0.0048 {
                     return Ok(Some(paired));
                 }
@@ -599,6 +604,7 @@ impl Route {
         inner: &[Pair],
         steps: usize,
         error: Option<f64>,
+        outline: bool,
     ) -> Result<Mesh> {
         let mut m = Mesh::default();
         let n = ring.len() as u32;
@@ -704,6 +710,8 @@ impl Route {
                 crate::turn::prism::planar_end(&mut m, i..i + n, i != 0)?;
             }
         } else {
+            // Reserve both ends before adding interior cap points.
+            let outline = outline && m.faces.len() + 4 * n as usize <= MAX_TRIANGLES;
             for (i, t) in [(0, stations[0]), (top, *stations.last().unwrap())] {
                 let center = m.vertices.len() as u32;
                 m.vertices.push(self.frame(t)[0]);
@@ -715,9 +723,11 @@ impl Route {
                         [center, a, b]
                     });
                 }
-                if n >= 64 && error.is_some() && matches!(self.source, Source::Sections(_)) {
+                if n >= 64
+                    && (outline || error.is_some() && matches!(self.source, Source::Sections(_)))
+                {
                     let start = m.faces.len() - n as usize;
-                    crate::turn::prism::refine_fan(&mut m, start, i != 0)
+                    crate::turn::prism::refine_fan(&mut m, start, i != 0, outline)
                 }
             }
         }
