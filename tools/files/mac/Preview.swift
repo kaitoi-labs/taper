@@ -89,7 +89,11 @@ final class ScriptPreview: NSViewController, QLPreviewingController {
   private var controlWidth: NSLayoutConstraint!
 
   override func loadView() {
-    preferredContentSize = NSSize(width: 800, height: 600)
+    // Only Quick Look needs a preferred size. SwiftUI already sizes the
+    // standalone view to the space below the window title bar.
+    if Bundle.main.bundleURL.pathExtension == "appex" {
+      preferredContentSize = NSSize(width: 800, height: 600)
+    }
     view = Canvas(frame: NSRect(origin: .zero, size: preferredContentSize))
     view.wantsLayer = true
     titleLabel.font = .systemFont(ofSize: 18, weight: .semibold)
