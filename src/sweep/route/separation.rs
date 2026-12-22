@@ -18,6 +18,19 @@ pub(super) fn simple(
                     continue;
                 }
                 if !apart([rail(a), rail(a + 1), rail(b), rail(b + 1)], 7, &mut budget) {
+                    // If just one edge links the failed pair, its endpoints
+                    // can identify a collapse, including across the seam.
+                    for (j, k) in [((a + 1) % n, b), ((b + 1) % n, a)] {
+                        if (j + 1) % n != k {
+                            continue;
+                        }
+                        if let Some(reason) = collapse(rail(j), rail(k), i + 1) {
+                            return Err(format!(
+                                "loft profile points {} and {} {reason}. Keep adjacent points distinct and in order",
+                                j + 1, k + 1
+                            ));
+                        }
+                    }
                     return Err(format!(
                         "cannot separate edges {} and {} in loft span {}. Match seams or add a station",
                         a+1,b+1,i+1
@@ -27,6 +40,30 @@ pub(super) fn simple(
         }
     }
     Ok(())
+}
+
+// Explain only a proven coincidence. A rotating edge can reverse its
+// projection without collapsing, so require a shared coordinate throughout.
+fn collapse(p: Rail, q: Rail, span: usize) -> Option<String> {
+    if p == q {
+        // A single cage loop can also be tested in isolation.
+        return Some("coincide".into());
+    }
+    for (end, level) in [(0, span), (3, span + 1)] {
+        if p[end] == q[end] {
+            return Some(format!("coincide at level {level}"));
+        }
+    }
+    for axis in 0..2 {
+        let gap = |t: usize| p[t][axis] - q[t][axis];
+        if gap(0) * gap(3) < 0. && (0..4).all(|t| p[t][1 - axis] == q[t][1 - axis]) {
+            return Some(format!(
+                "swap order in span {span} (levels {span} and {})",
+                span + 1
+            ));
+        }
+    }
+    None
 }
 
 fn apart<const N: usize>(r: [[Pair; 4]; N], depth: u8, budget: &mut usize) -> bool {
