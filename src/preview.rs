@@ -6,10 +6,7 @@ use crate::{
     output::{placed, Batch},
     Result,
 };
-const WIDTH: usize = 900;
-const HEIGHT: usize = 600;
-const W: usize = WIDTH * 2;
-const H: usize = HEIGHT * 2;
+pub(crate) const DEFAULT_SIZE: [usize; 2] = [900, 600];
 
 fn project(p: Point, view: u32) -> Point {
     let [x, y, z] = p;
@@ -119,21 +116,78 @@ pub(crate) fn view(
     legacy: bool,
     producer: &crate::producer::Producer,
 ) -> Result<Vec<u8>> {
+    Ok(raster(
+        scene,
+        batch,
+        (angle, legacy),
+        producer,
+        DEFAULT_SIZE,
+        None,
+        &|| false,
+    )?
+    .0)
+}
+
+/// One corner of an interactive preview triangle in camera space.
+/// Right, up, toward viewer. The visible frame has height 2, centred at zero.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct DisplayVertex {
+    pub position: [f32; 3],
+    pub normal: [f32; 3],
+    pub rgba: [u8; 4],
+    pub metallic: u8,
+    pub roughness: u8,
+    pub reserved: [u8; 2],
+}
+
+pub(crate) fn raster(
+    scene: &Scene,
+    batch: &Batch,
+    (angle, legacy): (u32, bool),
+    producer: &crate::producer::Producer,
+    [width, height]: [usize; 2],
+    mut corners: Option<&mut Vec<DisplayVertex>>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(Vec<u8>, Point)> {
+    let (cols, rows) = (width * 2, height * 2);
     let project = |p| project(p, angle);
+    let mut min = [f64::INFINITY; 3];
+    let mut max = [f64::NEG_INFINITY; 3];
     let mut low = [f64::INFINITY; 2];
     let mut high = [f64::NEG_INFINITY; 2];
     for (obj, &index) in scene.parts().iter().zip(&batch.indices) {
+        if cancelled() {
+            return Err("preview cancelled".into());
+        }
         for &v in &batch.shapes[index].vertices {
-            let p = project(placed(obj, v));
+            let point = placed(obj, v);
+            for k in 0..3 {
+                min[k] = min[k].min(point[k]);
+                max[k] = max[k].max(point[k]);
+            }
+            let p = project(point);
             for k in 0..2 {
                 low[k] = low[k].min(p[k]);
                 high[k] = high[k].max(p[k]);
             }
         }
     }
-    let scale = 0.90 * (W as f64 / (high[0] - low[0])).min(H as f64 / (high[1] - low[1]));
-    let mut depth = vec![f64::NEG_INFINITY; W * H];
-    let mut pixels = vec![[234u8, 237, 238]; W * H];
+    let scale = 0.90 * (cols as f64 / (high[0] - low[0])).min(rows as f64 / (high[1] - low[1]));
+    let center_z = project(std::array::from_fn(|i| (min[i] + max[i]) * 0.5))[2];
+    if let Some(buf) = &mut corners {
+        let count: usize = batch
+            .indices
+            .iter()
+            .map(|&i| batch.shapes[i].faces.len())
+            .sum();
+        // Never hand the host a partial mesh. Large scenes retain the still.
+        if count > 500_000 || buf.try_reserve_exact(count * 3).is_err() {
+            corners = None;
+        }
+    }
+    let mut depth = vec![f64::NEG_INFINITY; cols * rows];
+    let mut pixels = vec![[234u8, 237, 238]; cols * rows];
     let mut remaining = 400_000_000usize;
     let mut cache = std::collections::BTreeMap::new();
     // Composite the nearest visible optical surface over the opaque
@@ -166,7 +220,10 @@ pub(crate) fn view(
         let ramp = f
             .gradient
             .map(|g| crate::mesh::paint::Ramp::new(g, &mesh.vertices));
-        for face in &mesh.faces {
+        for (i, face) in mesh.faces.iter().enumerate() {
+            if i % 1024 == 0 && cancelled() {
+                return Err("preview cancelled".into());
+            }
             let colors = ramp
                 .as_ref()
                 .map(|r| face.map(|i| r.at(mesh.vertices[i as usize])));
@@ -194,11 +251,37 @@ pub(crate) fn view(
             let [a, b, c] = world.map(|p| {
                 let [x, y, z] = project(p);
                 [
-                    (x - (low[0] + high[0]) * 0.5) * scale + W as f64 / 2.,
-                    (y - (low[1] + high[1]) * 0.5) * scale + H as f64 / 2.,
+                    (x - (low[0] + high[0]) * 0.5) * scale + cols as f64 / 2.,
+                    (y - (low[1] + high[1]) * 0.5) * scale + rows as f64 / 2.,
                     z,
                 ]
             });
+            if let Some(buf) = &mut corners {
+                let opacity = match f.effect {
+                    Some((Effect::Glass, v)) => 100 - v,
+                    Some((Effect::Opacity, v)) => v,
+                    _ => 100,
+                };
+                let unit = 2. / rows as f64;
+                for (j, [x, y, z]) in [a, b, c].into_iter().enumerate() {
+                    let [r, g, b] = colors.map_or(obj.color, |cs| crate::mesh::paint::srgb(cs[j]));
+                    let n = normals.map_or(flat, |ns| ns[j]);
+                    let norm = dot(n, n).sqrt().max(1e-12);
+                    buf.push(DisplayVertex {
+                        position: [
+                            (x - cols as f64 * 0.5) * unit,
+                            1. - y * unit,
+                            (z - center_z) * scale * unit,
+                        ]
+                        .map(|v| v as f32),
+                        normal: [n[0], -n[1], n[2]].map(|v| (v / norm) as f32),
+                        rgba: [r, g, b, (u16::from(opacity) * 255 / 100) as u8],
+                        metallic: f.metallic,
+                        roughness: f.roughness,
+                        reserved: [0; 2],
+                    });
+                }
+            }
             let area = edge(a, b, c);
             if area.abs() < 1e-12 {
                 continue;
@@ -207,8 +290,8 @@ pub(crate) fn view(
                 (a[i].min(b[i]).min(c[i]).floor() as usize)
                     ..(a[i].max(b[i]).max(c[i]).ceil() as usize).min(max)
             };
-            let xs = span(0, W);
-            let ys = span(1, H);
+            let xs = span(0, cols);
+            let ys = span(1, rows);
             const ROWS: usize = 8;
             for start in (ys.start..ys.end).step_by(ROWS) {
                 let rows = start..(start + ROWS).min(ys.end);
@@ -227,7 +310,7 @@ pub(crate) fn view(
                         let v = edge(c, a, pt) / area;
                         let w = 1. - u - v;
                         let z = u * a[2] + v * b[2] + w * c[2];
-                        let i = y * W + x;
+                        let i = y * cols + x;
                         if u.min(v).min(w) >= -1e-9 && z > depth[i] {
                             depth[i] = z;
                             pixels[i] = constant.unwrap_or_else(|| {
@@ -258,13 +341,13 @@ pub(crate) fn view(
     } else {
         format!("# {}\n", producer.credit())
     };
-    let mut bytes = format!("P6\n{credit}{WIDTH} {HEIGHT}\n255\n").into_bytes();
-    bytes.reserve(WIDTH * HEIGHT * 3);
-    for y in (0..H).step_by(2) {
-        for x in (0..W).step_by(2) {
-            let i = y * W + x;
+    let mut bytes = format!("P6\n{credit}{width} {height}\n255\n").into_bytes();
+    bytes.reserve(width * height * 3);
+    for y in (0..rows).step_by(2) {
+        for x in (0..cols).step_by(2) {
+            let i = y * cols + x;
             for (channel, _) in pixels[i].iter().enumerate() {
-                let sum: u16 = [i, i + 1, i + W, i + W + 1]
+                let sum: u16 = [i, i + 1, i + cols, i + cols + 1]
                     .map(|j| u16::from(pixels[j][channel]))
                     .iter()
                     .sum();
@@ -272,5 +355,8 @@ pub(crate) fn view(
             }
         }
     }
-    Ok(bytes)
+    if cancelled() {
+        return Err("preview cancelled".into());
+    }
+    Ok((bytes, sub(max, min)))
 }

@@ -173,6 +173,92 @@ pub fn encode_preview<'a>(
     crate::preview::render(target.scene(), &batch)
 }
 
+/// A display approximation. The world extents are measured from the sampled
+/// assembly in millimetres and must not be used to validate a fit.
+#[derive(Debug)]
+pub struct Snapshot {
+    pub design: String,
+    pub parts: usize,
+    pub size_mm: Point,
+    pub ppm: Vec<u8>,
+}
+
+/// Render only a still from UTF-8 source. View order is iso, front, back,
+/// left, right, top. Cancellation is cooperative between modeling stages
+/// and throughout rasterization. Use an isolated worker for hard deadlines.
+pub fn snapshot(
+    source: &str,
+    size: [usize; 2],
+    view: u32,
+    cancelled: impl Fn() -> bool,
+) -> Result<Snapshot> {
+    snapshot_impl(source, size, view, None, &cancelled)
+}
+
+pub use crate::preview::DisplayVertex;
+
+/// Also collect an orbitable triangle list in the same pass. If the model
+/// exceeds 500,000 triangles the list is empty and the still remains valid.
+pub fn interactive_preview(
+    source: &str,
+    size: [usize; 2],
+    cancelled: impl Fn() -> bool,
+) -> Result<(Snapshot, Vec<DisplayVertex>)> {
+    let mut corners = Vec::new();
+    let still = snapshot_impl(source, size, 0, Some(&mut corners), &cancelled)?;
+    Ok((still, corners))
+}
+
+fn snapshot_impl(
+    source: &str,
+    size: [usize; 2],
+    view: u32,
+    corners: Option<&mut Vec<DisplayVertex>>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Snapshot> {
+    if source.is_empty() || source.len() > 262144 {
+        return Err("expected 1–262144 UTF-8 bytes".into());
+    }
+    if view > 5 {
+        return Err("unknown preview direction".into());
+    }
+    if !size.iter().all(|v| (1..=2048).contains(v)) || size[0] * size[1] > 1_048_576 {
+        return Err("preview requires 1–2048 pixels per side and at most 1048576 pixels".into());
+    }
+    let check = || {
+        if cancelled() {
+            Err("preview cancelled")
+        } else {
+            Ok(())
+        }
+    };
+    check()?;
+    let scene = crate::revision::resolve(source)?;
+    check()?;
+    let batch = Target::from(&scene).build(
+        Resolution::automatic(&scene)?,
+        &[true],
+        Sampling::Assembly,
+        None,
+    )?;
+    check()?;
+    let (ppm, size_mm) = crate::preview::raster(
+        &scene,
+        &batch,
+        (view, false),
+        &Producer::default(),
+        size,
+        corners,
+        cancelled,
+    )?;
+    Ok(Snapshot {
+        design: scene.name().to_owned(),
+        parts: scene.parts().len(),
+        size_mm,
+        ppm,
+    })
+}
+
 pub fn encode_mesh<'a>(
     scene: impl Into<Target<'a>>,
     kind: MeshFile,

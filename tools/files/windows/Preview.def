@@ -1,0 +1,4 @@
+LIBRARY Preview
+EXPORTS
+    DllGetClassObject
+    DllCanUnloadNow

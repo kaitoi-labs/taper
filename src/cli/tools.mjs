@@ -112,7 +112,7 @@ async function install(base,lite) {
   }
 }
 
-export async function tools(id,args,cli,skills) {
+export async function tools(id,args,cli,skills,previews) {
   const base = join(homedir(),'.'+id,'tools')
   const [cmd,arg,option] = args
   if (cmd==='replay') {
@@ -140,11 +140,12 @@ export async function tools(id,args,cli,skills) {
   const blender = capture('blender',['--version']) || (application ? capture(application,['--version']) : null)
   const checks = Object.fromEntries(Object.keys(groups).map(k=>[k,!!py?.[k]]))
   const report = {node:process.versions.node,python:py?.path??null,version:py?.version??null,
-    managed:!!own,checks,blender:blender?.split('\n')[0]||null,ready:ready(py,false)}
+    managed:!!own,checks,blender:blender?.split('\n')[0]||null,ready:ready(py,false),files:previews}
   if (arg==='--json') return console.log(JSON.stringify(report))
   console.log(id+'  /  Optional tools\nStandard modeling and exports work without Python.')
   console.log(py ? 'Python '+py.version+'  '+py.path : 'Python 3.11+ unavailable')
   for (const [k,label] of Object.entries(groups)) console.log((checks[k]?'  Ready    ':'  Missing  ')+label)
   console.log(report.blender || 'Blender unavailable · use the built-in preview')
+  if (previews) console.log('File previews · '+previews.message)
   if (!report.ready) console.log('Optional setup: '+id+' tools install')
 }

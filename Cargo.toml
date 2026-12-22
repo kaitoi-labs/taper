@@ -1,6 +1,6 @@
 [package]
 name = "taper"
-version = "0.4.0"
+version = "0.5.0"
 license = "GPL-3.0-or-later"
 edition = "2021"
 build = "src/cli/build.rs"
@@ -22,3 +22,8 @@ opt-level = 1
 
 [profile.dev.package."*"]
 opt-level = 0
+
+[[example]]
+name = "file_preview"
+crate-type = ["staticlib"]
+path = "src/cli/file_preview.rs"
