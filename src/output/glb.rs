@@ -153,6 +153,7 @@ pub(super) fn glb(
     legacy: Option<&BTreeMap<Pattern, Vec<u8>>>,
     producer: &crate::producer::Producer,
     size: Option<usize>,
+    cache: Option<&mut MeshCache>,
 ) -> Result<Vec<u8>> {
     let atlas = if let Some(side) = size {
         Some(atlas::coordinates(
@@ -160,6 +161,7 @@ pub(super) fn glb(
             side,
             scene,
             true,
+            cache,
             |id, _, emit| {
                 for &[a, b, c] in &batch.shapes[id].faces {
                     emit([a, b, c, a]);

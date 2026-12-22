@@ -6,6 +6,7 @@ use crate::{
 };
 use std::cell::RefCell;
 thread_local! {
+    static MESHES:RefCell<output::MeshCache>=RefCell::new(output::MeshCache::default());
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<output::Files> = const { RefCell::new(output::Files::new()) };
 }
@@ -43,6 +44,7 @@ fn build(
     layout: u32,
     view: u32,
     atlas: Option<u32>,
+    cache: Option<&mut output::MeshCache>,
 ) -> Result<output::Files> {
     if source.len() > 262144 {
         return Err("source exceeds 256 KiB".into());
@@ -79,6 +81,9 @@ fn build(
         )
     };
     let mut target = output::Target::from(&scene);
+    if let Some(c) = cache {
+        target = target.with_cache(c);
+    }
     if let Some(side) = atlas {
         target = target.with_atlas(side as usize)?
     }
@@ -91,12 +96,29 @@ fn build(
 }
 #[no_mangle]
 pub extern "C" fn run(chord_um: u32, layout: u32, view: u32) -> u32 {
-    execute(|s| build(s, chord_um, layout, view, None))
+    execute(|s| build(s, chord_um, layout, view, None, None))
 }
 
 #[no_mangle]
 pub extern "C" fn run_atlas(chord_um: u32, layout: u32, view: u32, size: u32) -> u32 {
-    execute(|s| build(s, chord_um, layout, view, Some(size)))
+    execute(|s| build(s, chord_um, layout, view, Some(size), None))
+}
+
+/// One instance per editing session. Zero disables UV packing.
+#[no_mangle]
+pub extern "C" fn run_cached(chord_um: u32, layout: u32, view: u32, size: u32) -> u32 {
+    execute(|s| {
+        MESHES.with_borrow_mut(|cache| {
+            build(
+                s,
+                chord_um,
+                layout,
+                view,
+                (size != 0).then_some(size),
+                Some(cache),
+            )
+        })
+    })
 }
 
 #[no_mangle]

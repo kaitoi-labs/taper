@@ -30,7 +30,14 @@ export interface CheckResult {
   missing: string[]
   unexpected: string[]
 }
+export interface EditSession {
+  (source: string, options?: Options): Delivery
+  /** Release the instance and its cached geometry. The next edit starts fresh. */
+  clear(): void
+}
 export interface Build {
+  /** Create an isolated edit session for successive versions of one design. */
+  session(): EditSession
   (source: string, options?: Options): Delivery
   check(source: string, options?: CheckOptions): CheckResult
   inspect(source: string, options?: Pick<CheckOptions, 'set'>): {

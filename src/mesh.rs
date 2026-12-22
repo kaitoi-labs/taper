@@ -18,7 +18,7 @@ pub(crate) const QUAD_COSINE: f64 = 0.999;
 
 pub(crate) const MAX_TRIANGLES: usize = 1_000_000;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Mesh {
     pub vertices: Vec<Point>,
     pub faces: Vec<[u32; 3]>,
