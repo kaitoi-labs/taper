@@ -10,12 +10,13 @@ type Uv = [f64; 2];
 type Polygon = [u32; 4];
 pub(super) type Corners = [[f32; 2]; 4];
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 struct Island {
     faces: Vec<usize>,
     size: Uv,
 }
 
+#[derive(PartialEq)]
 struct Charts {
     original: Option<Box<Self>>,
     faces: Vec<[Uv; 4]>,
@@ -48,6 +49,7 @@ pub(super) fn coordinates(
     side: usize,
     scene: &Scene,
     flip_v: bool,
+    cache: Option<&mut MeshCache>,
     visit: impl Fn(usize, &Instance, &mut dyn FnMut(Polygon)),
 ) -> Result<Vec<Vec<Corners>>> {
     let mut shapes = Vec::with_capacity(batch.shapes.len());
@@ -68,7 +70,81 @@ pub(super) fn coordinates(
         trials.push(surface.strips(part, &charts, batch.indices.len() == 1));
         shapes.push(charts);
     }
-    pack::pack(&shapes, &trials, &batch.indices, side, scene, flip_v)
+    // Test the actual inputs to the packer after all neighbor corrections.
+    // The only per-placement transform used by packing is handedness.
+    let Some(cache) = cache else {
+        return pack::pack(&shapes, &trials, &batch.indices, side, scene, flip_v);
+    };
+    let reflected = scene
+        .parts()
+        .iter()
+        .map(|p| p.frame.reflected)
+        .collect::<Vec<_>>();
+    if let Some(last) = &cache.atlas {
+        if last.side == side
+            && last.flip_v == flip_v
+            && last.ids == batch.indices
+            && last.reflected == reflected
+            && last.shapes == shapes
+            && last.trials == trials
+        {
+            cache.reused_atlas = true;
+            return Ok(last.uv.clone());
+        }
+    }
+    cache.atlas = None;
+    let uv = pack::pack(&shapes, &trials, &batch.indices, side, scene, flip_v)?;
+    let size = storage(&shapes)
+        + storage(&trials)
+        + shapes
+            .iter()
+            .chain(trials.iter().flatten())
+            .map(Charts::buffers)
+            .sum::<usize>()
+        + std::mem::size_of_val(&batch.indices[..])
+        + storage(&reflected)
+        + storage(&uv)
+        + uv.iter().map(storage).sum::<usize>();
+    if size <= 32 * 1024 * 1024 {
+        cache.atlas = Some(Box::new(Packed {
+            shapes,
+            trials,
+            side,
+            flip_v,
+            ids: batch.indices.clone(),
+            reflected,
+            uv: uv.clone(),
+        }));
+    }
+    Ok(uv)
+}
+
+pub(super) struct Packed {
+    shapes: Vec<Charts>,
+    trials: Vec<Option<Charts>>,
+    ids: Vec<usize>,
+    reflected: Vec<bool>,
+    side: usize,
+    flip_v: bool,
+    uv: Vec<Vec<Corners>>,
+}
+fn storage<T>(v: &Vec<T>) -> usize {
+    v.capacity() * std::mem::size_of::<T>()
+}
+impl Charts {
+    fn buffers(&self) -> usize {
+        storage(&self.faces)
+            + storage(&self.islands)
+            + self
+                .islands
+                .iter()
+                .map(|i| storage(&i.faces))
+                .sum::<usize>()
+            + self
+                .original
+                .as_ref()
+                .map_or(0, |c| std::mem::size_of::<Self>() + c.buffers())
+    }
 }
 
 impl Charts {

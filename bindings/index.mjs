@@ -1,4 +1,4 @@
-// Compile once per engine. A fresh instance isolates each result and any traps.
+// Ordinary calls are isolated. Each opt-in edit session owns a separate instance.
 export async function createEngine(bytes) {
   if (bytes === undefined) {
     const url = new URL('./engine.wasm', import.meta.url)
@@ -29,11 +29,29 @@ export async function createEngine(bytes) {
     if (status) throw Error(text)
     return JSON.parse(text)
   }
+  function session() {
+    let api
+    function clear() { api = undefined }
+    function edit(source, options) {
+      try {
+        api ??= new WebAssembly.Instance(module, {}).exports
+        return deliver(source, options, api)
+      } catch (error) {
+        clear()
+        throw error
+      }
+    }
+    return Object.assign(edit, { clear })
+  }
   return Object.assign(build, {
+    session,
     check: (source, options) => analyze(0, source, options),
     inspect: (source, options) => analyze(1, source, options)
   })
-  function build(source, { chord = 'auto', atlas, layout = 'assembly', stepLayout = 'auto', view = 'iso' } = {}) {
+  function build(source, options) {
+    return deliver(source, options)
+  }
+  function deliver(source, { chord = 'auto', atlas, layout = 'assembly', stepLayout = 'auto', view = 'iso' } = {}, sessionApi) {
     if (typeof source !== 'string') throw TypeError('Expected a script string')
     const input = new TextEncoder().encode(source)
     if (!input.length || input.length > 262144) throw RangeError('Expected 1–262144 UTF-8 bytes')
@@ -46,13 +64,15 @@ export async function createEngine(bytes) {
     if (mode < 0 || camera < 0) throw RangeError('Unknown layout or view')
     if (atlas !== undefined && (!Number.isInteger(atlas) || atlas < 256 || atlas > 16384 || (atlas & (atlas - 1))))
       throw new RangeError('atlas size must be a power of two from 256 to 16384')
-    const api = new WebAssembly.Instance(module, {}).exports
+    const api = sessionApi ?? new WebAssembly.Instance(module, {}).exports
     const ptr = api.input(input.length)
     if (!ptr) throw Error('Cannot reserve input')
     new Uint8Array(api.memory.buffer, ptr, input.length).set(input)
     const quality = chord === 'auto' ? 0xffffffff : chord
     const flags = mode | (step << 8)
-    const status = atlas === undefined ? api.run(quality, flags, camera) : api.run_atlas(quality, flags, camera, atlas)
+    const status = sessionApi
+      ? api.run_cached(quality, flags, camera, atlas ?? 0)
+      : atlas === undefined ? api.run(quality, flags, camera) : api.run_atlas(quality, flags, camera, atlas)
     function result(i) {
       const start = api.result_ptr(i), size = api.result_len(i)
       if (!start || !size) throw Error('Missing result')

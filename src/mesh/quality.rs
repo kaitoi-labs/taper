@@ -3,7 +3,7 @@ use super::*;
 
 /// A fixed count or a sampling plan for one scene. Recompute a chord
 /// plan after editing the design. The radial count also governs fit tests.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Resolution {
     pub(crate) radial: usize,
     pub(crate) adaptive: Option<f64>,

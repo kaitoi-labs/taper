@@ -189,6 +189,7 @@ pub(super) fn obj(
     strips: Option<&[ObjFaces]>,
     sag: Option<f64>,
     size: Option<usize>,
+    cache: Option<&mut MeshCache>,
 ) -> Result<Vec<u8>> {
     use std::fmt::Write;
     let visit = |index: usize, part: &Instance, mut emit: &mut dyn FnMut([u32; 4])| {
@@ -207,7 +208,7 @@ pub(super) fn obj(
         }
     };
     let atlas = if let Some(side) = size {
-        Some(atlas::coordinates(batch, side, scene, false, visit)?)
+        Some(atlas::coordinates(batch, side, scene, false, cache, visit)?)
     } else {
         None
     };

@@ -1,6 +1,8 @@
 //! Delivery adapters. All work is done in memory before publishing one file.
 pub use crate::step::StepLayout;
 mod atlas;
+mod reuse;
+pub use reuse::MeshCache;
 mod obj;
 use obj::{arity, cell, obj, polygons};
 mod glb;
@@ -36,6 +38,7 @@ pub enum Format {
 /// Selection never edits the design or removes an assembly fit check.
 pub struct Target<'a> {
     source: &'a Scene,
+    cache: Option<&'a mut MeshCache>,
     atlas: Option<usize>,
     only: Option<(usize, Box<Scene>)>,
 }
@@ -43,6 +46,7 @@ impl<'a> From<&'a Scene> for Target<'a> {
     fn from(source: &'a Scene) -> Self {
         Self {
             source,
+            cache: None,
             only: None,
             atlas: None,
         }
@@ -66,8 +70,16 @@ impl<'a> Target<'a> {
         Ok(Self {
             source,
             atlas: None,
+            cache: None,
             only: Some((index, Box::new(source.isolate(part)))),
         })
+    }
+
+    /// Reuse local samples from the last export in this editing session.
+    /// Recheck assembly constraints and material attributes on every export.
+    pub fn with_cache(mut self, cache: &'a mut MeshCache) -> Self {
+        self.cache = Some(cache);
+        self
     }
 
     /// Pack unique UV islands for mesh export, with four texels of padding per edge.
@@ -83,7 +95,13 @@ impl<'a> Target<'a> {
         self.only.as_ref().map_or(self.source, |(_, s)| s)
     }
 
-    fn build(&self, quality: Resolution, frames: &[bool], mode: Sampling) -> Result<Batch> {
+    fn build(
+        &self,
+        quality: Resolution,
+        frames: &[bool],
+        mode: Sampling,
+        cache: Option<&mut MeshCache>,
+    ) -> Result<Batch> {
         // Fit tolerances depend on both sides of the fit, their transforms
         // and the rounding performed by each format. Compact wires also need
         // their neighbors to make the same clearance decision as the assembly.
@@ -94,7 +112,7 @@ impl<'a> Target<'a> {
                     && quality.adaptive.is_some()
                     && matches!(&*self.source.parts()[*i].solid, crate::eval::Solid::Tube(_)))
         }) {
-            let mut full = build(self.source, quality, frames, mode)?;
+            let mut full = build(self.source, quality, frames, mode, cache)?;
             let mesh = full.shapes.swap_remove(full.indices[*i]);
             return Ok(Batch {
                 refined: vec![full.refined[full.indices[*i]]],
@@ -103,7 +121,7 @@ impl<'a> Target<'a> {
                 adaptive_rounds: full.adaptive_rounds,
             });
         }
-        build(self.scene(), quality, frames, mode)
+        build(self.scene(), quality, frames, mode, cache)
     }
 }
 
@@ -149,11 +167,10 @@ pub fn encode_preview<'a>(
     layout: Layout,
 ) -> Result<Vec<u8>> {
     layout.check(false)?;
-    let target = scene.into();
-    crate::preview::render(
-        target.scene(),
-        &target.build(quality, &[true], layout.sampling())?,
-    )
+    let mut target = scene.into();
+    let cache = target.cache.take();
+    let batch = target.build(quality, &[true], layout.sampling(), cache)?;
+    crate::preview::render(target.scene(), &batch)
 }
 
 pub fn encode_mesh<'a>(
@@ -163,9 +180,15 @@ pub fn encode_mesh<'a>(
     layout: Layout,
 ) -> Result<Vec<u8>> {
     layout.check(matches!(kind, MeshFile::Obj))?;
-    let target = scene.into();
+    let mut target = scene.into();
+    let mut cache = target.cache.take();
     let scene = target.scene();
-    let mut b = target.build(quality, &[matches!(kind, MeshFile::Glb)], layout.sampling())?;
+    let mut b = target.build(
+        quality,
+        &[matches!(kind, MeshFile::Glb)],
+        layout.sampling(),
+        cache.as_deref_mut(),
+    )?;
     match kind {
         MeshFile::Glb => glb(
             scene,
@@ -174,11 +197,19 @@ pub fn encode_mesh<'a>(
             None,
             &Producer::default(),
             target.atlas,
+            cache,
         ),
         MeshFile::Obj => {
             let native = quality.chord.is_some();
             let strips = b.refine(scene, layout, native)?;
-            obj(scene, &b, strips.as_deref(), quality.chord, target.atlas)
+            obj(
+                scene,
+                &b,
+                strips.as_deref(),
+                quality.chord,
+                target.atlas,
+                cache,
+            )
         }
         MeshFile::Stl => stl(scene, &b, &Producer::default()),
     }
@@ -191,7 +222,7 @@ pub(crate) fn historical_views(
     images: &BTreeMap<crate::design::Pattern, Vec<u8>>,
     files: &mut Files,
 ) -> Result<()> {
-    let batch = Target::from(scene).build(n.into(), &[true, false], mode)?;
+    let batch = Target::from(scene).build(n.into(), &[true, false], mode, None)?;
     files.insert(
         "view.glb",
         glb(
@@ -200,6 +231,7 @@ pub(crate) fn historical_views(
             Sampling::Grid,
             Some(images),
             &Producer::legacy(),
+            None,
             None,
         )?,
     );
@@ -230,13 +262,14 @@ pub(crate) fn bundle<'a>(
 }
 
 pub(crate) fn assemble(
-    target: Target<'_>,
+    mut target: Target<'_>,
     n: Resolution,
     mode: Sampling,
     archive: Option<(step::Encoding, &Producer)>,
     preview: Option<u32>,
     step_layout: StepLayout,
 ) -> Result<Files> {
+    let mut cache = target.cache.take();
     let scene = target.scene();
     let mut files = Files::new();
     let current = Producer::default();
@@ -252,10 +285,10 @@ pub(crate) fn assemble(
             },
         );
     }
-    let batch = target.build(n, &[true, false], mode)?;
+    let batch = target.build(n, &[true, false], mode, cache.as_deref_mut())?;
     files.insert(
         "view.glb",
-        glb(scene, &batch, mode, None, producer, target.atlas)?,
+        glb(scene, &batch, mode, None, producer, target.atlas, cache)?,
     );
     files.insert("print.stl", stl(scene, &batch, producer)?);
     if let Some(view) = preview {
@@ -353,12 +386,25 @@ impl Batch {
         Ok(matches!(layout, Layout::Seams).then_some(strips))
     }
 }
-fn build(scene: &Scene, quality: Resolution, frames: &[bool], mode: Sampling) -> Result<Batch> {
+fn build(
+    scene: &Scene,
+    quality: Resolution,
+    frames: &[bool],
+    mode: Sampling,
+    mut reuse: Option<&mut MeshCache>,
+) -> Result<Batch> {
     let mut refined = false;
-    match sample_batch(scene, quality, frames, mode, Some(&mut refined)) {
+    match sample_batch(
+        scene,
+        quality,
+        frames,
+        mode,
+        Some(&mut refined),
+        reuse.as_deref_mut(),
+    ) {
         // Repeated placements or a wire clearance correction may consume
         // the remaining triangle budget. Preserve the original export.
-        Err(_) if refined => sample_batch(scene, quality, frames, mode, None),
+        Err(_) if refined => sample_batch(scene, quality, frames, mode, None, reuse),
         result => result,
     }
 }
@@ -369,6 +415,7 @@ fn sample_batch(
     frames: &[bool],
     mode: Sampling,
     mut refined: Option<&mut bool>,
+    mut reuse: Option<&mut MeshCache>,
 ) -> Result<Batch> {
     let assembly =
         matches!(mode, Sampling::Assembly | Sampling::Lightweight) && scene.fits().is_empty();
@@ -380,6 +427,7 @@ fn sample_batch(
         indices: vec![],
     };
     let mut cache = BTreeMap::new();
+    let mut next = MeshCache::default();
     let (mode, grids) = if matches!(mode, Sampling::Assembly | Sampling::Lightweight) {
         (Sampling::Compact, assembly::grids(scene, quality)?)
     } else {
@@ -412,18 +460,21 @@ fn sample_batch(
                 }
                 None => (quality, mode),
             };
-            let mesh =
-                sampled(&p.solid, local, sampling).map_err(|e| format!("{}: {e}", p.path))?;
-            let detail = refined
-                .as_deref_mut()
-                .filter(|_| assembly)
-                .and_then(|flag| {
-                    let next = assembly::detail(&p.solid, &mesh, local)?;
-                    *flag = true;
-                    Some(next)
-                });
-            batch.refined.push(detail.is_some());
-            batch.shapes.push(detail.unwrap_or(mesh));
+            let request = reuse::Request {
+                quality: local,
+                sampling,
+                detail: assembly && refined.is_some(),
+            };
+            let (mesh, detailed) = if let Some(previous) = reuse.as_deref_mut() {
+                next.sample(previous, p, request)?
+            } else {
+                request.sample(p)?
+            };
+            if let Some(flag) = refined.as_deref_mut() {
+                *flag |= detailed;
+            }
+            batch.refined.push(detailed);
+            batch.shapes.push(mesh);
             cache.insert(id, index);
             index
         };
@@ -432,6 +483,11 @@ fn sample_batch(
             return Err("mesh budget exceeded (one million placed triangles)".into());
         }
         batch.indices.push(index);
+    }
+    // Cache only local samples. Panel, wire and fit decisions depend on neighbors.
+    if let Some(slot) = reuse {
+        next.atlas = slot.atlas.take();
+        *slot = next;
     }
     if assembly && quality.chord.is_some() {
         assembly::panels(scene, &mut batch, quality)?;

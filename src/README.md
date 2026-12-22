@@ -20,6 +20,8 @@ Follow a part from its script to its files. The most useful dividing line is bet
 3. [Resolution](mesh/quality.rs) determines the target. The [assembly planner](output/assembly.rs) shares mating grids. [Transported windings](sweep/rail/wind.rs) and [plain rails](sweep/rail.rs) share a [continuous clearance check](sweep/rail/clearance.rs). [Wire clearance](output/proximity.rs) can require finer sampling around a connection.
 4. [Display normals](mesh/shading.rs) feed [GLB](output/glb.rs) and [preview](preview.rs). [OBJ](output/obj.rs) and the manufacturing writers use the original topology.
 
+[Edit sessions](../docs/guide.md#rebuild-after-an-edit) can reuse [local samples](output/reuse.rs) before clearance corrections. [Atlas packing](output/atlas.rs) compares the resulting charts and placements' handedness before reusing UVs.
+
 ## Follow an intersecting drill
 
 1. The [service example](../examples/service.taper) finishes the planar stock before the through cuts. [Ordered composition](turn/prism/compose.rs) resolves its supporting planes.

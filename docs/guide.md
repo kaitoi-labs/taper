@@ -637,7 +637,7 @@ node tools/guest.mjs target/wasm32-unknown-unknown/release/modeling.wasm example
 The [example host](../tools/guest.mjs) accepts a script of at most 256 KiB. `input(bytes)` reserves guest memory. Copy UTF-8 there, then call `run(chord_um, layout, view)`. Layouts 0–3 select compact, shared, rings or assembly. The Node example accepts the layout after the chord value. Use `auto` for automatic quality with assembly layout. The raw interface reserves `0xffffffff` for this target and takes an explicit layout code. Views 0–5 select iso, front, back, left, right or top. Read `result_ptr(id)` and `result_len(id)` against the current memory buffer. Slot 0 contains UTF-8 status. On a zero return, slots 1–4 contain GLB, STEP, STL and PPM. A nonzero return leaves just the error in slot 0. Copy results before another input or run. Discard the instance on a trap. Use host memory and runtime limits for untrusted designs. This provisional interface requires chord and STEP support for the whole scene.
 
 
-For Node or a browser, the [JavaScript binding](../bindings/index.mjs) accepts the module bytes. Each call runs a fresh instance. Use a worker for larger scenes.
+For Node or a browser, the [JavaScript binding](../bindings/index.mjs) accepts the module bytes. Ordinary builds each use a fresh instance. Use a worker for larger scenes.
 
 ```js
 import { readFile, writeFile } from 'node:fs/promises'
@@ -646,3 +646,21 @@ const build = await createEngine(await readFile('target/wasm32-unknown-unknown/r
 const part = build('design Plate\npart body = box(64mm,40mm,6mm) |> round(1mm)\n')
 await writeFile('plate.glb', part.glb)
 ```
+
+### Rebuild after an edit
+
+For an interactive editor, call `build.session()` once per design. Pass the complete, updated source on each edit. The returned files are independent copies.
+
+```js
+const edit = build.session()
+const source = 'design Dial\npart knob = cylinder(18mm,12mm) |> color(#393836)\n'
+const original = edit(source, { atlas: 1024 })
+const orange = edit(source.replace('#393836', '#EB652D'), { atlas: 1024 })
+edit.clear()
+```
+
+Each session owns one WebAssembly instance. Clearing it or encountering an error discards the instance. The next edit starts fresh. Separate command-line invocations share no state.
+
+Rust callers can keep an `output::MeshCache::default()` and pass `output::Target::from(scene).with_cache(&mut cache)` to mesh or preview exports. Use `cache.reused()` to count distinct local meshes reused and `cache.reused_atlas()` to check packing reuse. Drop the cache when closing the design.
+
+Every edit still resolves the design. The exporter can reuse a local mesh when the path, resolved solid and sampling plan agree. Moving a part can change the automatic tolerance or the clearances around it. The exporter checks those constraints again and rebuilds materials and placements. A UV atlas can keep its packing only when the charts, alternatives, instance order, handedness, format orientation and texture size match. STEP generation is independent.
