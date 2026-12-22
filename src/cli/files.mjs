@@ -309,6 +309,9 @@ export async function files(id, args, version, manifest) {
     if (before) {
       try {
         if (mac) registration(ctx,'remove')
+        // Windows can move the folder even while Explorer has the DLL mapped.
+        // Probe write access without truncating it, before swapping any files.
+        else fs.closeSync(fs.openSync(ctx.app,'r+'))
         fs.renameSync(folder,old)
       } catch (error) {
         if (mac) registration(ctx,'add')
