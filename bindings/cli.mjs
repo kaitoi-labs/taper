@@ -18,6 +18,7 @@ const id = Object.keys(bin)[0]
 const help = `${name} ${version}
   ${id} doctor [--json]
   ${id} tools install [--vision]
+  ${id} replay REPORT|SCRIPT --output NEW.mp4 [--help]
   ${id} skill
   ${id} skills install [DIRECTORY|--global]
   ${id} spec [brief]
@@ -81,10 +82,11 @@ const previousFiles = new Map([
   [join('references', 'shapes.md'), [
     '15bb7152d5ca9110242bf9ca5b64bd09cf1d9b44f5054a70d2688fcd3889c44e',
     'd5b4673e530bafd3b3468157eb8411e7972c950ff9129ba93bae9524c409bd1b']],
-  [join('scripts', 'report.mjs'), ['27c7caea115408d134aea65444c4a52e243045db55b61582d3cdbabb889834a8']],
+  [join('scripts', 'report.mjs'), ['adc8c468d7b988cc23c695cd5c4fe5cafc4c215db274c3f855b28481a55db37e', '27c7caea115408d134aea65444c4a52e243045db55b61582d3cdbabb889834a8']],
   [join('scripts', 'depth.py'), ['da0fd3fc6c449980effd0fe8b3bae01da0c6c3018c8a9b2b4b6909752870f7d9']],
   ['USAGE.md', ['e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
   ['SKILL.md', [
+    '0b82dd2c3a74fbfc4400b4caccd1bfdaaaa3064461eb7f78e6cff2246b823a22',
     '4aaffb62ae7a82036dfd3ece4f87b015f7de777993615d0e5244c4c25ea42b98','5b5924ba799a5fb466cb06d0d53ecbf501c0ff0e8b9196f5e11f13a587a253bb',
     '5a12d610a2d33b21f39622a42c6fd12b4683e4dfc5bd4ae6f934e79a06145c58',
     'ece9673844bda4b52c99a80b7ac188b8769f1b3f796714f43207d7bebf8129c2',
@@ -101,7 +103,9 @@ async function checkInstalled(from, to, existing, updates) {
     const local = await lstat(b).catch(error => {
       if (error.code !== 'ENOENT') throw conflict
       // Add new bundled files without silently restoring arbitrary deleted files.
-      if ([join('scripts', 'report.mjs'), join('scripts', 'recover.py'), join('scripts', 'trace_mark.py'),
+      if ([join('scripts', 'replay.py'), join('scripts', 'replay_film.py'), join('scripts', 'replay_views.py'),
+        join('scripts', 'replay_step.py'),
+        join('references', 'replay.md'), join('scripts', 'report.mjs'), join('scripts', 'recover.py'), join('scripts', 'trace_mark.py'),
         join('references', 'photo-fit.md'), join('examples', 'parting.' + id),
         join('examples', 'sculpt.' + id)].includes(file)) return
       const { dir, name, ext } = parse(file)
@@ -128,9 +132,9 @@ async function checkInstalled(from, to, existing, updates) {
 try {
   if (cmd === undefined || cmd === '--help') console.log(help)
   else if (cmd === '--version') console.log(version)
-  else if (cmd === 'doctor' || cmd === 'tools') {
+  else if (cmd === 'doctor' || cmd === 'tools' || cmd === 'replay') {
     const { tools } = await import('./src/cli/tools.mjs')
-    await tools(id, process.argv.slice(2))
+    await tools(id, process.argv.slice(2), [process.execPath, process.argv[1]], join(root, 'skills'))
   } else if (cmd === 'skill' && !arg) console.log(join(root, 'skills', 'model-solids', 'SKILL.md'))
   else if ((cmd === 'skills' || cmd === 'skill') && arg === 'install' && process.argv.length <= 5
     && (!dest?.startsWith('-') || dest === '--global')) await installSkills(dest)

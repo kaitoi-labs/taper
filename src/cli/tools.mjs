@@ -1,7 +1,7 @@
 // Host-only commands, shared by the npm and native CLIs. Never run on package install.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 
@@ -112,9 +112,21 @@ async function install(base,lite) {
   }
 }
 
-export async function tools(id,args) {
+export async function tools(id,args,cli,skills) {
   const base = join(homedir(),'.'+id,'tools')
   const [cmd,arg,option] = args
+  if (cmd==='replay') {
+    const worker = [skills,join(homedir(),'.agents','skills')].map(dir =>
+      join(dir,'model-solids','scripts','replay.py')).find(path=>existsSync(path))
+    if (!worker) throw Error('Install the matching model-solids skill to use replay.')
+    const py = managed(base) || systemPython()
+    if (!py?.landmarks) throw Error('Replay needs Python 3.11+ and Pillow. Run '+id+' tools install --vision.')
+    const child = spawnSync(py.path, ['-I','-B',worker,id,JSON.stringify(cli),...args.slice(1)],
+      {stdio:['ignore','inherit','inherit'],windowsHide:true})
+    if (child.error) throw child.error
+    if (child.status !== 0) process.exitCode = child.status ?? 1
+    return
+  }
   if (cmd==='tools' && arg==='install' && (args.length===2 || args.length===3 && option==='--vision')) {
     const py = await install(base,option==='--vision')
     console.log('Verified Python '+py.version+' at '+py.path)
