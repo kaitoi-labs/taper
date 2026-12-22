@@ -30,6 +30,22 @@ Add at most one optical modifier before `on` with a whole percentage from 0 to 1
 | Indicator | `surface(0,24,34) |> glow(70)` | emissiveFactor follows linear base color. No extra light source or halo |
 | Thin overlay | `surface(0,48,0) |> opacity(32)` | BLEND, alpha 0.32. Check layer order |
 
+### Estimate a finish
+
+1. Pick two interior patches of the same material. Avoid edges, shadows, wear, lettering and reflections. If they disagree, look for a cast shadow, tinted light or a different coating. Keep the second patch or a repeated part aside to check the result.
+2. Start with a uniform color. Compare two roughness values on the exported GLB. Hold shape, crease, camera, exposure and lighting fixed. Compare the width of a reflection at the same spot. Try changing the metal fraction separately if bare metal is plausible. A polished nonmetal can shine too.
+3. [Mirror the lights](preview.md#render-a-glb) on the same export. A real reflection can move. Check any fixed stripe against the reference and the wireframe before keeping a gradient. Recheck the second patch. Record the evidence and any ambiguity in the report. Without a second light, mark that check as open.
+
+With Pillow, use the interpreter from `doctor` to compare patches. Otherwise compare the same areas by eye.
+
+~~~sh
+"$py" "$skill/scripts/swatch.py" reference.jpg --patch 30 80 130 120 --patch 170 80 270 120 --exclude 68 92 84 106
+~~~
+
+Use upright pixel bounds (left, top, right, bottom), excluding the last two edges. Repeat `--exclude` around markings. The helper skips transparency, drops black and white endpoints, then takes the channel medians in the middle half by brightness. `observed_rgb` is a tone in this image. It includes the lighting. A null result means pick another patch. `luma_p05_p50_p95` shows the brightness spread before trimming. A broad highlight can dominate a patch, so choose another area when in doubt. A single photo cannot establish an exact base color, metallic fraction or roughness.
+
+For one isolated glint, run the helper again with a narrow patch spanning both shoulders and `--highlight y` to scan vertically or `--highlight x` for horizontal. The helper averages across the strip. It reports the peak offset from the patch start and the width at half height above the lower tenth of the profile, in pixels. Divide by the matching part width before comparing different scales. A null highlight means the strip is masked, reaches an edge, has competing peaks or lacks a clear signal. Skip blown highlights and compare by eye if the lighting differs.
+
 ### Control a highlight
 
 Choose color from a diffuse region away from a window reflection or deep shadow. Adjust roughness to spread a highlight. When that width is right but the highlight washes out the color, lower the index of refraction. Try `finish resin = surface(0,42,45) |> ior(1.38) on #1DA26A`. Changing the index affects dielectric reflection at the surface, even when nothing shows through it. A separate coat can still reflect strongly.

@@ -18,6 +18,7 @@ def arguments():
     parser.add_argument("--size", type=int, nargs=2, default=[1440, 1080], metavar=("WIDTH", "HEIGHT"))
     parser.add_argument("--samples", type=int, default=32)
     parser.add_argument("--transparent", action="store_true", help="Remove the floor and background")
+    parser.add_argument("--mirror-lights", action="store_true", help="Swap the studio lights left to right at the same view")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     if not bpy.app.background:
         parser.error("Run in a new Blender background process")
@@ -32,7 +33,7 @@ def arguments():
     return args
 
 
-def frame(scene, args):
+def frame(scene, args, *, mirror_lights=False):
     az, el = map(radians, (args.azimuth, args.elevation))
     eye = Vector((sin(az) * cos(el), -cos(az) * cos(el), sin(el)))
     right = Vector((cos(az), sin(az), 0))
@@ -79,6 +80,8 @@ def frame(scene, args):
         area.energy, area.color = power * size**2, color
         box = bpy.data.objects.new(label, area)
         scene.collection.objects.link(box)
+        if mirror_lights:
+            a = -a
         box.location = center + size * (right * a + eye * b + up * c)
         box.rotation_euler = (center - box.location).to_track_quat("-Z", "Y").to_euler()
 
@@ -118,7 +121,7 @@ def main():
     scene.world.color = (0.33, 0.35, 0.38)
     bpy.ops.import_scene.gltf(filepath=str(args.source.resolve()))
     bpy.context.view_layer.update()
-    frame(scene, args)
+    frame(scene, args, mirror_lights=args.mirror_lights)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     scene.render.filepath = str(args.output.resolve())
     bpy.ops.render.render(write_still=True)

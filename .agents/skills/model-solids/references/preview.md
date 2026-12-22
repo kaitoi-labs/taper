@@ -16,6 +16,8 @@ If Blender is outside PATH, supply the executable's full path. On macOS the usua
 
 The script frames the actual mesh, adds a studio floor and lights, and renders a Cycles still with AgX. The GLB materials stay unchanged. Use `--transparent` to omit the floor and background. For a top view use `--elevation 90`. Rotate the camera with `--azimuth`. Check silhouette, seams, readability and shadows at full size. Keep exposure and framing consistent across comparisons.
 
+For a [finish check](delivery.md#estimate-a-finish), repeat the command with a fresh filename and append `--mirror-lights`. This moves the lights to the opposite sides of the frame and preserves the camera, exposure and materials.
+
 For animated previews use Eevee and check moving highlights and transparent parts over consecutive frames. This helper produces stills only. If Blender is unavailable, report that and use the exported GLB or preview image.
 
 ## Inspect a STEP export
