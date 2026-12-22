@@ -121,6 +121,21 @@ pub extern "C" fn run_cached(chord_um: u32, layout: u32, view: u32, size: u32) -
     })
 }
 
+/// A preview never invokes any of the manufacturing or interchange writers.
+#[no_mangle]
+pub extern "C" fn preview(width: u32, height: u32, view: u32) -> u32 {
+    execute(|raw| {
+        let source = std::str::from_utf8(raw).map_err(|_| "expected UTF-8")?;
+        let image = output::snapshot(source, [width as usize, height as usize], view, || false)?;
+        let info =
+            serde_json::json!({"design":image.design,"parts":image.parts,"sizeMm":image.size_mm});
+        Ok(output::Files::from([
+            (KEYS[0], info.to_string().into_bytes()),
+            (KEYS[4], image.ppm),
+        ]))
+    })
+}
+
 #[no_mangle]
 pub extern "C" fn analyze(mode: u32) -> u32 {
     execute(|raw| {

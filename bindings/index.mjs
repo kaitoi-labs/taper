@@ -43,7 +43,18 @@ export async function createEngine(bytes) {
     }
     return Object.assign(edit, { clear })
   }
+  function preview(source, { width = 900, height = 600, view = 'iso' } = {}) {
+    if (![width, height].every(v => Number.isInteger(v) && v > 0 && v <= 2048) || width * height > 1048576)
+      throw RangeError('Expected 1–2048 pixels per side and at most 1048576 pixels')
+    const api = new WebAssembly.Instance(module, {}).exports
+    const camera = direction(view)
+    upload(api, source)
+    const status = api.preview(width, height, camera)
+    const info = message(api, status)
+    return { ...JSON.parse(info), ppm: result(api, 4) }
+  }
   return Object.assign(build, {
+    preview,
     session,
     check: (source, options) => analyze(0, source, options),
     inspect: (source, options) => analyze(1, source, options)
@@ -52,34 +63,45 @@ export async function createEngine(bytes) {
     return deliver(source, options)
   }
   function deliver(source, { chord = 'auto', atlas, layout = 'assembly', stepLayout = 'auto', view = 'iso' } = {}, sessionApi) {
-    if (typeof source !== 'string') throw TypeError('Expected a script string')
-    const input = new TextEncoder().encode(source)
-    if (!input.length || input.length > 262144) throw RangeError('Expected 1–262144 UTF-8 bytes')
     if (chord !== 'auto' && (!Number.isInteger(chord) || chord < 1 || chord > 1000))
       throw RangeError('Expected auto or 1–1000 micrometres')
     const mode = ['compact', 'shared', 'rings', 'assembly', 'lightweight'].indexOf(layout)
     const step = ['auto', 'separate', 'grouped'].indexOf(stepLayout)
     if (step < 0) throw RangeError('Unknown STEP layout')
-    const camera = ['iso', 'front', 'back', 'left', 'right', 'top'].indexOf(view)
-    if (mode < 0 || camera < 0) throw RangeError('Unknown layout or view')
+    const camera = direction(view)
+    if (mode < 0) throw RangeError('Unknown layout or view')
     if (atlas !== undefined && (!Number.isInteger(atlas) || atlas < 256 || atlas > 16384 || (atlas & (atlas - 1))))
       throw new RangeError('atlas size must be a power of two from 256 to 16384')
     const api = sessionApi ?? new WebAssembly.Instance(module, {}).exports
-    const ptr = api.input(input.length)
-    if (!ptr) throw Error('Cannot reserve input')
-    new Uint8Array(api.memory.buffer, ptr, input.length).set(input)
+    upload(api, source)
     const quality = chord === 'auto' ? 0xffffffff : chord
     const flags = mode | (step << 8)
     const status = sessionApi
       ? api.run_cached(quality, flags, camera, atlas ?? 0)
       : atlas === undefined ? api.run(quality, flags, camera) : api.run_atlas(quality, flags, camera, atlas)
-    function result(i) {
-      const start = api.result_ptr(i), size = api.result_len(i)
-      if (!start || !size) throw Error('Missing result')
-      return new Uint8Array(api.memory.buffer, start, size).slice()
-    }
-    const message = new TextDecoder().decode(result(0))
-    if (status) throw Error(message)
-    return { message, glb: result(1), step: result(2), stl: result(3), ppm: result(4) }
+    return { message: message(api, status), glb: result(api, 1), step: result(api, 2), stl: result(api, 3), ppm: result(api, 4) }
+  }
+  function direction(view) {
+    const camera = ['iso', 'front', 'back', 'left', 'right', 'top'].indexOf(view)
+    if (camera < 0) throw RangeError('Unknown layout or view')
+    return camera
+  }
+  function upload(api, source) {
+    if (typeof source !== 'string') throw TypeError('Expected a script string')
+    const input = new TextEncoder().encode(source)
+    if (!input.length || input.length > 262144) throw RangeError('Expected 1–262144 UTF-8 bytes')
+    const ptr = api.input(input.length)
+    if (!ptr) throw Error('Cannot reserve input')
+    new Uint8Array(api.memory.buffer, ptr, input.length).set(input)
+  }
+  function result(api, i) {
+    const start = api.result_ptr(i), size = api.result_len(i)
+    if (!start || !size) throw Error('Missing result')
+    return new Uint8Array(api.memory.buffer, start, size).slice()
+  }
+  function message(api, status) {
+    const text = new TextDecoder().decode(result(api, 0))
+    if (status) throw Error(text)
+    return text
   }
 }

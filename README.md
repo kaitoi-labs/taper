@@ -39,6 +39,31 @@ taper skills install --global
 
 Start a new agent session to load the skills. For detailed models from photos, we recommend **GPT-6.3 Astra** with **at least High reasoning**. We used **Max** for the gallery. Ask your agent to compare each preview with the reference photo as it works.
 
+### Preview scripts in Finder or File Explorer
+
+Optional on macOS 13+ and Windows x64. With a [release that includes signed previews](docs/guide.md#optional-desktop-previews), run these commands once per account.
+
+```sh
+taper files install
+taper files status
+```
+
+Select a script in Finder and press **Space**, or open the File Explorer preview pane with **Alt+P**. Drag to orbit, scroll to zoom, or select **Source** to read the script. Windows support is experimental.
+
+<details>
+<summary>Update or remove desktop previews</summary>
+
+The viewer lives in your user account. Installing or updating the npm package leaves it alone. After upgrading the CLI, use the first command to match its version. Use the second to remove the viewer. Close previews first.
+
+```sh
+taper files update
+taper files uninstall
+```
+
+You can also install previews without a global CLI using `npx @kaitoi/taper@latest files install`. The viewer stays installed after the command exits. Local builds without signed downloads can use a [trusted app or DLL](docs/guide.md#optional-desktop-previews).
+
+</details>
+
 **Optional checks for photo and CAD work**
 
 The first command reports available tools. Run the second only if you want the extra checks. It downloads missing tools into an isolated environment for your account. Add `--vision` for a smaller photo-only setup.

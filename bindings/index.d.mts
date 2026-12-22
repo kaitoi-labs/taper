@@ -36,6 +36,13 @@ export interface EditSession {
   clear(): void
 }
 export interface Build {
+  /** Display only. sizeMm reports sampled world extents, unsuitable for checking fit. */
+  preview(source: string, options?: { width?: number, height?: number, view?: Options['view'] }): {
+    design: string
+    parts: number
+    sizeMm: [number, number, number]
+    ppm: Uint8Array
+  }
   /** Create an isolated edit session for successive versions of one design. */
   session(): EditSession
   (source: string, options?: Options): Delivery

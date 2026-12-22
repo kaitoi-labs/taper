@@ -647,6 +647,43 @@ const part = build('design Plate\npart body = box(64mm,40mm,6mm) |> round(1mm)\n
 await writeFile('plate.glb', part.glb)
 ```
 
+### Preview a script
+
+Use the preview API for a thumbnail or an inspection view. It reads the script once, samples the assembly and returns only the image, design name, part count and approximate dimensions in millimetres.
+
+```js
+const card = build.preview('design Plate\npart body = box(64mm,40mm,6mm)\n',
+  { width: 320, height: 240, view: 'iso' })
+await writeFile('plate.ppm', card.ppm)
+```
+
+The default size is 900 × 600. Choose iso, front, back, left, right or top. Each side accepts 1–2048 pixels, up to 1,048,576 pixels total. The input limit is 256 KiB of UTF-8. Use a worker for synchronous WebAssembly calls in an interactive UI. Rust callers can use `output::snapshot` with a cancellation callback or `output::interactive_preview` for the still plus an optional display mesh. Cancellation is cooperative. The dimensions come from the mesh, so use the design and CAD checks to verify a fit.
+
+#### Optional desktop previews
+
+The npm and native CLIs share these commands. Both use Node.js 20.11+ for setup. File previews are optional and installed for the current user. They do not change the default editor. Installing the npm package alone never registers a viewer.
+
+| CLI arguments | What happens |
+| --- | --- |
+| `files install` | Download and register the viewer for this CLI version. Running it again keeps the installed copy. |
+| `files status` | Check the installed version, integrity and OS registration without downloading anything. Add `--json` for automation. |
+| `files update` | Verify a replacement before switching to it. Use this after upgrading the CLI. |
+| `files uninstall` | Remove the managed viewer and its registrations, leaving scripts and the CLI in place. |
+
+The installer uses the matching GitHub release tag, a SHA-256 checksum bundled with the CLI and the platform's signature checks. A build without a matching signed download will explain that and stop. There is no fallback to a different release. The viewer works independently of the package directory and the npm cache. Close previews before updating or removing the viewer. If the installed files have changed, inspect the directory shown in the message. The CLI preserves it.
+
+- **macOS 13 or newer** on Apple silicon or Intel. Open the script in Finder with Space. If needed, enable Quick Look extensions in System Settings and icon previews in Finder. The viewer is in your Applications folder.
+- **Windows x64** with x64 Node.js, experimental. Select the script in File Explorer and press Alt+P. Reopen Explorer if necessary. The viewer lives under `%LOCALAPPDATA%` and uses current-user shell handlers. Testing on a Windows desktop is still pending.
+
+`doctor --json` includes the same `files` object as `files status --json`. The `available` field means this CLI has a pinned download for the platform. Check `installed` and `registered` separately. A null result is unknown. Registration alone cannot confirm the OS has enabled previews. Optional desktop tools do not affect the Python readiness checks.
+
+**Building locally.** Pass an explicit trusted path to `files install PATH` or `files update PATH` for offline development. This loads native code without the release checksum or publisher check. Never use an untrusted download here.
+
+- With Xcode, Rust and Python 3.11+ on macOS, run `python3 tools/files/mac/build.py target/viewer`. Quote the resulting .app path. The default build uses an ad hoc signature for the host architecture.
+- In an x64 Visual Studio developer prompt with Rust for MSVC, run `tools\files\windows\build.cmd` from the checkout. Use `target\release\Preview.dll` as the path.
+
+Drag the model to orbit and scroll to zoom. On macOS, Shift-drag or drag with the middle mouse button to pan. You can also pinch to zoom. Double-click to reset the view. Select Source to read the highlighted script. Thumbnails use a still. A still also covers unavailable graphics support or more than 500,000 triangles. Incomplete or over-budget scripts fall back to source, truncated at 256 KiB. The native viewers check for cancellation or a two-second deadline between stages. A single modeling operation can take longer. Preview shading approximates the materials. For final inspection use the full exports.
+
 ### Rebuild after an edit
 
 For an interactive editor, call `build.session()` once per design. Pass the complete, updated source on each edit. The returned files are independent copies.

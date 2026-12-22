@@ -18,6 +18,7 @@ const id = Object.keys(bin)[0]
 const help = `${name} ${version}
   ${id} doctor [--json]
   ${id} tools install [--vision]
+  ${id} files status [--json] | install [PATH] | update [PATH] | uninstall
   ${id} replay REPORT|SCRIPT --output NEW.mp4 [--help]
   ${id} skill
   ${id} skills install [DIRECTORY|--global]
@@ -141,9 +142,15 @@ async function checkInstalled(from, to, existing, updates) {
 try {
   if (cmd === undefined || cmd === '--help') console.log(help)
   else if (cmd === '--version') console.log(version)
-  else if (cmd === 'doctor' || cmd === 'tools' || cmd === 'replay') {
-    const { tools } = await import('./src/cli/tools.mjs')
-    await tools(id, process.argv.slice(2), [process.execPath, process.argv[1]], join(root, 'skills'))
+  else if (['files','doctor','tools','replay'].includes(cmd)) {
+    const { files, fileStatus } = await import('./src/cli/files.mjs')
+    const manifest = JSON.parse(await readFile(join(root,'src/cli/previews.json')))
+    if (cmd === 'files') await files(id, args.slice(1), version, manifest)
+    else {
+      const { tools } = await import('./src/cli/tools.mjs')
+      await tools(id, args, [process.execPath, process.argv[1]], join(root, 'skills'),
+        cmd === 'doctor' ? fileStatus(id, version, manifest) : null)
+    }
   } else if (cmd === 'skill' && !arg) console.log(join(root, 'skills', 'model-solids', 'SKILL.md'))
   else if ((cmd === 'skills' || cmd === 'skill') && arg === 'install' && process.argv.length <= 5
     && (!dest?.startsWith('-') || dest === '--global')) await installSkills(dest)
