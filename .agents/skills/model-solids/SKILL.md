@@ -1,6 +1,6 @@
 ---
 name: model-solids
-description: Author, revise, optimize and verify Taper scripts, parametric solids and scenes. Use for photo reconstruction, solids with named features, mesh topology, file size, STEP, STL, OBJ and GLB delivery, Blender stills and interactive STEP inspection.
+description: Author, revise, optimize and verify Taper scripts, parametric solids and scenes. Use for photo reconstruction, solids with named features, mesh topology, file size, STEP, STL, OBJ and GLB delivery, Blender stills, interactive STEP inspection and build replay videos.
 ---
 
 # Model parametric solids
@@ -51,6 +51,10 @@ For multi-step builds, share one local report link early and update it as you wo
 On the final report update or finish, pass `--checks "…"` with the checks actually performed and any important omissions. For example, `--checks "Matched front and side previews by eye. STEP interference unverified."` An available helper alone is no evidence that a check passed. Leave out local paths and machine details.
 
 Use the same revision throughout the final views. Share the source, GLB and STEP directly for preview along with the report and reference comparison. If the helper cannot run, still share the images and files. Never wait on a render to show progress.
+
+## Make a replay when requested
+
+For a build video, read the [replay guide](references/replay.md) before starting the report. With permission to retain drafts, use `--record` and pair each capture with the exact working script. Otherwise label the reconstruction. Show a few recognizable assembly steps with matching code and one meaningful edit on a separate copy. For a shareable cut, write a short `--story` with spoken lines specific to that object. Use `--quality high` when possible. Inspect the pin, change, motion and actual STEP capture before delivery. Share the MP4, plain voice-over text and timed SRT. Never claim an illustrated note is an app recording. Ordinary modeling needs no video tools.
 
 ## Choose the construction from the photographs
 

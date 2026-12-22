@@ -6,13 +6,13 @@ import { basename, extname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { deflateSync } from 'node:zlib'
 
-const usage = `node scripts/report.mjs start NEW_FOLDER --title NAME [--photo IMAGE] [--model MODEL] [--prompt TEXT] [--portrait]
+const usage = `node scripts/report.mjs start NEW_FOLDER --title NAME [--photo IMAGE] [--model MODEL] [--prompt TEXT] [--portrait] [--record]
 node scripts/report.mjs update FOLDER --preview PPM --script SOURCE [--capture IMAGE --note TEXT] [--glb FILE --step FILE]
 node scripts/report.mjs finish FOLDER [--cycles IMAGE] [--obj FILE --wire IMAGE] [--cad IMAGE] [--summary TEXT] [--checks TEXT]
 
 A new --preview starts a revision. Supply its files then or later. Use --elapsed
 for recorded seconds, otherwise the clock starts when the report is created.
-Only include assets and text you intend to share. Open FOLDER/index.html.`
+With --record at start, captures paired with --script retain earlier source\nrevisions under files/ for a local replay. Only include assets and text you intend to share. Open FOLDER/index.html.`
 
 function save(path, data) {
   const temp = path + '.' + randomUUID()
@@ -79,7 +79,7 @@ function main() {
   const views = ['photo','preview','wire','cad','cycles']
   const fields = [...text, ...files, ...views, 'capture', 'note', 'elapsed']
   const options = Object.fromEntries(fields.map(key => [key, { type:'string' }]))
-  options.portrait = options.help = { type:'boolean' }
+  options.record = options.portrait = options.help = { type:'boolean' }
   const { values, positionals } = parseArgs({ options, allowPositionals:true })
   if (values.help) return console.log(usage)
   const [action, dir] = positionals
@@ -96,6 +96,8 @@ function main() {
     report = JSON.parse(saved.slice('showBuild('.length, -3))
     if (report.done) throw Error('This report is complete. Start a new directory for another build.')
   }
+  if (values.record && !start) throw Error('Enable --record at report start')
+  if (values.record) report.record = true
   const elapsed = values.elapsed == null ? Math.max(report.elapsed, Math.floor(now - report.started)) : Number(values.elapsed)
   if (!Number.isSafeInteger(elapsed) || elapsed < report.elapsed) throw Error('Invalid time or checkpoint precedes the last update')
   if (values.capture && !values.note) throw Error('Give each capture a short --note')
@@ -128,6 +130,12 @@ function main() {
     if (!data.length) throw Error('Empty ' + kind + ' file')
     if (kind === 'script') {
       report.source = data.toString('utf8')
+      if (report.record && values.capture) {
+        const snapshot = 'files/revisions/' + report.revision + '.txt'
+        mkdirSync(join(dir, 'files/revisions'), {recursive:true})
+        save(join(dir, snapshot), data)
+        report.shots.at(-1).script = snapshot
+      }
       const ext = extname(path).slice(1)
       if (ext) report.brand = ext[0].toUpperCase() + ext.slice(1)
     }

@@ -313,9 +313,10 @@ Dimensions are estimated from the reference photographs.
 
 ## Make a mounting plate
 
-The [mounting plate](examples/mount.taper) has a boss and two bores that move together. This excerpt shows how they share `offset`.
+The [mounting plate](examples/mount.taper) has a boss and two bores that move together. This **Taper Script** excerpt shows how they share `offset`.
 
-```text
+<!-- GitHub uses the Nim grammar here to highlight numbers, calls and pipes. -->
+```nim
 design Mount
 param offset = 17mm
 param bore = 6mm
@@ -353,6 +354,16 @@ For a custom directory, replace `--global` in the skills command with its path. 
 ## Render and inspect
 
 [Render a GLB in Blender or open a STEP export in a browser](.agents/skills/model-solids/references/preview.md). The Cycles helper uses the exported materials. The optional Node viewer creates a self-contained HTML file with selectable solids and CAD edges.
+
+### Make a build replay
+
+[Create a replay](.agents/skills/model-solids/references/replay.md) from a script or a report folder. You’ll need Python 3.11+ with Pillow and a build of FFmpeg that includes libx264. Try it in the folder where you [built the keyboard](#build-the-keyboard).
+
+```sh
+taper replay synth.taper --output build.mp4
+```
+
+This creates a silent `build.mp4`, a narration draft in `build.voiceover.txt` and timing cues in `build.voiceover.srt`. Add `--quality high` for Blender camera motion and a Cycles still. In this mode, the optional Open CASCADE viewer can capture the STEP file with its CAD edges. You can also supply a matching image with `--cad`.
 
 ## Portable build
 
