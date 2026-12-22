@@ -385,6 +385,30 @@ impl Writer {
         self.entity(format!("B_SPLINE_SURFACE_WITH_KNOTS('',{degree},{height},({ids}),.UNSPECIFIED.,.F.,.F.,.F.,({across}),({mult}),({u}),({at}),.UNSPECIFIED.)"))
     }
 
+    // Clamped surfaces start along the first two control directions.
+    // All poles must share that plane to half the last STEP decimal (mm).
+    // The basis forms affine combinations, including between knots.
+    fn sheet_plane(
+        &self,
+        [cols, rows]: [usize; 2],
+        at: impl Fn(usize, usize) -> Point,
+    ) -> Option<[Point; 3]> {
+        if !self.grouped {
+            return None; // Separate also reproduces archived deliveries.
+        }
+        let p = at(0, 0);
+        let u = sub(at(1, 0), p);
+        let v = sub(at(0, 1), p);
+        let n = cross(u, v);
+        if dot(n, n) <= f64::EPSILON * dot(u, u) * dot(v, v) {
+            return None;
+        }
+        let z = unit(n);
+        (0..cols)
+            .all(|i| (0..rows).all(|j| dot(sub(at(i, j), p), z).abs() <= 5e-13))
+            .then(|| [p, z, unit(u)])
+    }
+
     // Linear knots reproduce the sampled cells. Cubic control sheets
     // share the same face layout but carry their original smooth basis.
     // A wrapped net has two distinct edges between the same endpoints.
@@ -396,12 +420,35 @@ impl Writer {
         bounded: bool,
     ) -> Id {
         use std::collections::BTreeMap;
-        let (net_points, nets) = s.nets(bounded);
+        let (net_points, mut nets) = s.nets(bounded);
         let points: Vec<_> = net_points
             .iter()
             .map(|&[x, y, z]| [mirror * x, y, z])
             .collect();
-        let poles: Vec<_> = points.iter().map(|&p| self.point(p)).collect();
+        // Keep the original point order, skipping only interior poles
+        // unused by either a boundary curve or a spline support.
+        let mut needed = vec![!self.grouped; points.len()];
+        let mut planes = Vec::with_capacity(nets.len());
+        for net in &mut nets {
+            if mirror < 0. {
+                net.reverse()
+            }
+            let (cols, rows) = (net.len(), net[0].len());
+            let plane = self.sheet_plane([cols, rows], |i, j| points[net[i][j]]);
+            for (i, row) in net.iter().enumerate() {
+                for (j, &k) in row.iter().enumerate() {
+                    needed[k] |=
+                        plane.is_none() || i == 0 || i + 1 == cols || j == 0 || j + 1 == rows;
+                }
+            }
+            planes.push(plane);
+        }
+        let poles: Vec<_> = points
+            .iter()
+            .zip(needed)
+            .map(|(&p, used)| used.then(|| self.point(p)))
+            .collect();
+        let pole = |&i: &usize| poles[i].expect("sheet pole");
         let mut vertices = BTreeMap::new();
         let mut edges = BTreeMap::<Vec<usize>, Id>::new();
         let mut faces = vec![];
@@ -416,19 +463,20 @@ impl Writer {
             holes.entry(4 * side).or_default().push(outer);
             holes.entry(4 * side + 1).or_default().push(inner);
         }
-        for (index, mut net) in nets.into_iter().enumerate() {
-            if mirror < 0. {
-                net.reverse()
-            }
-            let ids = net
-                .iter()
-                .map(|row| {
-                    let ids = row.iter().map(|&i| poles[i]).collect::<Vec<_>>();
-                    format!("({})", refs(&ids))
-                })
-                .collect::<Vec<_>>()
-                .join(",");
-            let surface = self.knot_surface(&ids, &basis(net.len()), &basis(net[0].len()));
+        for (index, (net, plane)) in nets.into_iter().zip(planes).enumerate() {
+            let surface = if let Some([p, z, x]) = plane {
+                self.plane(p, z, x)
+            } else {
+                let ids = net
+                    .iter()
+                    .map(|row| {
+                        let ids = row.iter().map(pole).collect::<Vec<_>>();
+                        format!("({})", refs(&ids))
+                    })
+                    .collect::<Vec<_>>()
+                    .join(",");
+                self.knot_surface(&ids, &basis(net.len()), &basis(net[0].len()))
+            };
             let u = net.len() - 1;
             let v = net[0].len() - 1;
             let mut ring = vec![];
@@ -445,7 +493,7 @@ impl Writer {
                 }
                 let [a, b] = [path[0], path[path.len() - 1]]
                     .map(|i| *vertices.entry(i).or_insert_with(|| self.vertex(points[i])));
-                let ids: Vec<_> = path.iter().map(|&i| poles[i]).collect();
+                let ids: Vec<_> = path.iter().map(pole).collect();
                 let edge = self.spline_basis(a, b, &ids, &basis(ids.len()));
                 edges.insert(path, edge);
                 ring.push(edge);
@@ -502,13 +550,19 @@ impl Writer {
             for h in 0..2 {
                 rims[h].push(self.spline_basis(verts[i].0[h], verts[j].0[h], &poles[h], &basis));
             }
-            let ids = poles[0]
-                .iter()
-                .zip(&poles[1])
-                .map(|(a, b)| format!("(#{a},#{b})"))
-                .collect::<Vec<_>>()
-                .join(",");
-            let wall = self.knot_surface(&ids, &basis, &(1, "2,2".into(), "0.,1.".into()));
+            let wall = if let Some([p, z, x]) =
+                self.sheet_plane([poles[0].len(), 2], |i, j| orient(e.contours[j][i]))
+            {
+                self.plane(p, z, x)
+            } else {
+                let ids = poles[0]
+                    .iter()
+                    .zip(&poles[1])
+                    .map(|(a, b)| format!("(#{a},#{b})"))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                self.knot_surface(&ids, &basis, &(1, "2,2".into(), "0.,1.".into()))
+            };
             let mut ring = vec![rims[0][i], verts[j].1, -rims[1][i], -verts[i].1];
             if mirror < 0. {
                 ring = reverse(&ring);

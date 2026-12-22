@@ -6,6 +6,21 @@ Use these checks when the outline looks right but a control, opening or label fe
 
 Anchor the camera to widely spaced points on the housing. Leave a few landmarks out. Accept a [camera fit](shapes.md#fit-a-level-camera) only if those points improve too. If several parts drift together, check perspective or pose before reshaping any of them. Use one scale for the whole view. A known length on a flat panel gives a scale for that plane only.
 
+## How parts meet
+
+1. Pick the junction that matters most. At two or three places, read across the photo from one known surface to the next. Record the order and width of the visible bands. Check where the seam ends, or where a highlight flows through a shoulder. A dark line alone can be a shadow or printing. Leave hidden boundaries unknown.
+2. Repeat on the current export with the camera fixed. Compare distances relative to the housing. Reserve a different position or repeated part to test the edit. For repeated caps, estimate the width correction from a few crossings on one cap. Keep the seat fixed. Widen just the exposed profile, or narrow the footprint too if it would stick out. Start the cap on its seat plane. For a continuous casting, check for separate pieces crossing through one another. Keep real seams and openings.
+3. Recheck the unused position, external outline and second view. [Check contact and interference](delivery.md#screen-an-assembly) independently. Reject a closer image if an intended gap closes, a seat floats or solid overlap increases. Keep the last verified script and state which fits remain uncertain.
+
+By eye, follow the same line in both images. With the optional [visibility helper](delivery.md#check-visibility), identify which named GLB surfaces appear along a line. Choose up to 12 lines on the square overlay, in pixels from its top left. For example, trace a horizontal row and a diagonal in a 900 pixel view.
+
+~~~sh
+python3 "$skill/scripts/visibility.py" "$work/view.glb" 0 20 --size 900 \
+  --across 240 420 660 420 --across 320 380 455 505 --overlay "$work/trace.png"
+~~~
+
+Each `across` entry lists visible `runs` in travel order, with inclusive start and end pixels. A null part means background. A depth tie is marked `ambiguous`. Check a neighboring line for narrow features. The helper treats all parts as opaque, uses the first view with `--also`, and cannot measure physical clearance or identify a crease within a single part.
+
 ## Controls and openings
 
 1. Mark the outer edge, inner edge and gap to the housing separately. Follow a few cross sections through corners and narrow bridges. A dark patch may be a shadow. Compare a second angle for the return wall or background through a hole. Inspect both boundaries of an automatic mask.

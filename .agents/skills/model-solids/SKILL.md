@@ -62,7 +62,7 @@ Compare the silhouette, openings and ground contact in both views before detaili
 
 **Separate pose from viewpoint.** If the photos show different states, draw the parts closed and group everything that moves. Add `pivot 0mm 25mm 14mm` at the pin center before `rotate -60deg 0deg 0deg` for a rear X hinge. Track which face ends up inside. Match button, well and clearance positions from above before adding labels. Check [both poses](references/shapes.md#photo-checks) from the side and above. A forward lean and a backward lean can look identical from the front.
 
-**Follow a highlight through each junction.** If a lip, ridge or grip grows from a smooth wall, carry the change in one surface. A separate part belongs at a real joint. Check from inside and from behind for an extra wall, a gap or a buried opening.
+**[Check how parts meet](references/photo-fit.md#how-parts-meet).** Before repeating a detail, trace across its joint in the photo and the export. Is there a gap, a seam, one continuous surface or too little evidence? Follow the highlight in another view. Keep moving pieces separate and carry a molded transition through one surface. Look inside and behind for an extra wall, a buried opening or overlap even when the picture looks right.
 
 | What the views show | Try first |
 | --- | --- |
@@ -75,7 +75,9 @@ Compare the silhouette, openings and ground contact in both views before detaili
 
 **First build.** Trace three sections across the widest region and its shoulders. Fit the shell, openings and controls. Set the lowest height in a `revolve` profile to zero. Subtract the minimum from every height and add it to the placement along the local axis. Try one return or legend at full thickness before repeating it.
 
-Use lengths for dimensions. For a hinge, define `param swing = -58.5deg`. Use `rotate swing 0deg 0deg` on a group or `|> rotate(swing,0deg,0deg)` before `at` on a local `solid`. Other angular fields take whole degrees. A group `at` needs three coordinates with no spaces inside each expression, as in `at -width-2mm 0mm 5mm`.
+**Use explicit rounding for proportions.** For thirds of a span, use `lo+scale(hi-lo,1,3)` and `lo+scale(hi-lo,2,3)`. Compute each point from the original span so rounding never accumulates. Use `scale(length,i,n)` with positive `n` when rounding to the nearest nanometre is acceptable. Reserve `/` for a required exact result. A dimension edit can make even a previously exact division fail.
+
+For a hinge, define `param swing = -58.5deg`. Use `rotate swing 0deg 0deg` on a group or `|> rotate(swing,0deg,0deg)` before `at` on a local `solid`. Other angular fields take whole degrees. A group `at` needs three coordinates with no spaces inside each expression, as in `at -width-2mm 0mm 5mm`.
 
 Use `check INPUT` before exporting. For an edit, review `inspect INPUT --set swing=0deg`. Repeat with `check INPUT --set swing=0deg` and one `--expect kind=path` per intended change. Inspect the pin and clearance at both ends and midway through travel.
 
