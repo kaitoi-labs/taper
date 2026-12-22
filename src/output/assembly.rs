@@ -4,6 +4,54 @@ use super::*;
 use crate::eval::Solid;
 type Id = *const Solid;
 
+// A coarse scene chord can erase appreciable volume on a small cut or
+// twisted sheet. Try one local correction per distinct under-sampled part.
+pub(super) fn detail(s: &Solid, base: &Mesh, q: Resolution) -> Option<Mesh> {
+    let sag = q.chord?;
+    if base.faces.len() > 256 {
+        return None;
+    }
+    let accurate = |m: &Mesh| (m.volume() / s.volume() - 1.).abs() <= 0.005;
+    let next = match s {
+        Solid::Revolve(r) => {
+            let rim = r.boundary.as_ref()?;
+            if accurate(base) {
+                return None;
+            }
+            rim.extrusion(q, false, Sampling::Detail)
+        }
+        Solid::Sheet(sheet)
+            if !sheet.is_fair() && sheet.opening_count() == 0 && !accurate(base) =>
+        {
+            // Bound the trial even if the sheet is much thinner than the chord.
+            let target = (sheet.thickness() * 0.05).max(sag * 0.25);
+            if target >= sag {
+                return None;
+            }
+            sheet.mesh(Some(target))
+        }
+        _ => return None,
+    }
+    .ok()?;
+    if next.faces.len() > 5 * base.faces.len() / 2 || !accurate(&next) {
+        return None;
+    }
+    // Reject even one angle below ten degrees. Compare squared sines
+    // opposite the shortest edge without computing an angle per corner.
+    let minimum = 10_f64.to_radians().sin().powi(2);
+    for tri in &next.faces {
+        let [a, b, c] = tri.map(|i| next.vertices[i as usize]);
+        let [u, v, w] = [sub(b, a), sub(c, a), sub(c, b)];
+        let [x, y, z] = [u, v, w].map(|e| dot(e, e));
+        let n = cross(u, v);
+        if dot(n, n) <= minimum * (x * y).max(z * x.max(y)) {
+            return None;
+        }
+    }
+    next.validate().ok()?;
+    Some(next)
+}
+
 pub(super) fn grids(scene: &Scene, q: Resolution) -> Result<BTreeMap<Id, usize>> {
     let mut counts = BTreeMap::new();
     let Some(sag) = q.chord.filter(|_| scene.fits().is_empty()) else {

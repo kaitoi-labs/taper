@@ -114,6 +114,9 @@ fn outlines(
     // At every row remember the top of the closest occupied span below it.
     // A collision skips that entire span, leaving cavities usable.
     let mut sky = vec![vec![0u16; side]; side / step];
+    // Columns only fill up. A span that could not fit below a row will
+    // never fit there later. Cap the lookup at 64 texels (about 33 KiB).
+    let mut floors = vec![[0u16; 65]; sky.len()];
     let mut placements = Vec::with_capacity(rects.len());
     for r in rects {
         let mut best = side + 1;
@@ -157,10 +160,25 @@ fn outlines(
                 if steps.iter().any(|b| b[1] <= b[0]) {
                     continue;
                 }
+                let (anchor, &[bottom, top]) =
+                    steps.iter().enumerate().max_by_key(|(_, b)| b[1] - b[0])?;
+                let h = (top - bottom).min(64);
                 let mut y = best - height.ceil() as usize;
                 let mut at = None;
                 for (i, cols) in sky.windows(steps.len()).enumerate() {
-                    let mut row = 0;
+                    // The tallest bar gives a lower bound. Check the full
+                    // outline as before, including cavities and taller spans.
+                    let floor = &mut floors[i + anchor][h];
+                    let mut next = *floor as usize;
+                    while next < y + bottom {
+                        let end = cols[anchor][next + h - 1] as usize;
+                        if end <= next {
+                            break;
+                        }
+                        next = end;
+                    }
+                    *floor = next as u16;
+                    let mut row = next.saturating_sub(bottom);
                     while row < y {
                         let mut lift = row;
                         for (col, &[a, b]) in cols.iter().zip(&steps) {

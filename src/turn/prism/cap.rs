@@ -160,7 +160,7 @@ impl Boundary {
         compact: bool,
         layout: Sampling,
     ) -> Result<Mesh> {
-        let mode = (layout == Sampling::Assembly).then_some(Sampling::Assembly);
+        let mode = matches!(layout, Sampling::Assembly | Sampling::Detail).then_some(layout);
         if compact {
             self.grouped_mesh(quality, mode)
         } else {
@@ -238,7 +238,7 @@ impl Boundary {
                 4
             }
         });
-        let floor = if mode == Some(Sampling::Assembly) {
+        let floor = if matches!(mode, Some(Sampling::Assembly | Sampling::Detail)) {
             self.arc_floor()?
         } else {
             0
@@ -393,6 +393,12 @@ impl Boundary {
                         finish_cap(&mut mesh, base, up, support);
                         if mode == Some(Sampling::Assembly) && panel.is_none() {
                             balance_cap(&mut mesh, base, up);
+                        } else if mode == Some(Sampling::Detail) {
+                            // One pass at a mean ratio of 0.5. Shorter rim
+                            // chords otherwise leave long fans across the cap.
+                            let limit =
+                                (2 * mesh.faces.len() - base).min(crate::mesh::MAX_TRIANGLES);
+                            self::support(&mut mesh, base, up, Some((limit, 4. * 3f64.sqrt())));
                         }
                     }
                 }
@@ -557,7 +563,7 @@ pub(crate) fn refine_fan(m: &mut Mesh, start: usize, up: bool) {
         true,
     );
     if can_split {
-        support(m, start, up, usize::MAX)
+        support(m, start, up, None)
     }
     let after = slivers(m, start, 0.05);
     if after > before || (after == before && m.vertices.len() > n) {
@@ -570,7 +576,7 @@ pub(crate) fn refine_fan(m: &mut Mesh, start: usize, up: bool) {
 pub(super) fn finish_cap(m: &mut Mesh, start: usize, up: bool, refine: bool) {
     improve(&mut m.faces[start..], |i| xy(m.vertices[i as usize]), up);
     if refine {
-        support(m, start, up, usize::MAX)
+        support(m, start, up, None)
     }
 }
 // A planar cap can have long fans even after local diagonal exchanges.
@@ -603,7 +609,10 @@ fn balance_cap(m: &mut Mesh, start: usize, up: bool) {
             m,
             start,
             up,
-            start + n + (2 * budget.div_ceil(6) * pass).min(budget),
+            Some((
+                start + n + (2 * budget.div_ceil(6) * pass).min(budget),
+                19. * 3f64.sqrt(),
+            )),
         );
         if old == m.faces.len() {
             break;
@@ -619,7 +628,8 @@ fn balance_cap(m: &mut Mesh, start: usize, up: bool) {
 }
 // Split the longest internal diagonal of a sliver with its neighbor.
 // Keep all perimeter vertices and edges fixed.
-fn support(m: &mut Mesh, start: usize, up: bool, limit: usize) {
+fn support(m: &mut Mesh, start: usize, up: bool, plan: Option<(usize, f64)>) {
+    let (limit, scale) = plan.unwrap_or((usize::MAX, 90.));
     let mut edges = BTreeMap::new();
     let end = m.faces.len();
     let mut used = vec![false; end - start];
@@ -628,7 +638,7 @@ fn support(m: &mut Mesh, start: usize, up: bool, limit: usize) {
             edges.insert((x, y), (i, z));
         }
     }
-    let adaptive = limit != usize::MAX;
+    let adaptive = plan.is_some();
     let mut candidates: Vec<_> = (start..end).collect();
     if adaptive {
         let longest = |i: usize| {
@@ -655,7 +665,6 @@ fn support(m: &mut Mesh, start: usize, up: bool, limit: usize) {
             dot(v, v)
         };
         let lens = [length(a, b), length(b, c), length(c, a)];
-        let scale = if !adaptive { 90. } else { 19. * 3f64.sqrt() };
         if side(a, b, c).abs() * scale >= lens.iter().sum() {
             continue;
         }

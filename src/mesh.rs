@@ -193,6 +193,8 @@ pub(crate) enum Sampling {
     LegacyOpenings,
     LegacyFront,
     Contour,
+    // Single local retry for a cut turned part. Never a scene layout.
+    Detail,
     Shared,
     Compact,
     /// Independent grids for turned parts with matching cylindrical seats linked.

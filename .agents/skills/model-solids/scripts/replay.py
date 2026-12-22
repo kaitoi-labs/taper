@@ -158,6 +158,24 @@ def sample(items, count):
     return [items[round((len(items)-1)*i/(count-1))] for i in range(count)]
 
 
+def placements(info):
+    # Rotating or reflecting around a part's origin leaves world_mm unchanged.
+    # Ignore untransformed groups so organizing parts doesn't hide a valid cut.
+    groups = {g["name"]: g for g in info["groups"]}
+    identity = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+    result = {}
+    for part in info["parts"]:
+        frames = []
+        parent = part["parent"]
+        while parent is not None:
+            group = groups[parent]
+            if group["reflected"] or group["axes"] != identity:
+                frames.append((group["axes"], group["reflected"]))
+            parent = group["parent"]
+        result[part["name"]] = part["world_mm"], frames
+    return result
+
+
 def build(a, cli, engine, work):
     base, source, recorded = inputs(a, engine)
     native = len(cli) == 1
@@ -191,7 +209,7 @@ def build(a, cli, engine, work):
             dest = work / str(key)
             run("deliver", script, dest)
             view, glb = dest/"preview.ppm", dest/"view.glb"
-        return dict(text=text, parts=parts, positions={p["name"]:p["world_mm"] for p in info["parts"]}, view=capture or view, glb=glb, script=script)
+        return dict(text=text, parts=parts, positions=placements(info), view=capture or view, glb=glb, script=script)
 
     original = stage(base, "original")
     final = stage(source, "final") if a.before else original
