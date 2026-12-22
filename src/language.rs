@@ -46,6 +46,7 @@ enum Kind {
     EdgeName,
     Keys,
     Paths,
+    Members,
     Rgb,
     Angle,
     Flag,
@@ -69,6 +70,7 @@ impl Kind {
             EdgeName => "corner|tool.corner",
             Keys => "name...",
             Paths => "path...",
+            Members => "path path[:blend]...",
             Rgb => "rgb",
         }
     }
@@ -197,6 +199,7 @@ struct Value {
     rings: Vec<Vec<[Length; 2]>>,
     rows: Vec<Vec<[Length; 3]>>,
     ids: Vec<String>,
+    member_blends: BTreeMap<String, Length>,
     angles: Vec<i16>,
     rotation: [i32; 3],
     counts: [u8; 5],

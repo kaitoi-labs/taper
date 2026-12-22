@@ -333,6 +333,8 @@ pub struct Casting {
     pub cutters: Vec<String>,
     pub pitch: Length,
     pub blend: Length,
+    /// Width on entry to the accumulated solid, keyed by a single incoming member.
+    pub member_blends: std::collections::BTreeMap<String, Length>,
     pub subdivide: u8,
     pub adapt: Length,
     pub color: Option<Color>,

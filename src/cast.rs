@@ -49,6 +49,16 @@ pub(crate) fn resolve(
             "cast needs members, blend from 0 to 12 pitches and up to two subdivisions".into(),
         );
     }
+    for (path, width) in &plan.member_blends {
+        if !plan.members[1..].contains(path) || &plan.members[0] == path {
+            return Err(format!(
+                "blend on {path} needs a cast member after the first"
+            ));
+        }
+        if !(0..=12 * plan.pitch.nm()).contains(&width.nm()) {
+            return Err(format!("blend on {path} must be from 0 to 12 pitches"));
+        }
+    }
     let adapt = plan.adapt.mm();
     if adapt < 0. || adapt > step / 4. || (adapt > 0. && plan.subdivide == 0) {
         return Err(
@@ -65,6 +75,7 @@ pub(crate) fn resolve(
     for (cut, keys) in [(false, &plan.members), (true, &plan.cutters)] {
         for key in keys {
             let before = parts.len();
+            let width = plan.member_blends.get(key);
             for p in scene
                 .parts()
                 .iter()
@@ -86,7 +97,12 @@ pub(crate) fn resolve(
                 for v in &mut src.vertices {
                     *v = p.frame.point(add(*v, p.at))
                 }
-                parts.push((src, cut));
+                parts.push((src, cut, width.map_or(blend, |w| w.mm() / step)));
+            }
+            if width.is_some() && parts.len() > before + 1 {
+                return Err(format!(
+                    "blend on {key} needs a single part. Use a full instance path"
+                ));
             }
             if before == parts.len() {
                 return Err(format!("unknown or already consumed cast input {key}"));

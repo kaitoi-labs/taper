@@ -11,7 +11,7 @@ Stay in the user's project. The skill provides instructions and helpers. Resolve
 
 Use the project's `./node_modules/.bin/taper` or an installed `taper`. With only the skill installed, use `npx @kaitoi/taper@latest` in place of the executable when downloads are allowed (Node.js 20.11+). No Rust checkout is needed for this workflow. Respect a pinned project version.
 
-Run `--version`, `spec brief` and `example` with the chosen CLI. Use its `spec` and example list as the authority for supported features. GitHub instructions can be ahead of npm. Use `cast` only if the spec includes it and `sculpt` appears in the catalog.
+Run `--version`, `spec brief` and `example` with the chosen CLI. Use its `spec` and example list as the authority for supported features. GitHub instructions can be ahead of npm. Use `cast` only if the spec includes it and `sculpt` appears in the catalog. Use per-member widths only if the full `spec` lists `path[:blend]`.
 
 Try this in an empty folder with the CLI on PATH.
 
@@ -68,7 +68,7 @@ Compare the silhouette, openings and ground contact in both views before detaili
 
 | What the views show | Try first |
 | --- | --- |
-| One casting with branching forms, such as a leg flowing into a torso | Try `example sculpt` and [cast the connected mass](references/shapes.md#blend-a-branching-solid). Check the silhouette, negative spaces and attachment from a second angle. Use this only when a faceted STEP solid is acceptable. |
+| One casting with branching forms, such as a leg flowing into a torso | Try `example sculpt` and [cast the connected mass](references/shapes.md#blend-a-branching-solid). If one root is soft and another crisp, vary their widths independently. Check the untouched root and nearby gaps from a second angle. Use this only when a faceted STEP solid is acceptable. |
 | Hollow wall with one side rising, pinching or projecting | Run `example throat`. Use two end loops and [closed guides](references/shapes.md#guide-a-closed-wall) to drive the changing section. |
 | Open arch, ribs or a curved panel | `example canopy` or `example crest` for [crossing curves](references/shapes.md#interpolate-crossing-curves). Cut [windows](references/shapes.md#trim-a-skin) in the host. |
 | Measured rows without reliable longitudinal curves | `sheet(wall,@a,@b,@c) |> fair(fit)`. Use `fair(yes)` for loose controls. Keep matching landmarks in column order. |

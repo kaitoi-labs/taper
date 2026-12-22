@@ -280,7 +280,7 @@ pub(super) const OPS: &[Spec] = &[
         name: "cast",
         constructor: None,
         fields: &[
-            field("members", &[Paths], false, "placed parts or instance paths in blend order. The result replaces these parts and inherits the first color"),
+            field("members", &[Members], false, "placed parts in order. After the first, path:width overrides blend for one part as it joins the accumulated body (0 to 12 pitches). Replaces inputs and inherits the first color"),
             field("cutters", &[Paths], true, "subtract these placed parts after blending. Keep an opening to the exterior"),
             field("pitch", &[Dim], false, "sampling step of the new faceted solid. Resolve the thinnest wall with at least four steps. Independent of export chord"),
             field("blend", &[Dim], true, "width of the smooth union in distance space. Zero for a hard union. May bridge gaps or swell fine features"),
@@ -290,6 +290,7 @@ pub(super) const OPS: &[Spec] = &[
         ],
         lower: |a| Operation::Cast(Casting {
             members:a["members"].ids.clone(),
+            member_blends:a["members"].member_blends.clone(),
             cutters:a.get("cutters").map(|v|v.ids.clone()).unwrap_or_default(),
             pitch:a["pitch"].dims[0],
             blend:a.get("blend").map_or(Length::default(),|v|v.dims[0]),
