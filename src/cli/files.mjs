@@ -86,8 +86,10 @@ function macRegistration({id,app}, action) {
 }
 
 function powershell(script,env) {
+  // A parent running PowerShell 7 can pass modules incompatible with Windows PowerShell.
+  const setup = "$ErrorActionPreference='Stop'\n" + '$env:PSModulePath="$PSHOME\\Modules"\n'
   return run(path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe'),
-    ['-NoProfile','-NonInteractive','-EncodedCommand', Buffer.from("$ErrorActionPreference='Stop'\n"+script,'utf16le').toString('base64')],
+    ['-NoProfile','-NonInteractive','-EncodedCommand', Buffer.from(setup+script,'utf16le').toString('base64')],
     {...process.env,...env})
 }
 
