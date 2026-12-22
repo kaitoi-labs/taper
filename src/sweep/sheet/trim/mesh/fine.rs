@@ -50,8 +50,13 @@ fn wall_splits(
         shortest = shortest.min(w);
         longest = longest.max(w);
     }
-    if shortest >= thickness * slope || longest * slope > 0.5 * thickness {
+    if longest * slope > 0.5 * thickness {
         return None;
+    }
+    // A neighboring opening can need extra rows even when this one
+    // already clears the angle target with a single wall quad.
+    if shortest >= thickness * slope {
+        return Some((vec![], false));
     }
     let dense = shortest < 0.5 * thickness * slope;
     let splits = if dense {
@@ -107,8 +112,16 @@ impl Rows {
         }
         let first = self.uv.len() as u32;
         self.uv.extend(rim);
-        self.walls.push(Wall { first, splits });
         let edge = |k: usize| first + (k % path.len()) as u32;
+        let split = !splits.is_empty();
+        if split {
+            self.walls.push(Wall { first, splits });
+        } else {
+            for i in 0..path.len() {
+                let (a, b) = (2 * edge(i), 2 * edge(i + 1));
+                quad(&mut self.faces, [a, b, b + 1, a + 1]);
+            }
+        }
         // For shorter chords insert an inner loop at the same stations as
         // the frame. Both loops use four pitches, including across an edit.
         let inner = |i, uv: &mut Vec<Uv>| {
@@ -143,7 +156,13 @@ impl Rows {
             let pitch = (left..right).map(length).fold(f64::INFINITY, f64::min);
             let mut i = left;
             while i < right {
-                let pair = i + 1 < right && length(i).max(length(i + 1)) <= 1.5 * pitch;
+                // Trade a frame station for a wall split only on this rim.
+                // Compare adjacent intervals locally, so consecutive long
+                // ones can pair without absorbing an isolated short edge.
+                let pair = split && i + 1 < right && {
+                    let (a, b) = (length(i), length(i + 1));
+                    a.max(b) <= 1.5 * a.min(b)
+                };
                 let mut j = i + 1;
                 if dense {
                     let mut span = length(i);
@@ -218,6 +237,9 @@ impl Rows {
     }
 
     pub fn finish(mut self, scale: Uv, limit: usize, plain: Vec<[u32; 4]>) -> Option<Self> {
+        if self.walls.is_empty() {
+            return None;
+        }
         margins(plain, &mut self.uv, &mut self.faces, scale);
         // Each interval is incident to one triangle on either side of
         // the column, including where the two split counts differ.

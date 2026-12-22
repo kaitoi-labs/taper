@@ -351,6 +351,22 @@ impl Batch {
     }
 }
 fn build(scene: &Scene, quality: Resolution, frames: &[bool], mode: Sampling) -> Result<Batch> {
+    let mut refined = false;
+    match sample_batch(scene, quality, frames, mode, Some(&mut refined)) {
+        // Repeated placements or a wire clearance correction may consume
+        // the remaining triangle budget. Preserve the original export.
+        Err(_) if refined => sample_batch(scene, quality, frames, mode, None),
+        result => result,
+    }
+}
+
+fn sample_batch(
+    scene: &Scene,
+    quality: Resolution,
+    frames: &[bool],
+    mode: Sampling,
+    mut refined: Option<&mut bool>,
+) -> Result<Batch> {
     let assembly =
         matches!(mode, Sampling::Assembly | Sampling::Lightweight) && scene.fits().is_empty();
     let lightweight = assembly && mode == Sampling::Lightweight;
@@ -392,9 +408,15 @@ fn build(scene: &Scene, quality: Resolution, frames: &[bool], mode: Sampling) ->
                 }
                 None => (quality, mode),
             };
-            batch
-                .shapes
-                .push(sampled(&p.solid, local, sampling).map_err(|e| format!("{}: {e}", p.path))?);
+            let mut mesh =
+                sampled(&p.solid, local, sampling).map_err(|e| format!("{}: {e}", p.path))?;
+            if let Some(flag) = refined.as_deref_mut().filter(|_| assembly) {
+                if let Some(next) = assembly::detail(&p.solid, &mesh, local) {
+                    mesh = next;
+                    *flag = true;
+                }
+            }
+            batch.shapes.push(mesh);
             cache.insert(id, index);
             index
         };
