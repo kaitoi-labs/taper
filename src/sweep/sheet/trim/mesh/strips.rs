@@ -36,12 +36,13 @@ pub(super) fn connect(
     uv: &mut Vec<Uv>,
     row: u32,
     faces: &mut Vec<[u32; 3]>,
-    dense: bool,
+    mut adjust: Option<&mut Vec<(u32, Uv)>>,
 ) -> BTreeSet<Edge> {
     let mut used = BTreeSet::new();
     let Some(scale) = scale else {
         return used;
     };
+    let dense = adjust.is_some();
     let mut border = vec![];
 
     for (&(a, b), one) in cuts {
@@ -83,15 +84,8 @@ pub(super) fn connect(
         if across == 0. || across == limits[1 - axis] {
             // Three or four intervals per half keep each new fan small.
             if matches!(n, 6 | 8) && (2.25..=9.).contains(&depth(a, d)) {
-                // On a deep margin, measure the inset relative to depth.
-                // A bowed frame needs more space at each end.
-                let tall = dense && depth(a, d) > n as f64;
-                let inset = if tall {
-                    0.3 * depth(a, d) / n as f64
-                } else {
-                    0.25 * (depth(a, d) / n as f64).max(1.)
-                };
-                border.push(([a, b, c, d], one, inset, tall));
+                let aspect = depth(a, d) / n as f64;
+                border.push(([a, b, c, d], one, aspect));
             }
             continue;
         }
@@ -132,7 +126,13 @@ pub(super) fn connect(
     // Each flat gap saved at least one center. Spend at most that many
     // splitting large outer fans, leaving every boundary edge untouched.
     if border.len() <= used.len() / 2 {
-        for ([a, b, c, d], run, inset, tall) in border {
+        for ([a, b, c, d], run, aspect) in border {
+            let tall = dense && aspect > 1.;
+            let inset = if tall {
+                0.3 * aspect
+            } else {
+                0.25 * aspect.max(1.)
+            };
             // Move the two centers slightly toward the rim on the long span.
             let at_depth = |a: u32, d: u32| {
                 let (p, q) = (uv[a as usize], uv[d as usize]);
@@ -148,6 +148,34 @@ pub(super) fn connect(
             let l = uv.len() as u32;
             let r = l + 1;
             uv.extend([at(inset), at(1. - inset)]);
+            // An eight-step margin leaves two four-step fans against
+            // a single outer edge. Widen their outer corners together
+            // with the intervening shoulder. Never move a rim or endpoint.
+            if let Some(trial) = adjust.as_mut().filter(|_| run.len() == 7 && aspect >= 0.8) {
+                let [p, q, s] = [a, b, d].map(|i| uv[i as usize]);
+                let place =
+                    |x: f64, y: f64| from_fn(|i| p[i] + x * (q[i] - p[i]) + y * (s[i] - p[i]));
+                let (x, y) = if tall {
+                    (0.41, 1. - 0.6 / aspect)
+                } else {
+                    (0.35 * aspect, 0.5)
+                };
+                trial.push((l, place(x, y)));
+                trial.push((r, place(1. - x, y)));
+                for (j, &index) in run.iter().enumerate() {
+                    let t = (j as f64 - 3.) / 4.;
+                    // Ease the central stations toward the fans on a deep margin.
+                    let (x, y) = if tall {
+                        (
+                            t * (0.32 + 0.1 * t * t),
+                            (0.05 * (1. - t * t).powi(5) - 0.01 - 0.08 * t * t) / aspect,
+                        )
+                    } else {
+                        (0.39 * t, -0.09 * t * t)
+                    };
+                    trial.push((index, place(0.5 + x, y)));
+                }
+            }
             triangle(faces, l, d, a);
             let half = run.len().div_ceil(2);
             let mut prev = a;

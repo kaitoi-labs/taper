@@ -236,7 +236,13 @@ impl Rows {
         true
     }
 
-    pub fn finish(mut self, scale: Uv, limit: usize, plain: Vec<[u32; 4]>) -> Option<Self> {
+    pub fn finish(
+        mut self,
+        scale: Uv,
+        limit: usize,
+        plain: Vec<[u32; 4]>,
+        mut adjust: Vec<(u32, Uv)>,
+    ) -> Option<Self> {
         if self.walls.is_empty() {
             return None;
         }
@@ -258,6 +264,26 @@ impl Rows {
         for (i, p) in self.shift.drain(..) {
             self.uv[i as usize] = p;
         }
+        // Keep the last valid layout unless the alternative preserves
+        // winding, convexity and the tightest triangle on either skin.
+        let minimum = self.minimum(scale)?;
+        if !adjust.is_empty() {
+            let mut exchange = |uv: &mut [Uv]| {
+                for (i, p) in &mut adjust {
+                    std::mem::swap(&mut uv[*i as usize], p);
+                }
+            };
+            exchange(&mut self.uv);
+            if self.minimum(scale).is_none_or(|m| m < minimum) {
+                exchange(&mut self.uv);
+            }
+        }
+        Some(self)
+    }
+
+    // Smallest squared sine from the two longest sides of each triangle.
+    fn minimum(&self, scale: Uv) -> Option<f64> {
+        let mut minimum = 1_f64;
         // Flat, orthogonal control grids let us check both skins
         // in physical units without sampling the surface again.
         let edge = |a: u32, b: u32| -> Uv {
@@ -289,12 +315,16 @@ impl Rows {
                 }
                 let h = area(i, j, k);
                 let (x, y, z) = (squared(i, j), squared(j, k), squared(k, i));
-                if h <= 0. || h * h < threshold * (x * y).max(z * x.max(y)) {
+                let sides = (x * y).max(z * x.max(y));
+                if h <= 0. || h * h < threshold * sides {
                     return None;
+                }
+                if h * h < minimum * sides {
+                    minimum = h * h / sides;
                 }
             }
         }
-        Some(self)
+        Some(minimum)
     }
 
     pub fn mesh(self, point: impl Fn(Uv) -> [Point; 2]) -> Mesh {

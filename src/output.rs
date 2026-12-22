@@ -97,6 +97,7 @@ impl<'a> Target<'a> {
             let mut full = build(self.source, quality, frames, mode)?;
             let mesh = full.shapes.swap_remove(full.indices[*i]);
             return Ok(Batch {
+                refined: vec![full.refined[full.indices[*i]]],
                 shapes: vec![mesh],
                 indices: vec![0],
                 adaptive_rounds: full.adaptive_rounds,
@@ -314,6 +315,8 @@ pub fn publish_with_flush(path: &Path, data: &[u8], flush: Flush) -> Result<()> 
 }
 
 pub(crate) struct Batch {
+    // Distinguish locally refined meshes from the ordinary sampling and its fallback.
+    refined: Vec<bool>,
     pub(crate) adaptive_rounds: bool,
     pub(crate) shapes: Vec<Mesh>,
     pub(crate) indices: Vec<usize>,
@@ -371,6 +374,7 @@ fn sample_batch(
         matches!(mode, Sampling::Assembly | Sampling::Lightweight) && scene.fits().is_empty();
     let lightweight = assembly && mode == Sampling::Lightweight;
     let mut batch = Batch {
+        refined: vec![],
         adaptive_rounds: assembly && quality.chord.is_some(),
         shapes: vec![],
         indices: vec![],
@@ -408,15 +412,18 @@ fn sample_batch(
                 }
                 None => (quality, mode),
             };
-            let mut mesh =
+            let mesh =
                 sampled(&p.solid, local, sampling).map_err(|e| format!("{}: {e}", p.path))?;
-            if let Some(flag) = refined.as_deref_mut().filter(|_| assembly) {
-                if let Some(next) = assembly::detail(&p.solid, &mesh, local) {
-                    mesh = next;
+            let detail = refined
+                .as_deref_mut()
+                .filter(|_| assembly)
+                .and_then(|flag| {
+                    let next = assembly::detail(&p.solid, &mesh, local)?;
                     *flag = true;
-                }
-            }
-            batch.shapes.push(mesh);
+                    Some(next)
+                });
+            batch.refined.push(detail.is_some());
+            batch.shapes.push(detail.unwrap_or(mesh));
             cache.insert(id, index);
             index
         };
