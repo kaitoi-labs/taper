@@ -134,8 +134,12 @@ fn crossings(t: Triangle, rows: &mut [Vec<f64>], width: usize, budget: &mut usiz
     }
     Ok(())
 }
-pub(super) fn sample(parts: Vec<(Mesh, bool)>, step: f64, blend: f64) -> Result<Grid> {
-    let b = Bounds::of(parts.iter().flat_map(|(s, _)| s.vertices.iter().copied()));
+pub(super) fn sample(parts: Vec<(Mesh, bool, f64)>, step: f64, blend: f64) -> Result<Grid> {
+    let b = Bounds::of(
+        parts
+            .iter()
+            .flat_map(|(s, _, _)| s.vertices.iter().copied()),
+    );
     // Keep the lattice independent of blend edits. Half steps avoid
     // placing a whole layer of samples on a planar bounding face.
     let margin = 3.5 + blend.ceil();
@@ -155,12 +159,21 @@ pub(super) fn sample(parts: Vec<(Mesh, bool)>, step: f64, blend: f64) -> Result<
     let mut values = vec![f64::INFINITY; cells];
     let mut budget = 32_000_000usize;
     let mut slices = 8_000_000usize;
-    for (s, cut) in parts {
-        let pts: Vec<_> = s
-            .vertices
-            .into_iter()
-            .map(|p| scale(sub(p, origin), 1. / step))
-            .collect();
+    // A wider incoming member needs *earlier* distances beyond the
+    // usual cutoff. Extending them everywhere changes unrelated joins.
+    // Visit the widest nearby region first and retire it after the join.
+    let grid = |p| scale(sub(p, origin), 1. / step);
+    let mut regions = Vec::new();
+    for (i, (mesh, cut, width)) in parts.iter().enumerate() {
+        if !cut && *width > blend {
+            let bounds = Bounds::of(mesh.vertices.iter().copied().map(grid));
+            regions.push((i, bounds, width + 2.));
+        }
+    }
+    regions.sort_by(|a, b| b.2.total_cmp(&a.2));
+    for (i, (s, cut, width)) in parts.into_iter().enumerate() {
+        regions.retain(|r| r.0 >= i);
+        let pts: Vec<_> = s.vertices.into_iter().map(grid).collect();
         let mut triangles: Vec<_> = s.faces.iter().map(|f| f.map(|i| pts[i as usize])).collect();
         let mut rows = vec![vec![]; ny * nz];
         for &t in &triangles {
@@ -181,12 +194,15 @@ pub(super) fn sample(parts: Vec<(Mesh, bool)>, step: f64, blend: f64) -> Result<
             );
         }
         let band = if cut { 2. } else { blend + 2. };
-        let span = |i: usize| {
-            (tree.bounds.lo[i] - band).floor() as usize..=(tree.bounds.hi[i] + band).ceil() as usize
+        let span = |i: usize, radius: f64| {
+            (tree.bounds.lo[i] - radius).floor() as usize
+                ..=((tree.bounds.hi[i] + radius).ceil() as usize).min(size[i] - 1)
         };
+        let reach = regions.first().map_or(band, |r| r.2);
+        let [xs, ys, zs] = [0, 1, 2].map(|axis| span(axis, reach));
         let mut interior = false;
-        for z in span(2) {
-            for y in span(1) {
+        for z in zs {
+            for y in ys.clone() {
                 let hits = &mut rows[z * ny + y];
                 hits.sort_unstable_by(f64::total_cmp);
                 if !hits.len().is_multiple_of(2) {
@@ -194,16 +210,28 @@ pub(super) fn sample(parts: Vec<(Mesh, bool)>, step: f64, blend: f64) -> Result<
                 }
                 let mut j = 0;
                 budget = budget
-                    .checked_sub(span(0).count())
+                    .checked_sub(xs.clone().count())
                     .ok_or("cast exceeds sample budget. Increase pitch")?;
-                for x in span(0) {
+                for x in xs.clone() {
                     while j < hits.len() && hits[j] <= x as f64 {
                         j += 1
                     }
                     let inside = j % 2 == 1;
 
                     let p = [x as f64, y as f64, z as f64];
-                    let d = tree.nearest(p, band * band).sqrt();
+                    let radius = regions
+                        .iter()
+                        .find(|(_, b, r)| b.distance(p) <= r * r)
+                        .map_or(band, |r| r.2);
+                    if radius < reach
+                        && [x, y, z]
+                            .into_iter()
+                            .enumerate()
+                            .any(|(axis, k)| !span(axis, radius).contains(&k))
+                    {
+                        continue;
+                    }
+                    let d = tree.nearest(p, radius * radius).sqrt();
                     interior |= inside && d > 0.;
                     let v = if inside { -d } else { d };
                     let f = &mut values[(z * ny + y) * nx + x];
@@ -211,8 +239,8 @@ pub(super) fn sample(parts: Vec<(Mesh, bool)>, step: f64, blend: f64) -> Result<
                         *f = f.max(-v)
                     } else {
                         let gap = (*f - v).abs();
-                        let round = if gap < blend {
-                            (blend - gap).powi(2) / (4. * blend)
+                        let round = if gap < width {
+                            (width - gap).powi(2) / (4. * width)
                         } else {
                             0.
                         };

@@ -163,8 +163,17 @@ pub(super) fn decode(
         }
         return Ok(v);
     }
-    if matches!(f.kinds, [Paths]) {
-        for word in words {
+    if matches!(f.kinds, [Paths] | [Members]) {
+        for &word in words {
+            let word = if let Some((path, width)) = word.split_once(':') {
+                if !matches!(f.kinds, [Members]) {
+                    return Err("cast cutters do not take blend widths".into());
+                }
+                v.member_blends.insert(path.into(), length(width)?);
+                path
+            } else {
+                word
+            };
             for key in word.split('.') {
                 id(key)?;
             }
@@ -280,7 +289,7 @@ pub(super) fn decode(
                         u8::from_str_radix(&s[i * 2..i * 2 + 2], 16).map_err(|_| "bad color")?
                 }
             }
-            Keys | Paths => unreachable!(),
+            Keys | Paths | Members => unreachable!(),
         }
     }
     Ok(v)

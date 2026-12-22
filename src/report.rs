@@ -68,7 +68,13 @@ pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
         .collect::<Vec<_>>();
     let parts = s.parts().iter().map(|p| {
         let mut info = match &*p.solid {
-            Solid::Cast(c)=>json!({"kind":"cast","pitch_mm":c.plan.pitch.mm(),"blend_mm":c.plan.blend.mm(),"subdivide":c.plan.subdivide,"adapt_mm":c.plan.adapt.mm(),"members":c.plan.members,"cutters":c.plan.cutters,"resolved_cells":c.decisions,"facets":c.facets.len(),"step":"faceted"}),
+            Solid::Cast(c)=>{
+                let mut cast=json!({"kind":"cast","pitch_mm":c.plan.pitch.mm(),"blend_mm":c.plan.blend.mm(),"subdivide":c.plan.subdivide,"adapt_mm":c.plan.adapt.mm(),"members":c.plan.members,"cutters":c.plan.cutters,"resolved_cells":c.decisions,"facets":c.facets.len(),"step":"faceted"});
+                if !c.plan.member_blends.is_empty(){
+                    cast["member_blends_mm"]=c.plan.member_blends.iter().map(|(key,w)|(key.clone(),json!(w.mm()))).collect::<serde_json::Map<_,_>>().into();
+                }
+                cast
+            },
             Solid::Composite(c)=>json!({"kind":"compose","operations":c.operations(),"height_range_mm":c.height}),
             Solid::Revolve(b) => json!({"kind":"revolve","radius_mm":b.radius(),
                 "bands_rz_mm": b.profile().map(|(a,z,c)|json!({"start":a,"end":z,"arc_center":c})).collect::<Vec<_>>(),
