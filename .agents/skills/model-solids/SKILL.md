@@ -38,6 +38,8 @@ Check silhouette, proportions and gaps first. Then check the placement and depth
 
 **Fit the parts inside the outline.** For controls, openings or lettering, use the [local photo checks](references/photo-fit.md). Fix the camera using the housing. Check a repeated part you did not use to set the spacing. Compare the actual export at the same scale and from a second angle after an edit. These checks also work by eye without Python.
 
+**[Check finishes against the photo](references/delivery.md#estimate-a-finish).** Sample two clear patches away from print and glare. Check the same GLB under a second light when possible. Record uncertain finishes.
+
 **Keep flat faces flat.** Start plain metal and plastic with uniform color. Let the light create reflections. Sparse vertices, long triangles and fans can stretch vertex colors into streaks or spokes. Reserve `stop` and `wave` for patterns you can see on the object.
 
 ## Show the build as it takes shape
@@ -174,7 +176,7 @@ For a missing view, [compare two depth profiles](references/shapes.md#choose-a-h
 - Inspect highlights before adding triangles. Curved stock defaults to a 35° crease. Use `surface(12,50,0)` to distinguish actual facets from shading. Only refine the mesh when the silhouette, spacing or fit requires it.
 - For a changing outline, place points at extrema and inflections. Use [cubic handles](references/shapes.md#draw-a-curved-outline) for a continuous sweep between them. On a painted surface, use `|> gradient(z,#162F48,#49899A)` after `surface(...)` for a real color shift. Keep highlights in the lighting.
 - Write the palette explicitly. Try `finish enamel = surface(5,28,35) on *` and `finish trim = surface(90,22,35) on #B7B4B1`. Inspect the exported GLB under broad lights. Preserve the hard rim of a machined lip. A highlight cannot fix a missing fillet.
-- Match an unlit midtone first, then compare the width and brightness of the reflections separately. Use roughness for width and [`ior` for reflection strength](references/delivery.md#control-a-highlight) on a nonmetal. Check the actual GLB in studio light.
+- Match a diffuse midtone first, then compare the width and brightness of the reflections separately. Use roughness for width and [`ior` for reflection strength](references/delivery.md#control-a-highlight) on a nonmetal. Check the actual GLB in studio light.
 - For painted gloss use `|> coat(60)`, for a luminous display `|> glow(70)`. Attach one effect to the finish before `on`. See [optics and export checks](references/delivery.md).
 - A flexible coiled lead needs one curved winding. Try `example patch` and [shape guidance](references/shapes.md). Check the inside of the bend in wireframe, the connection at both ends and the lowest point of every loop.
 - Inspect a cast joint from the side and along its axis. Follow the highlight over the shoulder, then check that the passage opens into the body. Use [a shared branch](references/shapes.md#make-a-through-branch) for a ridge or overlapping holes. Preserve the ridge outside the footprint. Use a separate solid for a visible mechanical joint.

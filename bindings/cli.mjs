@@ -74,18 +74,27 @@ async function installSkills(target) {
 
 // Only replace byte-for-byte known versions. Preserve local instructions.
 const previousFiles = new Map([
+  [join('references', 'photo-fit.md'), ['bfb6f6a4a7b6fdfe4a3fe30865360d37d66a8a20aff8c736bec020740f072d12']],
+  [join('scripts', 'render_glb.py'), ['c4dfeda3b41650ece18a6c6ba57889abc16a1f19c4205f0fa273b9624e1643f7']],
+  [join('scripts', 'replay.py'), ['73d1195b519e50cc4802ef6174e15f2efdf43c1baa8b624abc93881a3d11d8a6']],
+  [join('scripts', 'visibility.py'), ['8919ee97ba668154ebf82b79d5f6353e23564f632267bdcf05b68e680babfc63']],
   [join('scripts', 'assembly.py'), ['031f41c620b9cd4810bd4e0fb11f3dd07f3bfd439cf3c9f0173338c21475c5c1']],
-  [join('references', 'preview.md'), ['72182bf3a9783f6df9e6395478be220c725f277c16ec2b2ddd029e067eb30082']],
+  [join('references', 'preview.md'), [
+    'f0c1e1c062e625ad2b33b2b762a7e10c37904410e8289c9a25c4ee2ec0a0d6c8',
+    '72182bf3a9783f6df9e6395478be220c725f277c16ec2b2ddd029e067eb30082']],
   [join('references', 'delivery.md'), [
+    '3b93ee16b6b29e562aed424a9e4cf2ff7ffd837f09490332e95ab5bde03ef2f4',
     '97ec3d241197962ed1c43e7725f95202c65d7c1fb98c3d1bc385632fa4af7475',
     'b3d292df462473dc536f8ef3670e4a22ec3e434c3ff0d96f605fc5e1ad0f8652']],
   [join('references', 'shapes.md'), [
+    'c24498cf792f378b3fdb19efaae81e108bacc7a04938ca747ba78f831d5c738c',
     '15bb7152d5ca9110242bf9ca5b64bd09cf1d9b44f5054a70d2688fcd3889c44e',
     'd5b4673e530bafd3b3468157eb8411e7972c950ff9129ba93bae9524c409bd1b']],
   [join('scripts', 'report.mjs'), ['adc8c468d7b988cc23c695cd5c4fe5cafc4c215db274c3f855b28481a55db37e', '27c7caea115408d134aea65444c4a52e243045db55b61582d3cdbabb889834a8']],
   [join('scripts', 'depth.py'), ['da0fd3fc6c449980effd0fe8b3bae01da0c6c3018c8a9b2b4b6909752870f7d9']],
   ['USAGE.md', ['e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
   ['SKILL.md', [
+    'e40ae4defb0f99fa3f25b3a329ac8e0352bba847863c234e271d7df47fed57fa',
     '0b82dd2c3a74fbfc4400b4caccd1bfdaaaa3064461eb7f78e6cff2246b823a22',
     '4aaffb62ae7a82036dfd3ece4f87b015f7de777993615d0e5244c4c25ea42b98','5b5924ba799a5fb466cb06d0d53ecbf501c0ff0e8b9196f5e11f13a587a253bb',
     '5a12d610a2d33b21f39622a42c6fd12b4683e4dfc5bd4ae6f934e79a06145c58',
@@ -104,7 +113,7 @@ async function checkInstalled(from, to, existing, updates) {
       if (error.code !== 'ENOENT') throw conflict
       // Add new bundled files without silently restoring arbitrary deleted files.
       if ([join('scripts', 'replay.py'), join('scripts', 'replay_film.py'), join('scripts', 'replay_views.py'),
-        join('scripts', 'replay_step.py'),
+        join('scripts', 'replay_step.py'), join('scripts', 'swatch.py'),
         join('references', 'replay.md'), join('scripts', 'report.mjs'), join('scripts', 'recover.py'), join('scripts', 'trace_mark.py'),
         join('references', 'photo-fit.md'), join('examples', 'parting.' + id),
         join('examples', 'sculpt.' + id)].includes(file)) return
