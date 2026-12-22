@@ -1,6 +1,6 @@
 //! Close the rings left by neighboring layers. A planar cap may have holes.
 use super::*;
-use crate::mesh::{Mesh, Sampling};
+use crate::mesh::{quad, Mesh, Sampling};
 mod collar;
 impl Edge {
     pub(super) fn demand(self, scale: V) -> f64 {
@@ -478,20 +478,35 @@ fn ratio([a, b, c]: [V; 3]) -> f64 {
 // Reduce the loop fourfold per strip. Pair each spoke with the closest
 // column by index, so even a remainder leaves no gaps. The radial step
 // is about two rim pitches on a circle, limited at the inner rings.
-fn inset_rings(m: &mut Mesh, fan: &[[u32; 3]], up: bool) {
+fn inset_rings(m: &mut Mesh, fan: &[[u32; 3]], up: bool, outline: bool) {
     let center = fan[0][0];
     let mut ring: Vec<_> = fan.iter().map(|f| f[if up { 1 } else { 2 }]).collect();
     let emit =
         |m: &mut Mesh, [a, b, c]: [u32; 3]| m.faces.push(if up { [a, b, c] } else { [c, b, a] });
     while ring.len() > 11 {
         let size = ring.len();
-        let width = size.div_ceil(4);
+        // Keep more columns on the last turn of a scalloped outline.
+        // Center each over its two neighbors to ease the transition.
+        let last = outline && size <= 3 * 11;
+        let width = size.div_ceil(if last { 3 } else { 4 });
         // Keep the product wide even when targeting a 32-bit guest.
         let column = |i: usize| (i as u64 * size as u64 / width as u64) as usize;
         let mut inner = Vec::with_capacity(width);
-        let t = (12. / size as f64).min(0.6);
+        let pitch = if outline {
+            2. * std::f64::consts::TAU
+        } else {
+            12.
+        };
+        let t = (pitch / size as f64).min(0.6);
         for i in 0..width {
-            let a = m.vertices[ring[column(i)] as usize];
+            let j = column(i);
+            let a = if last {
+                let p = m.vertices[ring[(j + size - 1) % size] as usize];
+                let q = m.vertices[ring[(j + 1) % size] as usize];
+                std::array::from_fn(|k| (p[k] + q[k]) * 0.5)
+            } else {
+                m.vertices[ring[j] as usize]
+            };
             inner.push(m.vertices.len() as u32);
             m.vertices.push(std::array::from_fn(|k| {
                 a[k] + t * (m.vertices[center as usize][k] - a[k])
@@ -528,7 +543,7 @@ fn slivers(m: &Mesh, start: usize, limit: f64) -> usize {
 // A wide horizontal loft end may strand hundreds of spokes on one vertex.
 // Keep the rim fixed and try progressively sparser rings toward the center.
 // A concave or uneven rim can invert a strip. Reject the whole trial then.
-pub(crate) fn refine_fan(m: &mut Mesh, start: usize, up: bool) {
+pub(crate) fn refine_fan(m: &mut Mesh, start: usize, up: bool, outline: bool) {
     let count = m.faces.len() - start;
     if count < 3 {
         return;
@@ -536,15 +551,27 @@ pub(crate) fn refine_fan(m: &mut Mesh, start: usize, up: bool) {
     let before = slivers(m, start, 0.05);
     let fan = m.faces[start..].to_vec();
     let n = m.vertices.len();
-    let can_split = before * 4 >= count && m.faces.len() + count <= crate::mesh::MAX_TRIANGLES;
+    let can_split =
+        (outline || before * 4 >= count) && m.faces.len() + count <= crate::mesh::MAX_TRIANGLES;
     if can_split {
         m.faces.truncate(start);
-        inset_rings(m, &fan, up);
+        inset_rings(m, &fan, up, outline);
         let valid = m.faces[start..].iter().all(|&[a, b, c]| {
             let ids = if up { [a, b, c] } else { [c, b, a] };
             stable(ids.map(|i| xy(m.vertices[i as usize])))
         });
-        if valid {
+        if valid && outline {
+            // A triangle with any corner below ten degrees cannot reach
+            // a normalized area of 0.325, even with its other sides equal.
+            // Also check the corners of any quad the writer can recover.
+            if slivers(m, start, 0.30) == 0
+                && m.faces[start..]
+                    .windows(2)
+                    .all(|pair| quad::cell(m, pair).is_none_or(|q| !quad::sharp(m, q)))
+            {
+                return;
+            }
+        } else if valid {
             if slivers(m, start, 0.05) > 0 {
                 improve(&mut m.faces[start..], |i| xy(m.vertices[i as usize]), up);
             }
@@ -555,6 +582,9 @@ pub(crate) fn refine_fan(m: &mut Mesh, start: usize, up: bool) {
         m.vertices.truncate(n);
         m.faces.truncate(start);
         m.faces.extend_from_slice(&fan);
+    }
+    if outline {
+        return;
     }
     order(
         &mut m.faces[start..],

@@ -506,19 +506,17 @@ impl Sheet {
         if faces.len() > MAX_TRIANGLES {
             return Err("sheet exceeds triangle budget".into());
         }
-        if let Some((scale, mut rows)) = trial {
-            if let Some(rows) = fill(&mut rows.uv, &rows.cuts, &mut rows.faces, true)
+        let result = if let Some((scale, mut rows)) = trial {
+            fill(&mut rows.uv, &rows.cuts, &mut rows.faces, true)
                 .and_then(|cells| rows.finish(scale, faces.len(), cells, adjust))
-            {
-                return Ok(rows.mesh(point));
-            }
-        }
-        let mut m = Mesh {
-            vertices: uv.into_iter().flat_map(point).collect(),
-            faces,
+        } else {
+            None
         };
-        crate::sweep::compact(&mut m);
-        Ok(m)
+        let mut rows = result.unwrap_or_else(|| fine::Rows::plain(uv, faces));
+        if let Some(scale) = scale {
+            rows.balance(&axes, scale, self.thickness, &extra);
+        }
+        Ok(rows.mesh(point))
     }
 }
 
