@@ -1,1 +1,11 @@
-{}
+{
+  "version": "0.5.0",
+  "macos": {
+    "teamId": "26NQW59397",
+    "sha256": "37d34d296ab3a81d9aaef62fb9dc7661870b0568027bf51bbaef537b72156c74"
+  },
+  "windows": {
+    "certificateSha256": "7b179a74310cd8f4cdce7fcce6aa1a1274e8cbb2af7d4f5d08309445afef6195",
+    "sha256": "fd1a5e16c5d91b2ffb420b9eb3e1a1805dff77a3c423cb874d1c7f01e7aaa229"
+  }
+}
