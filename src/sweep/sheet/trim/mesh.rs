@@ -432,10 +432,12 @@ impl Sheet {
                 }
             }
         }
-        let fill =
+        let mut adjust = vec![];
+        let mut fill =
             |uv: &mut Vec<Uv>, extra: &BTreeMap<_, _>, faces: &mut Vec<[u32; 3]>, dense: bool| {
+                let trial = dense.then_some(&mut adjust);
                 let connected =
-                    strips::connect(scale, ends, extra, uv, (nx + 1) as u32, faces, dense);
+                    strips::connect(scale, ends, extra, uv, (nx + 1) as u32, faces, trial);
                 // The bowed frames need full rows along every subdivided side.
                 if dense && connected.len() != extra.len() {
                     return None;
@@ -506,7 +508,7 @@ impl Sheet {
         }
         if let Some((scale, mut rows)) = trial {
             if let Some(rows) = fill(&mut rows.uv, &rows.cuts, &mut rows.faces, true)
-                .and_then(|cells| rows.finish(scale, faces.len(), cells))
+                .and_then(|cells| rows.finish(scale, faces.len(), cells, adjust))
             {
                 return Ok(rows.mesh(point));
             }
