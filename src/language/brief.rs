@@ -42,7 +42,7 @@ part body = box(32mm,24mm,height)
   |> hole = cutCylinder(-1mm,height+1mm,2mm,0mm,4mm)
   |> color(#408B78)
 
-Start with design. One param or part per line. Continue stages on lines starting with |>. Use mm or um on lengths including 0mm unless a profile supplies the units. For rotate, use degrees on a 0.001deg grid or declare param swing = 17.5deg and write rotate 0deg 0deg swing. Other angle fields take whole degrees. Lengths accept + - and integer * /. Division must be exact. Use scale(length,i,n) with a positive divisor to round a ratio to the nearest nanometre. When a height changes, derive every point above it from that height to preserve the shape. Z up. Boxes and cylinders start at z=0, centered in XY. Use positional arguments. ? means optional.
+Start with design. One param or part per line. Continue stages on lines starting with |>. Use mm or um on lengths including 0mm unless a profile supplies the units. For rotate, use degrees on a 0.001deg grid or declare param swing = 17.5deg and write rotate 0deg 0deg swing. Other angle fields take whole degrees. Lengths accept + - and integer * /. Division must be exact. For rounded proportions use scale(length,i,n) with positive n. For thirds use scale(w,1,3) and scale(w,2,3) so each rounds once to the nearest nanometre. When a height changes, derive every point above it from that height to preserve the shape. Z up. Boxes and cylinders start at z=0, centered in XY. Use positional arguments. ? means optional.
 Constructors followed by available stages. Append each stage with |> and omit unused stages.\n");
     for guide in [profiles::GUIDE, lettering::GUIDE, finish::GUIDE] {
         s.push_str(guide.trim().lines().next().unwrap());

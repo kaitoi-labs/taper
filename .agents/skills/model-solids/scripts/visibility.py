@@ -32,11 +32,41 @@ def fragments(triangles, size):
         yield (x+size*y)[ok], (a[2]+s*u[2]+t*v[2])[ok]
 
 
-def screen(parts, azimuth, elevation, size=768, expect=(), ignore=(), overlay=None, fraction=0.5, source=None):
+def crossings(owner, names, lines, size, pixels):
+    """Sample the nearest opaque surface in screen order. A shared depth is ambiguous."""
+    for line in lines:
+        x, y, u, v = map(int, line)
+        steps = max(abs(x-u), abs(y-v))
+        xy = np.rint(np.linspace((x, y), (u, v), steps+1)).astype(int)
+        ids = xy[:, 0] + size*xy[:, 1]
+        labels = owner[ids]
+        edges = np.r_[0, np.flatnonzero(np.diff(labels))+1, len(ids)]
+        if pixels is not None:
+            pixels[ids] = [255, 206, 64]
+            pixels[ids[edges[:-1]]] = [25, 35, 42]
+        runs = []
+        for a, b in zip(edges, edges[1:]):
+            label = labels[a]
+            run = dict(start=xy[a].tolist(), end=xy[b-1].tolist())
+            if label < 0:
+                run["ambiguous"] = True
+            else:
+                run["part"] = names[label] if label else None
+            runs.append(run)
+        yield dict(line=[x, y, u, v], runs=runs)
+
+
+def screen(parts, azimuth, elevation, size=768, expect=(), ignore=(), overlay=None, fraction=0.5, source=None, across=()):
     if not 0 < fraction <= 1:
         raise ValueError("visible fraction must be greater than zero and at most one")
     if not 128 <= size <= 2048 or not np.isfinite([azimuth, elevation]).all():
         raise ValueError("use finite angles and 128 to 2048 pixels")
+    if len(across) > 12:
+        raise ValueError("choose at most twelve lines")
+    for line in across:
+        if len(line) != 4 or tuple(line[:2]) == tuple(line[2:]) or any(
+                not isinstance(p, (int, np.integer)) or not 0 <= p < size for p in line):
+            raise ValueError("use two distinct pixel positions inside the view")
     parts = {k: v for k, v in parts.items() if not any(fnmatchcase(k, p) for p in ignore)}
     if not parts:
         raise ValueError("no geometry in the view")
@@ -74,8 +104,14 @@ def screen(parts, azimuth, elevation, size=768, expect=(), ignore=(), overlay=No
     if overlay:
         pixels = np.full((size*size, 3), [245, 243, 237], dtype=np.uint8)
         pixels[np.isfinite(depth)] = [61, 83, 88]
-    for name, (ids, z) in hits.items():
+    # A depth tie must not depend on node order. Reserve zero for clear background.
+    if across:
+        owner = np.zeros(size*size, dtype=np.int32)
+    for index, (name, (ids, z)) in enumerate(hits.items(), 1):
         seen = z >= depth[ids]-span*1e-8
+        if across:
+            exposed = ids[seen]
+            owner[exposed] = np.where(owner[exposed] == 0, index, -1)
         visible = int(seen.sum())
         status = ("tiny" if len(ids) < 8 else "hidden" if visible == 0 else
                   "obscured" if visible < len(ids)*fraction else "visible")
@@ -96,18 +132,21 @@ def screen(parts, azimuth, elevation, size=768, expect=(), ignore=(), overlay=No
     for pattern in expect:
         if not any(fnmatchcase(name, pattern) for name in parts):
             failed.append("unmatched "+pattern)
+    report = dict(errors=failed, lettering=lettering, nodes=result, size=size, opaque=True)
+    if across:
+        report["across"] = list(crossings(owner, [None, *hits], across, size, pixels if overlay else None))
     if overlay:
         from PIL import Image
         from model_credit import png_info
         info = png_info(source) if source else None
         with Path(overlay).open("xb") as out:
             Image.fromarray(pixels.reshape(size, size, 3)).save(out, format="PNG", pnginfo=info)
-    return dict(errors=failed, lettering=lettering, nodes=result, size=size, opaque=True)
+    return report
 
 
 def compare(parts, first, second, **options):
     """Keep per-view results. Require each named part to read in at least one view."""
-    other = screen(parts, *second, **{**options, "overlay": None})
+    other = screen(parts, *second, **{**options, "overlay": None, "across": ()})
     primary = screen(parts, *first, **options)
     missing = set(other["errors"])
     return dict(errors=[k for k in primary["errors"] if k in missing],
@@ -126,12 +165,14 @@ if __name__ == "__main__":
     parser.add_argument("--expect", action="append", default=[], help="require at least 8 projected pixels and the exposed fraction per matching node")
     parser.add_argument("--ignore", action="append", default=[], help="omit a node or glob such as glass*")
     parser.add_argument("--overlay", help="new PNG, orange hidden and mint exposed")
+    parser.add_argument("--across", type=int, nargs=4, action="append", default=[],
+                        metavar=("X1", "Y1", "X2", "Y2"), help="trace visible parts in first-view pixels from top left")
     args = parser.parse_args()
     try:
         parts = load(args.file)
         view = (args.azimuth, args.elevation)
         options = dict(size=args.size, expect=args.expect, ignore=args.ignore, overlay=args.overlay,
-                       fraction=args.fraction, source=args.file)
+                       fraction=args.fraction, source=args.file, across=args.across)
         report = compare(parts, view, args.also, **options) if args.also else screen(parts, *view, **options)
     except (ValueError, OSError, RuntimeError, ImportError) as error:
         parser.error(str(error))
