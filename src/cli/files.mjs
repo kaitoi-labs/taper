@@ -68,17 +68,27 @@ function installed({folder,app}) {
   } catch { throw error }
 }
 
+function macEntry(id,kind,bundle) {
+  const entries = run('/usr/bin/pluginkit',['-m','-Av','-i','io.kaitoi.'+id+'.preview.'+kind])
+  return entries.split('\n').find(row => row.trimEnd().endsWith('\t'+bundle))
+}
+
 function macRegistration({id,app}, action) {
   let enabled = true
   for (const [name,kind] of Object.entries(plugins)) {
     const bundle = plugin(app,name)
     if (action === 'status') {
-      const entries = run('/usr/bin/pluginkit',['-m','-Av','-i','io.kaitoi.'+id+'.preview.'+kind])
-      const line = entries.split('\n').find(row => row.trimEnd().endsWith('\t'+bundle))
+      const line = macEntry(id,kind,bundle)
       if (!line) return {registered:false,disabled:false}
       if (line.trimStart().startsWith('-')) enabled = false
-    } else {
-      run('/usr/bin/pluginkit',[action === 'add' ? '-a' : '-r',bundle])
+    } else if (action === 'remove') {
+      try { run('/usr/bin/pluginkit',['-r',bundle]) }
+      catch (error) {
+        // Launch Services can already have removed this particular bundle.
+        if (macEntry(id,kind,bundle)) throw error
+      }
+    } else if (action === 'add' || !macEntry(id,kind,bundle)) {
+      run('/usr/bin/pluginkit',['-a',bundle])
     }
   }
   if (action === 'status') return {registered:true,disabled:!enabled}
@@ -324,6 +334,16 @@ export async function files(id, args, version, manifest) {
         fs.renameSync(fresh,folder)
         moved = true
         registration(ctx,!mac && before ? 'repair' : 'add')
+        if (mac) {
+          // Discovery lags behind PlugInKit during rapid reinstalls. Retry only
+          // absent providers, preserving disabled ones and other copies.
+          const settle = () => new Promise(resolve => setTimeout(resolve, 1000))
+          await settle()
+          if (fileStatus(id,version,manifest).registered === false) {
+            macRegistration(ctx,'repair')
+            await settle()
+          }
+        }
       } else if (!mac) registration(ctx,'remove')
     } catch (error) {
       if (moved) {
