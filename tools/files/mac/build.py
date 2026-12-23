@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as t:
     document=dict(CFBundleTypeName=name.capitalize()+' Script',CFBundleTypeRole='Viewer',
         LSHandlerRank='Alternate',LSItemContentTypes=[uti], CFBundleTypeIconFile='Script.icns')
     exported=dict(UTTypeIdentifier=uti,UTTypeDescription=document['CFBundleTypeName'],
-        UTTypeConformsTo=['public.plain-text','public.data'],UTTypeIconFile='Script.icns',
+        UTTypeConformsTo=['public.data','public.content'],UTTypeIconFile='Script.icns',
         UTTypeTagSpecification={'public.filename-extension':[name]})
     module(app,'Viewer',dict(CFBundleIdentifier=identifier+'.preview',CFBundleIconFile='Script.icns',
         CFBundleDocumentTypes=[document],UTExportedTypeDeclarations=[exported]))
