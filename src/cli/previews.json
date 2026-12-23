@@ -2,10 +2,10 @@
   "version": "0.5.0",
   "macos": {
     "teamId": "26NQW59397",
-    "sha256": "e289f221926a529fafffc8868c5e255fd96c076f69684bf9087d370256edf9b7"
+    "sha256": "ff4f13e5d254c01984e2745064f6ea1dfd887d1e1d977c195268eddb7aaf1f64"
   },
   "windows": {
     "certificateSha256": "7b179a74310cd8f4cdce7fcce6aa1a1274e8cbb2af7d4f5d08309445afef6195",
-    "sha256": "42494d352e580b4e3e1f915ddf58cbe3bff4188483a4f3c2340b1130285f866c"
+    "sha256": "69f744ef237aece7ab2dc37d0bcdf078c2e0c87df53bbc6117c15ddcf4b75434"
   }
 }
