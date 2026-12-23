@@ -18,19 +18,52 @@ const plugins = {Thumbnail:'thumbnail',ScriptPreview:'preview'}
 const plugin = (app,name) => path.join(app,'Contents','PlugIns',name+'.appex')
 const plist = (app,key) => run('/usr/bin/plutil',['-extract',key,'raw',path.join(app,'Contents','Info.plist')])
 
-export const previewAsset = id => id+'-preview-'+(mac ? 'macos-universal.zip' : 'windows-x64.dll')
+// Explorer loads the DLL in-process. Match both the host and the PE machine
+// type before registering anything, including for trusted offline builds.
+const windowsMachine = {x64:0x8664,arm64:0xaa64}
+function windowsHost() {
+  // Under x64 emulation even os.machine() can report x86_64 on Windows on Arm.
+  // The system environment in HKLM describes the native shell, unlike process.env.
+  if (/^(arm64|aarch64)$/i.test(os.machine())) return 'ARM64'
+  try {
+    const value = run(path.join(process.env.SystemRoot,'System32','reg.exe'),
+      ['query','HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment','/v','PROCESSOR_ARCHITECTURE'])
+    const match = value.match(/\bPROCESSOR_ARCHITECTURE\s+REG_SZ\s+(\S+)/i)
+    if (match) return match[1]
+  } catch { /* Never install an x64 handler based on an emulated CPU alone. */ }
+  throw Error('Cannot confirm the native Windows architecture for '+process.arch+' Node.js '+process.version+
+    '. Check access to reg.exe and the system PROCESSOR_ARCHITECTURE value. Modeling and exports still work.')
+}
+
+function checkHost() {
+  if (mac && ['arm64','x64'].includes(process.arch) && parseInt(os.release()) >= 22) return
+  if (process.platform === 'win32') {
+    const machine = windowsHost()
+    const arch = /^(arm64|aarch64)$/i.test(machine) ? 'arm64' : /^(x86_64|amd64|x64)$/i.test(machine) ? 'x64' : null
+    const label = arch==='arm64' ? 'ARM64' : arch || machine
+    const detected = 'Detected Windows '+label+' with '+process.arch+' Node.js '+process.version+'. '
+    if (!arch) throw Error(detected+'Explorer previews require Windows x64 or ARM64. Modeling and exports still work.')
+    if (process.arch !== arch)
+      throw Error(detected+'Install '+label+' Node.js 20.11 or newer, reopen the terminal and retry. Explorer needs a native preview DLL.')
+    return
+  }
+  throw Error('Detected '+process.platform+' '+os.machine()+' with '+process.arch+' Node.js '+process.version+
+    '. Desktop previews require macOS 13+ or Windows x64 or ARM64. Modeling and exports still work.')
+}
+
+export function previewAsset(id) {
+  checkHost()
+  return id+'-preview-'+(mac ? 'macos-universal.zip' : 'windows-'+process.arch+'.dll')
+}
 
 function context(id, version, manifest) {
-  const supported = mac ? ['arm64','x64'].includes(process.arch) && parseInt(os.release()) >= 22 :
-    process.platform === 'win32' && process.arch === 'x64' && /^(x86_64|amd64|x64)$/i.test(os.machine())
-  if (!supported) throw Error('Desktop previews require macOS 13+ or Windows x64 with x64 Node.js.')
+  const asset = previewAsset(id)
   const title = id[0].toUpperCase() + id.slice(1) + ' Preview'
   const home = mac ? path.join(os.homedir(),'Applications') : process.env.LOCALAPPDATA
   if (!home || !path.isAbsolute(home)) throw Error('Cannot locate the user application directory.')
   const folder = path.join(home,title)
   const name = mac ? title+'.app' : 'Preview.dll'
-  const asset = previewAsset(id)
-  const pin = manifest.version === version && manifest[mac ? 'macos' : 'windows']
+  const pin = manifest.version === version && (mac ? manifest.macos : manifest.windows?.[process.arch])
   const available = !!(pin && digestPattern.test(pin.sha256) && (mac ?
     /^[A-Z0-9]{10}$/.test(pin.teamId) : digestPattern.test(pin.certificateSha256)))
   return {id,version,title,home,folder,name,app:path.join(folder,name),asset,pin,available}
@@ -166,7 +199,7 @@ function registration(ctx,action) {
 const guidance = mac ? 'Enable Quick Look extensions in System Settings as needed. Select a script in Finder and press Space.' :
   'Reopen File Explorer and enable the preview pane (Alt+P).'
 const unavailable = ctx => 'No signed preview download configured for '+ctx.id+' '+ctx.version+
-  ' on this platform. Use a release with preview assets or supply a trusted local build.'
+  ' ('+ctx.asset+'). Use a release with preview assets or supply a trusted local build.'
 
 function status(ctx,record) {
   const {id,app,version,available,pin} = ctx
@@ -242,12 +275,13 @@ export function validateViewer(target,ctx,pin) {
     }
     return version
   }
+  checkHost()
   const data = fs.readFileSync(target)
   const offset = data.length>=64 ? data.readUInt32LE(60) : data.length
   if (offset+24>data.length || data.readUInt16LE()!==0x5a4d || data.readUInt32LE(offset)!==0x4550 ||
-      data.readUInt16LE(offset+4)!==0x8664 || !(data.readUInt16LE(offset+22)&0x2000) ||
+      data.readUInt16LE(offset+4)!==windowsMachine[process.arch] || !(data.readUInt16LE(offset+22)&0x2000) ||
       !data.includes('DllGetClassObject') || !data.includes('DllCanUnloadNow'))
-    throw Error('Expected the x64 preview DLL')
+    throw Error('Expected the Windows '+process.arch+' preview DLL. Check the file and its architecture.')
   if (!pin) return null
   const signer = powershell([
     '$s=Get-AuthenticodeSignature -LiteralPath $env:VIEWER_DLL',
@@ -284,7 +318,7 @@ async function prepare(ctx, input, staging, fresh) {
 export async function files(id, args, version, manifest) {
   const [action,input] = args
   const help = id+' files status [--json] | install [PATH] | update [PATH] | uninstall\n'+
-    'Install the signed preview for this CLI version. A local PATH uses your own trusted .app or x64 DLL instead.'
+    'Install the signed preview for this CLI version. A local PATH uses your own trusted .app or native Windows DLL (x64 or ARM64) instead.'
   if (!action || action==='--help' || action==='-h') return console.log(help)
   const adding = action==='install' || action==='update'
   if (action==='status' && (args.length===1 || args.length===2 && input==='--json')) {
