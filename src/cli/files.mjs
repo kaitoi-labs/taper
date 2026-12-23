@@ -21,15 +21,30 @@ const plist = (app,key) => run('/usr/bin/plutil',['-extract',key,'raw',path.join
 // Explorer loads the DLL in-process. Match both the host and the PE machine
 // type before registering anything, including for trusted offline builds.
 const windowsMachine = {x64:0x8664,arm64:0xaa64}
+function windowsHost() {
+  // Under x64 emulation even os.machine() can report x86_64 on Windows on Arm.
+  // The system environment in HKLM describes the native shell, unlike process.env.
+  if (/^(arm64|aarch64)$/i.test(os.machine())) return 'ARM64'
+  try {
+    const value = run(path.join(process.env.SystemRoot,'System32','reg.exe'),
+      ['query','HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment','/v','PROCESSOR_ARCHITECTURE'])
+    const match = value.match(/\bPROCESSOR_ARCHITECTURE\s+REG_SZ\s+(\S+)/i)
+    if (match) return match[1]
+  } catch { /* Never install an x64 handler based on an emulated CPU alone. */ }
+  throw Error('Cannot confirm the native Windows architecture for '+process.arch+' Node.js '+process.version+
+    '. Check access to reg.exe and the system PROCESSOR_ARCHITECTURE value. Modeling and exports still work.')
+}
+
 function checkHost() {
   if (mac && ['arm64','x64'].includes(process.arch) && parseInt(os.release()) >= 22) return
   if (process.platform === 'win32') {
-    const machine = os.machine()
+    const machine = windowsHost()
     const arch = /^(arm64|aarch64)$/i.test(machine) ? 'arm64' : /^(x86_64|amd64|x64)$/i.test(machine) ? 'x64' : null
-    const detected = 'Detected Windows '+(arch || machine)+' with '+process.arch+' Node.js '+process.version+'. '
+    const label = arch==='arm64' ? 'ARM64' : arch || machine
+    const detected = 'Detected Windows '+label+' with '+process.arch+' Node.js '+process.version+'. '
     if (!arch) throw Error(detected+'Explorer previews require Windows x64 or ARM64. Modeling and exports still work.')
     if (process.arch !== arch)
-      throw Error(detected+'Install '+arch+' Node.js 20.11 or newer, reopen the terminal and retry. Explorer needs a native preview DLL.')
+      throw Error(detected+'Install '+label+' Node.js 20.11 or newer, reopen the terminal and retry. Explorer needs a native preview DLL.')
     return
   }
   throw Error('Detected '+process.platform+' '+os.machine()+' with '+process.arch+' Node.js '+process.version+
