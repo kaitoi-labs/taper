@@ -1,6 +1,6 @@
 @echo off
 setlocal
-rem Run from an x64 Visual Studio developer prompt with the x64 MSVC Rust toolchain.
+rem Use a native x64 or ARM64 Visual Studio developer prompt and matching MSVC Rust toolchain.
 pushd "%~dp0..\..\.."
 set "CARGO_TARGET_DIR=%CD%\target"
 cargo build --release --locked --example file_preview || exit /b 1

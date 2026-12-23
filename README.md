@@ -41,14 +41,14 @@ Start a new agent session to load the skills. For detailed models from photos, w
 
 ### Preview scripts in Finder or File Explorer
 
-Optional on macOS 13+ and Windows x64. With a [release that includes signed previews](docs/guide.md#optional-desktop-previews), run these commands once per account.
+Optional on macOS 13+ and Windows x64 or ARM64. On Windows, use Node.js built for your processor. With a [release that includes signed previews](docs/guide.md#optional-desktop-previews), run these commands once per account.
 
 ```sh
 taper files install
 taper files status
 ```
 
-Select a script in Finder and press **Space**, or open the File Explorer preview pane with **Alt+P**. Drag to orbit, scroll to zoom, or select **Source** to read the script. Windows support is experimental.
+Select a script in Finder and press **Space**, or open the File Explorer preview pane with **Alt+P**. Drag to orbit, scroll to zoom, or select **Source** to read the script. Windows support is experimental. If PowerShell blocks scripts, append `.cmd` to the command name or use Command Prompt.
 
 <details>
 <summary>Update or remove desktop previews</summary>

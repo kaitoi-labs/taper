@@ -32,7 +32,7 @@ For photo builds, detailed assemblies or fit checks, run the modeling CLI with `
 
 ## Desktop file previews
 
-When the user wants Finder or File Explorer previews, check `files status --json` or the `files` field in `doctor --json`. Older CLIs may lack these commands. Use the same CLI as the project. Desktop integration is optional and changes the user account. Only run `files install`, `files update` or `files uninstall` when requested. Keep ordinary modeling and delivery independent of it.
+When the user wants Finder or File Explorer previews, check `files status --json` or the `files` field in `doctor --json`. Older CLIs may lack these commands. Use the same CLI as the project. On Windows, follow the reported architecture guidance. Explorer requires matching native Node.js and DLLs on x64 or ARM64. If PowerShell blocks a script, use the corresponding .cmd launcher. Desktop integration is optional and changes the user account. Only run `files install`, `files update` or `files uninstall` when requested. Keep ordinary modeling and delivery independent of it.
 
 If supported and a signed download is available, use `files install` for the first setup. After a CLI upgrade use `files update`. Recheck registration, then suggest Space in Finder or Alt+P in File Explorer. If disabled, follow the status guidance. If unavailable or verification fails, keep the current installation and offer the regular preview and exported files. Never substitute an unverified app or DLL.
 
