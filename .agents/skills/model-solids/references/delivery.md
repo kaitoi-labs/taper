@@ -30,6 +30,26 @@ Add at most one optical modifier before `on` with a whole percentage from 0 to 1
 | Indicator | `surface(0,24,34) |> glow(70)` | emissiveFactor follows linear base color. No extra light source or halo |
 | Thin overlay | `surface(0,48,0) |> opacity(32)` | BLEND, alpha 0.32. Check layer order |
 
+### Reduce STEP size without changing the design
+
+Keep the automatic STEP and try a second export of the same revision with `--step-layout grouped`. For a trusted single assembly, use the optional CAD environment to run `"$py" "$skill/tools/check_fit.py" original.step --compare grouped.step`. This compares unique solid names, size in bytes, per-solid bounding boxes and volumes after import. Missing, extra or changed parts above 0.00001 mm per bound or 0.001% in volume return 2. An incomplete check returns 1.
+
+Prefer the original if the comparison fails or the file grows. A pass is a screen. Equal boxes and volumes can hide different geometry. Verify the critical joints, openings and one intended edit independently. Grouping can change which faces are selectable. Keep `pitch` and `adapt` fixed for this test. Changing them alters the casting in every format.
+
+### Verify a joint
+
+[Check the visible shape](photo-fit.md#repair-a-joint) as well as the solids. Section the joint near both ends and in the middle. Compare with the saved version at the same dimensions, including neighboring parts. Check for new or increased interference even when the intended pair passes.
+
+For matching shells, derive both edges from the same datum. For example, with a diagonal defined by `x = seat + scale(y,4,5)`, use that line for the shell and one face of the trim. Add one shared X offset for the other face and grip. Four consecutive collinear controls on each periodic cubic loop give a straight span. Keep the same plane through the contact height. Check where the curves leave the straight span. The perpendicular thickness here is the X offset divided by √(1 + 0.8²).
+
+Use the optional CAD checker on a trusted export with unique solid names. Repeat `--joint` for each expected minimum separation in millimetres. Zero requests contact.
+
+```sh
+"$py" "$skill/tools/check_fit.py" solid.step --joint shell trim 0 --joint trim grip 0 --joint shell grip 1.4 --tolerance 0.01
+```
+
+Any positive common volume fails, even within the distance tolerance. Exit 2 means interference or an unexpected gap. Exit 1 means an incomplete check. A minimum distance of zero can mean just one touching point. Verify the bearing area with sections or faces. Run the full assembly check separately and check a changed dimension before delivery.
+
 ### Estimate a finish
 
 1. Pick two interior patches of the same material. Avoid edges, shadows, wear, lettering and reflections. If they disagree, look for a cast shadow, tinted light or a different coating. Keep the second patch or a repeated part aside to check the result.
@@ -45,6 +65,8 @@ With Pillow, use the interpreter from `doctor` to compare patches. Otherwise com
 Use upright pixel bounds (left, top, right, bottom), excluding the last two edges. Repeat `--exclude` around markings. The helper skips transparency, drops black and white endpoints, then takes the channel medians in the middle half by brightness. `observed_rgb` is a tone in this image. It includes the lighting. A null result means pick another patch. `luma_p05_p50_p95` shows the brightness spread before trimming. A broad highlight can dominate a patch, so choose another area when in doubt. A single photo cannot establish an exact base color, metallic fraction or roughness.
 
 For one isolated glint, run the helper again with a narrow patch spanning both shoulders and `--highlight y` to scan vertically or `--highlight x` for horizontal. The helper averages across the strip. It reports the peak offset from the patch start and the width at half height above the lower tenth of the profile, in pixels. Divide by the matching part width before comparing different scales. A null highlight means the strip is masked, reaches an edge, has competing peaks or lacks a clear signal. Skip blown highlights and compare by eye if the lighting differs.
+
+When the photo shows distinct wood grain, worn edges or repeated stamps, consider [optional surface maps](quality.md#optional-surface-maps) on a second copy. Deliver the original GLB as well. Keep structural grooves and clearances in the script.
 
 ### Control a highlight
 

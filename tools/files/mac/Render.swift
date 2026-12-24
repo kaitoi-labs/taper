@@ -2,11 +2,16 @@ import AppKit
 import ImageIO
 import QuickLookThumbnailing
 
+struct OrbitMesh {
+  let vertices: Data
+  let indices: Data?
+}
+
 struct Picture {
   let name: String
   let details: String
   let image: CGImage
-  let mesh: Data?
+  let mesh: OrbitMesh?
 }
 
 // Quick Look forbids launching a helper. Render in the extension, off the UI thread.
@@ -47,20 +52,22 @@ final class Render: @unchecked Sendable {
     let job: Render
     let width, height: Int
     var picture: Picture?
-    var mesh: Data?
+    var mesh: OrbitMesh?
   }
 
   private func draw(_ bytes: Data, _ w: Int, _ h: Int, _ interactive: Bool) -> Picture? {
     let receive:
-      @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<DisplayVertex>?, Int) -> Void = {
-        ptr, vertices, count in
-        ptr!.assumingMemoryBound(to: Target.self).pointee.mesh = Data(
-          bytes: vertices!, count: count * MemoryLayout<DisplayVertex>.stride)
+      @convention(c) (
+        UnsafeMutableRawPointer?, UnsafePointer<DisplayVertex>?, Int, UnsafePointer<UInt32>?, Int
+      ) -> Void = { ptr, vertices, count, indices, indexCount in
+        ptr!.assumingMemoryBound(to: Target.self).pointee.mesh = OrbitMesh(
+          vertices: Data(bytes: vertices!, count: count * MemoryLayout<DisplayVertex>.stride),
+          indices: indices.map { Data(bytes: $0, count: indexCount * MemoryLayout<UInt32>.stride) })
       }
     var target = Target(job: self, width: w, height: h)
     let ok = withUnsafeMutablePointer(to: &target) { target in
       bytes.withUnsafeBytes { raw in
-        script_preview(
+        script_preview_indexed(
           raw.bindMemory(to: UInt8.self).baseAddress, raw.count, UInt32(w), UInt32(h), target,
           { ptr in
             let job = ptr!.assumingMemoryBound(to: Target.self).pointee.job

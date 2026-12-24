@@ -4,6 +4,15 @@ use std::{
     time::{Duration, Instant},
 };
 
+use modeling::output::{self, DisplayVertex};
+
+type Triangles = extern "C" fn(*mut c_void, *const DisplayVertex, usize);
+type Indexed = extern "C" fn(*mut c_void, *const DisplayVertex, usize, *const u32, usize);
+enum Model {
+    Flat(Triangles),
+    Indexed(Indexed),
+}
+
 /// # Safety
 /// The host supplies a readable byte slice and synchronous callbacks as
 /// specified in the companion header. No pointers survive the call.
@@ -16,7 +25,56 @@ pub unsafe extern "C" fn script_preview(
     context: *mut c_void,
     stopped: extern "C" fn(*mut c_void) -> bool,
     frame: extern "C" fn(*mut c_void, *const u8, *const c_char, *const c_char),
-    model: Option<extern "C" fn(*mut c_void, *const modeling::output::DisplayVertex, usize)>,
+    model: Option<Triangles>,
+) -> bool {
+    unsafe {
+        render(
+            data,
+            len,
+            [width, height],
+            context,
+            stopped,
+            frame,
+            model.map(Model::Flat),
+        )
+    }
+}
+
+/// # Safety
+/// The host supplies a readable byte slice and synchronous callbacks as
+/// specified in the companion header. No pointers survive the call.
+#[no_mangle]
+pub unsafe extern "C" fn script_preview_indexed(
+    data: *const u8,
+    len: usize,
+    width: u32,
+    height: u32,
+    context: *mut c_void,
+    stopped: extern "C" fn(*mut c_void) -> bool,
+    frame: extern "C" fn(*mut c_void, *const u8, *const c_char, *const c_char),
+    model: Option<Indexed>,
+) -> bool {
+    unsafe {
+        render(
+            data,
+            len,
+            [width, height],
+            context,
+            stopped,
+            frame,
+            model.map(Model::Indexed),
+        )
+    }
+}
+
+unsafe fn render(
+    data: *const u8,
+    len: usize,
+    [width, height]: [u32; 2],
+    context: *mut c_void,
+    stopped: extern "C" fn(*mut c_void) -> bool,
+    frame: extern "C" fn(*mut c_void, *const u8, *const c_char, *const c_char),
+    model: Option<Model>,
 ) -> bool {
     if data.is_null() || !(1..=262144).contains(&len) {
         return false;
@@ -29,22 +87,36 @@ pub unsafe extern "C" fn script_preview(
             return false;
         };
         let (w, h) = (width as usize, height as usize);
-        let pic = if let Some(send) = model {
-            let Ok((pic, vertices)) =
-                modeling::output::interactive_preview(source, [w, h], cancelled)
-            else {
-                return false;
-            };
-            if !vertices.is_empty() {
-                send(context, vertices.as_ptr(), vertices.len());
+        let pic = match model {
+            Some(Model::Flat(send)) => {
+                output::interactive_preview(source, [w, h], cancelled).map(|(pic, v)| {
+                    if !v.is_empty() {
+                        send(context, v.as_ptr(), v.len());
+                    }
+                    pic
+                })
             }
-            pic
-        } else {
-            let Ok(pic) = modeling::output::snapshot(source, [w, h], 0, cancelled) else {
-                return false;
-            };
-            pic
+            Some(Model::Indexed(send)) => {
+                output::orbit_preview(source, [w, h], cancelled).map(|(pic, mesh)| {
+                    if !mesh.vertices.is_empty() {
+                        let (indices, count) = mesh
+                            .indices
+                            .as_ref()
+                            .map_or((std::ptr::null(), 0), |ids| (ids.as_ptr(), ids.len()));
+                        send(
+                            context,
+                            mesh.vertices.as_ptr(),
+                            mesh.vertices.len(),
+                            indices,
+                            count,
+                        );
+                    }
+                    pic
+                })
+            }
+            None => output::snapshot(source, [w, h], 0, cancelled),
         };
+        let Ok(pic) = pic else { return false };
         let [x, y, z] = pic.size_mm.map(|v| {
             format!("{:.2}", v)
                 .trim_end_matches('0')

@@ -141,13 +141,42 @@ pub struct DisplayVertex {
     pub reserved: [u8; 2],
 }
 
+/// Display data in draw order. When indices are absent, each consecutive
+/// triple of vertices forms a triangle. Positions use the snapshot camera.
+#[derive(Default, Debug)]
+pub struct DisplayMesh {
+    pub vertices: Vec<DisplayVertex>,
+    pub indices: Option<Vec<u32>>,
+}
+
+impl DisplayMesh {
+    // Keep the previous upper bound on bytes handed to the shell. For
+    // ordinary models leave the fast, non-indexed path unchanged.
+    fn reserve(&mut self, triangles: usize) -> Option<usize> {
+        const LIMIT: usize = 1_500_000;
+        let count = triangles.checked_mul(3)?;
+        let max_vertices = if count <= LIMIT {
+            self.indices = None;
+            count
+        } else {
+            let ids = self.indices.as_mut()?;
+            let stride = size_of::<DisplayVertex>();
+            let left = (LIMIT * stride).checked_sub(count.checked_mul(size_of::<u32>())?)?;
+            ids.try_reserve_exact(count).ok()?;
+            left / stride
+        };
+        self.vertices.try_reserve_exact(max_vertices).ok()?;
+        Some(max_vertices)
+    }
+}
+
 pub(crate) fn raster(
     scene: &Scene,
     batch: &Batch,
     (angle, legacy): (u32, bool),
     producer: &crate::producer::Producer,
     [width, height]: [usize; 2],
-    mut corners: Option<&mut Vec<DisplayVertex>>,
+    mut corners: Option<&mut DisplayMesh>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(Vec<u8>, Point)> {
     let (cols, rows) = (width * 2, height * 2);
@@ -175,6 +204,7 @@ pub(crate) fn raster(
     }
     let scale = 0.90 * (cols as f64 / (high[0] - low[0])).min(rows as f64 / (high[1] - low[1]));
     let center_z = project(std::array::from_fn(|i| (min[i] + max[i]) * 0.5))[2];
+    let mut max_vertices = 0;
     if let Some(buf) = &mut corners {
         let count: usize = batch
             .indices
@@ -182,7 +212,10 @@ pub(crate) fn raster(
             .map(|&i| batch.shapes[i].faces.len())
             .sum();
         // Never hand the host a partial mesh. Large scenes retain the still.
-        if count > 500_000 || buf.try_reserve_exact(count * 3).is_err() {
+        if let Some(limit) = buf.reserve(count) {
+            max_vertices = limit;
+        } else {
+            **buf = DisplayMesh::default();
             corners = None;
         }
     }
@@ -193,6 +226,9 @@ pub(crate) fn raster(
     // Composite the nearest visible optical surface over the opaque
     // pass. Keep an immutable background so part order cannot tint twice.
     let parts = scene.parts().iter().zip(&batch.indices);
+    // Shading has already split creases. Reuse an index only within
+    // one placement and only when normals are defined per vertex.
+    let mut remap = Vec::new();
     let mut background = None;
     for (obj, &index) in parts
         .clone()
@@ -217,6 +253,22 @@ pub(crate) fn raster(
             })
         });
         let mesh = shading.as_ref().map_or(source, |s| &s.mesh);
+        if let Some(buf) = &mut corners {
+            if buf.indices.is_some() {
+                remap.clear();
+                let count = if shading.is_some() {
+                    mesh.vertices.len()
+                } else {
+                    0
+                };
+                if remap.try_reserve(count).is_err() {
+                    **buf = DisplayMesh::default();
+                    corners = None;
+                } else {
+                    remap.resize(count, u32::MAX);
+                }
+            }
+        }
         let ramp = f
             .gradient
             .map(|g| crate::mesh::paint::Ramp::new(g, &mesh.vertices));
@@ -264,10 +316,26 @@ pub(crate) fn raster(
                 };
                 let unit = 2. / rows as f64;
                 for (j, [x, y, z]) in [a, b, c].into_iter().enumerate() {
+                    if let Some(ids) = &mut buf.indices {
+                        let next = buf.vertices.len() as u32;
+                        if let Some(id) = remap.get_mut(face[j] as usize) {
+                            if *id != u32::MAX {
+                                ids.push(*id);
+                                continue;
+                            }
+                            *id = next;
+                        }
+                        if buf.vertices.len() >= max_vertices {
+                            **buf = DisplayMesh::default();
+                            corners = None;
+                            break;
+                        }
+                        ids.push(next);
+                    }
                     let [r, g, b] = colors.map_or(obj.color, |cs| crate::mesh::paint::srgb(cs[j]));
                     let n = normals.map_or(flat, |ns| ns[j]);
                     let norm = dot(n, n).sqrt().max(1e-12);
-                    buf.push(DisplayVertex {
+                    buf.vertices.push(DisplayVertex {
                         position: [
                             (x - cols as f64 * 0.5) * unit,
                             1. - y * unit,

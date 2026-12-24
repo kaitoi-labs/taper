@@ -16,6 +16,13 @@ bool script_preview(const uint8_t *source, size_t length, uint32_t width, uint32
                     void *context, bool (*stopped)(void *),
                     void (*frame)(void *, const uint8_t *, const char *, const char *),
                     void (*model)(void *, const DisplayVertex *, size_t));
+// As above, with optional indices. If indices is NULL, draw the original
+// corner stream. Otherwise draw index_count indices into the vertex buffer.
+bool script_preview_indexed(const uint8_t *source, size_t length, uint32_t width, uint32_t height,
+                            void *context, bool (*stopped)(void *),
+                            void (*frame)(void *, const uint8_t *, const char *, const char *),
+                            void (*model)(void *, const DisplayVertex *, size_t, const uint32_t *indices,
+                                          size_t index_count));
 #ifdef __cplusplus
 }
 #endif

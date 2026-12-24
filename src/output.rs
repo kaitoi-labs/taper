@@ -195,7 +195,7 @@ pub fn snapshot(
     snapshot_impl(source, size, view, None, &cancelled)
 }
 
-pub use crate::preview::DisplayVertex;
+pub use crate::preview::{DisplayMesh, DisplayVertex};
 
 /// Also collect an orbitable triangle list in the same pass. If the model
 /// exceeds 500,000 triangles the list is empty and the still remains valid.
@@ -204,16 +204,31 @@ pub fn interactive_preview(
     size: [usize; 2],
     cancelled: impl Fn() -> bool,
 ) -> Result<(Snapshot, Vec<DisplayVertex>)> {
-    let mut corners = Vec::new();
-    let still = snapshot_impl(source, size, 0, Some(&mut corners), &cancelled)?;
-    Ok((still, corners))
+    let mut mesh = DisplayMesh::default();
+    let still = snapshot_impl(source, size, 0, Some(&mut mesh), &cancelled)?;
+    Ok((still, mesh.vertices))
+}
+
+/// A desktop viewer can accept indexed triangles when a flat stream would
+/// exceed the display budget. An empty mesh means to display the still.
+pub fn orbit_preview(
+    source: &str,
+    size: [usize; 2],
+    cancelled: impl Fn() -> bool,
+) -> Result<(Snapshot, DisplayMesh)> {
+    let mut mesh = DisplayMesh {
+        indices: Some(Vec::new()),
+        ..Default::default()
+    };
+    let still = snapshot_impl(source, size, 0, Some(&mut mesh), &cancelled)?;
+    Ok((still, mesh))
 }
 
 fn snapshot_impl(
     source: &str,
     size: [usize; 2],
     view: u32,
-    corners: Option<&mut Vec<DisplayVertex>>,
+    corners: Option<&mut DisplayMesh>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Snapshot> {
     if source.is_empty() || source.len() > 262144 {

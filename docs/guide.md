@@ -54,6 +54,8 @@ override ticks.i0.mark { color #FF5523 }
 
 Place one tick 14 mm from the center. `ring(z,12)` rotates the entire component about the local Z axis in twelve equal steps. The first copy keeps the original orientation. For the [radial engine](../examples/radial.taper), `ring(y,7)` places every cylinder, fin and pushrod without rounding the angles to whole degrees. Group the pattern to move its center. Omitting a group's `at` leaves its origin at zero.
 
+For a detailed photo build, [compare each feature](../.agents/skills/model-solids/references/quality.md) across revisions. The [travel iron](../examples/travel-iron.md) shows the original geometry and an optional second GLB with grain, edge wear and stamped metal.
+
 ## Script files and examples
 
 Run `example` to list bundled scripts, one name per line. Use `example SLUG` to print the source. The native CLI also accepts `example SLUG DIRECTORY` to save a copy in an existing directory without overwriting a file.
@@ -335,6 +337,8 @@ Keep the original archive and toolchain. The current bundle uses smooth display 
 ## Working with exported solids
 
 For an optional interference check, use a separate Python environment with `cadquery-ocp` and run `python3 tools/check_fit.py bundle/solid.step` on a trusted export. The checker uses Open Cascade to test candidate pairs for positive common volume in mm³. Pair numbers are one-based in STEP reader order. It exits with 2 for overlap and 1 for incomplete checks. A zero result describes a single pose within numerical tolerance. It cannot establish clearance, motion or load capacity. The Rust build has no dependency on this tool.
+
+To check a particular seam, use `python3 tools/check_fit.py part.step --joint shell trim 0 --joint trim grip 0 --joint shell grip 1.4 --tolerance 0.01`. Each triple specifies two unique solid names and their expected minimum gap in mm. Set the gap to zero for contact. The absolute distance tolerance defaults to 0.000001 mm. Any detected interference or distance mismatch returns 2. An incomplete check returns 1. This checks only the selected pairs. Inspect sections for contact area and check other parts separately.
 
 For a hinge, save the inspect JSON and STEP from the same design revision and pose. Run `python3 tools/check_fit.py part.step --scene scene.json --moving cover` to test every candidate pair across the cover boundary. This follows nested groups and matches STEP solids by name. It requires one named solid per part. Matching names alone cannot prove two files describe the same pose. Parts within the same group are excluded, so keep a separate full check. Repeat through intermediate angles and inspect the gap at the axle.
 
@@ -684,7 +688,7 @@ On Windows, check **Settings → System → About → System type** and run `nod
 - With Xcode, Rust and Python 3.11+ on macOS, run `python3 tools/files/mac/build.py target/viewer`. Quote the resulting .app path. The default build uses an ad hoc signature for the host architecture.
 - In a native x64 or ARM64 Visual Studio developer prompt with the matching Rust MSVC toolchain, run `tools\files\windows\build.cmd` from the checkout. Use `target\release\Preview.dll` as the path.
 
-Drag the model to orbit and scroll to zoom. On macOS, Shift-drag or drag with the middle mouse button to pan. You can also pinch to zoom. Double-click to reset the view in the standalone Mac viewer or the Explorer pane. Finder can open the file on double-click. In Quick Look, press Space to close the preview and Space again to restore the original view. Select Source to read the highlighted script. Thumbnails use a still. A still also covers unavailable graphics support or more than 500,000 triangles. Incomplete or over-budget scripts fall back to source, truncated at 256 KiB. The native viewers check for cancellation or a two-second deadline between stages. A single modeling operation can take longer. Preview shading approximates the materials. For final inspection use the full exports.
+Drag the model to orbit and scroll to zoom. On macOS, Shift-drag or drag with the middle mouse button to pan. You can also pinch to zoom. Double-click to reset the view in the standalone Mac viewer or the Explorer pane. Finder can open the file on double-click. In Quick Look, press Space to close the preview and Space again to restore the original view. Select Source to read the highlighted script. Thumbnails use a still. The viewer uses a still when graphics support is unavailable or the complete model exceeds the 48 MB display budget. Above 500,000 triangles it first tries sharing vertices within each part, preserving sharp edges and materials. Incomplete or over-budget scripts fall back to source, truncated at 256 KiB. The native viewers check for cancellation or a two-second deadline between stages. A single modeling operation can take longer. Preview shading approximates the materials. For final inspection use the full exports.
 
 ### Rebuild after an edit
 

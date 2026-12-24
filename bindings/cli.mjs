@@ -75,7 +75,10 @@ async function installSkills(target) {
 
 // Only replace byte-for-byte known versions. Preserve local instructions.
 const previousFiles = new Map([
-  [join('references', 'photo-fit.md'), ['bfb6f6a4a7b6fdfe4a3fe30865360d37d66a8a20aff8c736bec020740f072d12']],
+  [join('tools', 'check_fit.py'), ['7a17cadadefe70cd912cc88a84d0762f22f91482d9eef24d3c8bbd92b40ef9d2']],
+  [join('references', 'photo-fit.md'), [
+    '986a162e0c63b533bc0c10d264ea614303426e827f43a55445fe58bbbcc35057',
+    'bfb6f6a4a7b6fdfe4a3fe30865360d37d66a8a20aff8c736bec020740f072d12']],
   [join('scripts', 'render_glb.py'), ['c4dfeda3b41650ece18a6c6ba57889abc16a1f19c4205f0fa273b9624e1643f7']],
   [join('scripts', 'replay.py'), ['73d1195b519e50cc4802ef6174e15f2efdf43c1baa8b624abc93881a3d11d8a6']],
   [join('scripts', 'visibility.py'), ['8919ee97ba668154ebf82b79d5f6353e23564f632267bdcf05b68e680babfc63']],
@@ -84,6 +87,7 @@ const previousFiles = new Map([
     'f0c1e1c062e625ad2b33b2b762a7e10c37904410e8289c9a25c4ee2ec0a0d6c8',
     '72182bf3a9783f6df9e6395478be220c725f277c16ec2b2ddd029e067eb30082']],
   [join('references', 'delivery.md'), [
+    '2244b0d239f15a1ab34a50266ada06f56c3cc0b316e698beff2f57e27badcbd7',
     '3b93ee16b6b29e562aed424a9e4cf2ff7ffd837f09490332e95ab5bde03ef2f4',
     '97ec3d241197962ed1c43e7725f95202c65d7c1fb98c3d1bc385632fa4af7475',
     'b3d292df462473dc536f8ef3670e4a22ec3e434c3ff0d96f605fc5e1ad0f8652']],
@@ -95,6 +99,7 @@ const previousFiles = new Map([
   [join('scripts', 'depth.py'), ['da0fd3fc6c449980effd0fe8b3bae01da0c6c3018c8a9b2b4b6909752870f7d9']],
   ['USAGE.md', ['9edfe281df199f9f4a304d526bcc7d40e80805668f36cb0679ff480bbf1769ab', 'e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
   ['SKILL.md', [
+    'acdaf4ffaff92a7814877ae24fc87153861d80b92e81dc78c0d627391e076034',
     'b4beeb0a07019d650b4c7dfea06b45f5c95f7b7a4351791ecc7b044c60b987fe',
     'e40ae4defb0f99fa3f25b3a329ac8e0352bba847863c234e271d7df47fed57fa',
     '0b82dd2c3a74fbfc4400b4caccd1bfdaaaa3064461eb7f78e6cff2246b823a22',
@@ -114,7 +119,9 @@ async function checkInstalled(from, to, existing, updates) {
     const local = await lstat(b).catch(error => {
       if (error.code !== 'ENOENT') throw conflict
       // Add new bundled files without silently restoring arbitrary deleted files.
-      if ([join('scripts', 'replay.py'), join('scripts', 'replay_film.py'), join('scripts', 'replay_views.py'),
+      if ([join('scripts', 'contours.py'), join('scripts', 'finishes.py'), join('scripts', 'quality.py'),
+        join('references', 'materials.md'), join('references', 'quality.md'),
+        join('scripts', 'replay.py'), join('scripts', 'replay_film.py'), join('scripts', 'replay_views.py'),
         join('scripts', 'replay_step.py'), join('scripts', 'swatch.py'),
         join('references', 'replay.md'), join('scripts', 'report.mjs'), join('scripts', 'recover.py'), join('scripts', 'trace_mark.py'),
         join('references', 'photo-fit.md'), join('examples', 'parting.' + id),

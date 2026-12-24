@@ -12,6 +12,7 @@ from pathlib import Path
 from OCP.Bnd import Bnd_Box
 from OCP.gp import gp_Pln, gp_Vec
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
+from OCP.BRepExtrema import BRepExtrema_DistShapeShape
 from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.BRepAdaptor import BRepAdaptor_Curve2d
@@ -186,6 +187,43 @@ def moving_parts(scene, group, names):
     return moving
 
 
+def common_volume(a, b):
+    common = BRepAlgoAPI_Common(a, b)
+    if not common.IsDone() or not BRepCheck_Analyzer(common.Shape()).IsValid():
+        raise ValueError("common operation failed")
+    return sum(map(volume, solids(common.Shape())))
+
+
+def joints(parts, names, requests, tolerance=1e-6):
+    """Test the named STEP pairs, including separated and just-touching boxes."""
+    if not requests or len(requests) > 5000 or not math.isfinite(tolerance) or tolerance < 0:
+        raise ValueError("expected 1–5000 joints and a finite nonnegative tolerance")
+    index = dict(zip(names, parts))
+    if len(index) != len(parts) or not all(names):
+        raise ValueError("expected unique STEP solid names")
+    report = dict(solids=len(parts), joints=[], overlaps=[], unresolved=[], misses=[])
+    for a, b, expected in requests:
+        target = float(expected)
+        if a == b or a not in index or b not in index or not math.isfinite(target) or target < 0:
+            raise ValueError(f"expected two distinct solid names and a nonnegative gap in mm: {a} {b} {expected}")
+        row = dict(parts=[a, b], expected_mm=target, tolerance_mm=tolerance)
+        try:
+            first, second = index[a], index[b]
+            amount = common_volume(first, second)
+            if amount > 0:
+                report["overlaps"].append(dict(row, mm3=amount))
+                continue
+            dist = BRepExtrema_DistShapeShape(first, second)
+            if not dist.IsDone() or not math.isfinite(dist.Value()):
+                raise ValueError("distance calculation failed")
+            gap = dist.Value()
+            key = "joints" if abs(gap-target) <= tolerance else "misses"
+            report[key].append(dict(row, distance_mm=gap, mm3=0))
+        except (RuntimeError, ValueError) as error:
+            report["unresolved"].append(dict(row, error=str(error)))
+    return report
+
+
 def inspect(parts, limit=5000, *, names=None, moving=None):
     if not parts:
         raise ValueError("no solids")
@@ -203,10 +241,7 @@ def inspect(parts, limit=5000, *, names=None, moving=None):
             raise ValueError(f"more than {limit} candidate pairs. Check smaller subassemblies")
         pair = sorted([i+1, j+1])
         try:
-            common = BRepAlgoAPI_Common(parts[i], parts[j])
-            if not common.IsDone() or not BRepCheck_Analyzer(common.Shape()).IsValid():
-                raise ValueError("common operation failed")
-            amount = sum(map(volume, solids(common.Shape())))
+            amount = common_volume(parts[i], parts[j])
             if amount > 0:
                 overlap.append(dict(pair=pair, mm3=amount))
         except (RuntimeError, ValueError) as error:
@@ -219,7 +254,7 @@ def inspect(parts, limit=5000, *, names=None, moving=None):
     return report
 
 
-def check(path, scene=None, group=None):
+def read_step(path):
     reader = STEPControl_Reader()
     if reader.ReadFile(str(path)) != IFSelect_RetDone or not reader.TransferRoots():
         raise ValueError("cannot open STEP")
@@ -227,10 +262,12 @@ def check(path, scene=None, group=None):
     if not BRepCheck_Analyzer(model).IsValid():
         raise ValueError("invalid STEP assembly")
     parts = list(solids(model))
-    if scene is None and group is None:
-        return inspect(parts)
-    if scene is None or group is None:
-        raise ValueError("supply --scene and --moving together")
+    if not parts:
+        raise ValueError("no solids")
+    return reader, parts
+
+
+def solid_names(reader, parts):
     transfer = reader.WS().TransferReader()
     names = []
     for part in parts:
@@ -238,6 +275,48 @@ def check(path, scene=None, group=None):
         if not entity or not hasattr(entity, "Name") or not entity.Name():
             raise ValueError("expected a named solid")
         names.append(entity.Name().ToCString())
+    if len(set(names)) != len(parts) or not all(names):
+        raise ValueError("expected unique STEP solid names")
+    return names
+
+
+def dimensions(path):
+    reader, parts = read_step(path)
+    names = solid_names(reader, parts)
+    return {n: (bounds(s), volume(s)) for n, s in zip(names, parts)}
+
+
+def compare(before, after):
+    """Screen two layouts of the same model. Matching extents and mass cannot prove identity."""
+    a, b = dimensions(before), dimensions(after)
+    rows = []
+    for name in sorted(a.keys() & b.keys()):
+        box, mass = a[name]
+        new_box, new_mass = b[name]
+        delta = max(abs(x-y) for x, y in zip(box, new_box))
+        fraction = abs(new_mass / mass - 1)
+        rows.append(dict(part=name, bounds_mm=delta, relative_volume=fraction))
+    return dict(bytes=[before.stat().st_size, after.stat().st_size], matched=len(rows),
+                missing=sorted(a.keys()-b.keys()), added=sorted(b.keys()-a.keys()),
+                max_bounds_mm=max((r["bounds_mm"] for r in rows), default=None),
+                max_relative_volume=max((r["relative_volume"] for r in rows), default=None),
+                changed=[r for r in rows if r["bounds_mm"] > 1e-5 or r["relative_volume"] > 1e-5])
+
+
+def check(path, scene=None, group=None, *, joint=None, tolerance=None):
+    if joint is not None and (scene is not None or group is not None):
+        raise ValueError("use --joint separately from --scene and --moving")
+    if tolerance is not None and joint is None:
+        raise ValueError("--tolerance needs --joint")
+    reader, parts = read_step(path)
+    if joint is None:
+        if scene is None and group is None:
+            return inspect(parts)
+        if scene is None or group is None:
+            raise ValueError("supply --scene and --moving together")
+    names = solid_names(reader, parts)
+    if joint is not None:
+        return joints(parts, names, joint, 1e-6 if tolerance is None else tolerance)
     try:
         moving = moving_parts(json.loads(scene.read_text()), group, names)
     except (OSError, KeyError, TypeError) as failure:
@@ -250,13 +329,23 @@ if __name__ == "__main__":
     parser.add_argument("file", type=Path)
     parser.add_argument("--scene", type=Path, help="inspect JSON for this STEP export")
     parser.add_argument("--moving", help="only test pairs across this group boundary")
+    parser.add_argument("--joint", nargs=3, action="append", metavar=("A", "B", "MM"),
+                        help="check named solids for zero overlap and this closest gap in mm. Repeat for other pairs")
+    parser.add_argument("--tolerance", type=float, help="absolute joint distance tolerance in mm (default 1e-6)")
+    parser.add_argument("--compare", type=Path, help="screen two layouts by solid names, bounds and volumes")
     args = parser.parse_args()
     try:
-        report = check(args.file, args.scene, args.moving)
-    except (ValueError, RuntimeError) as failure:
+        if args.compare is not None:
+            if args.joint or args.scene or args.moving is not None or args.tolerance is not None:
+                parser.error("use --compare separately from joint or group checks")
+            report = compare(args.file, args.compare)
+            print(json.dumps(report, indent=2))
+            sys.exit(2 if report["missing"] or report["added"] or report["changed"] else 0)
+        report = check(args.file, args.scene, args.moving, joint=args.joint, tolerance=args.tolerance)
+    except (ValueError, RuntimeError, OSError) as failure:
         sys.exit(f"check incomplete. {failure}")
     print(json.dumps(report, indent=2))
     if report["unresolved"]:
         sys.exit(1)
-    if report["overlaps"]:
+    if report["overlaps"] or report.get("misses"):
         sys.exit(2)
