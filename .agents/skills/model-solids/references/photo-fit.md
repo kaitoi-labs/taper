@@ -6,6 +6,8 @@ Use these checks when the outline looks right but a control, opening or label fe
 
 Anchor the camera to widely spaced points on the housing. Leave a few landmarks out. Accept a [camera fit](shapes.md#fit-a-level-camera) only if those points improve too. If several parts drift together, check perspective or pose before reshaping any of them. Use one scale for the whole view. A known length on a flat panel gives a scale for that plane only.
 
+For a tilted, rounded fitting visible in two calibrated views, [fit the wall and the rim together](quality.md#fit-a-rounded-extrusion). Keep independent views out of the solve and verify the candidate on the actual export.
+
 ## How parts meet
 
 1. Pick the junction that matters most. At two or three places, read across the photo from one known surface to the next. Record the order and width of the visible bands. Check where the seam ends, or where a highlight flows through a shoulder. A dark line alone can be a shadow or printing. Leave hidden boundaries unknown.
@@ -20,6 +22,13 @@ python3 "$skill/scripts/visibility.py" "$work/view.glb" 0 20 --size 900 \
 ~~~
 
 Each `across` entry lists visible `runs` in travel order, with inclusive start and end pixels. A null part means background. A depth tie is marked `ambiguous`. Check a neighboring line for narrow features. The helper treats all parts as opaque, uses the first view with `--also`, and cannot measure physical clearance or identify a crease within a single part.
+
+### Repair a joint
+
+1. Save the script and matching exports. Name the parts allowed to change. On a fixed close-up, mark where the seam starts, turns and ends, the tightest inside curve and a nearby point that must stay put. Check the opening and the way the surface turns underneath from a second angle. With only one photo, use the second model view to find defects and label hidden geometry as inferred.
+2. Shape the exterior first. Carry the surrounding curve and highlight into the joint. Set the hidden seat or clearance from that shape. For example, if a straight cut leaves a pointed lip, rebuild the nearby profiles and set the trim back inside the edge. For interlocking parts, use the same boundary on both faces. Round the exterior independently so a thin seam stays thin. Check a cut or separated view to catch surface marks hiding solid overlap.
+3. Compare the saved and revised exports at the same framing and light. Inspect both ends and the middle, including the reverse side. A whole-outline score can miss a local pinch. Separately check [contact, clearance and interference](delivery.md#verify-a-joint), including nearby fasteners and repeated parts. Change a driving dimension or pose and repeat. Confirm unrelated parts stayed fixed.
+4. Keep the revision only if the requested change works and the protected features survive both checks. If either fails, repair locally or return to the saved version and explain the remaining issue. Report any checks you could not run.
 
 ## Controls and openings
 

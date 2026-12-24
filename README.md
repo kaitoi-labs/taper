@@ -37,7 +37,7 @@ npm install -g @kaitoi/taper
 taper skills install --global
 ```
 
-Start a new agent session to load the skills. For detailed models from photos, we recommend **GPT-6.3 Astra** with **at least High reasoning**. We used **Max** for the gallery. Ask your agent to compare each preview with the reference photo as it works.
+Start a new agent session to load the skills. For detailed models from photos, we recommend **GPT-6.3 Astra** with **at least High reasoning**. We used **Max** for the original gallery. Ask your agent to compare each preview with the reference photo as it works.
 
 ### Preview scripts in Finder or File Explorer
 
@@ -137,9 +137,9 @@ Each script describes parts and how their dimensions relate. In the keyboard abo
 
 ## Gallery
 
-**GPT-6.3 Astra wrote the original modeling scripts for every example in this gallery.** We later refined the Walkman and router plane.
+**GPT-6.3 Astra wrote the original collection of 22 modeling scripts.** We later refined the Walkman and router plane. The travel iron was modeled from two photos.
 
-Each row pairs a photograph with three views of the model. **Blender Cycles renders the GLB exactly as the engine exports it.** We set up the camera, lighting and backdrop in Blender without editing the model’s geometry or materials.
+Each row pairs a photograph with three views of the model. **Blender Cycles renders each GLB without changes to its geometry or materials.** We set up the camera, lighting and backdrop in Blender. For the travel iron, the [surface recipe](examples/travel-iron.md#surface-recipe) embeds the wood grain, wear and stamped metal pattern in the GLB before rendering.
 
 The OBJ wireframe shows quads and triangles where needed. The STEP view shows CAD face boundaries. Open any image for a closer look.
 
@@ -194,11 +194,18 @@ Each **Script** link opens the editable source. **Prompt** gives you a reusable 
 </table>
 
 <details>
-<summary><strong>See 16 more examples</strong></summary>
+<summary><strong>See 17 more examples</strong></summary>
 
 <table>
   <thead><tr><th>Reference photo</th><th>Cycles render</th><th>OBJ wireframe</th><th>STEP surfaces</th></tr></thead>
   <tbody>
+  <tr>
+    <td align="center"><a href="docs/images/travel-iron/photo.webp"><img src="docs/images/travel-iron/photo.webp" width="220" alt="Travel iron reference photograph"></a></td>
+    <td align="center"><a href="docs/images/travel-iron/finish.webp"><img src="docs/images/travel-iron/finish.webp" width="220" alt="Travel iron rendered in Cycles with wood grain and stamped metal maps embedded in the GLB"></a></td>
+    <td align="center"><a href="docs/images/travel-iron/mesh.webp"><img src="docs/images/travel-iron/mesh.webp" width="220" alt="Travel iron OBJ wireframe"></a></td>
+    <td align="center"><a href="docs/images/travel-iron/cad.webp"><img src="docs/images/travel-iron/cad.webp" width="220" alt="Travel iron STEP face boundaries"></a></td>
+  </tr>
+  <tr><td colspan="4"><strong>Travel iron</strong> · 15,122 quads · 48 solids · <a href="examples/travel-iron.taper">Script</a> · <a href="examples/travel-iron.md">Prompt</a> · <a href="examples/travel-iron.md#surface-recipe">Surface recipe</a> · <a href="docs/images/travel-iron/render.webp">Without surface maps</a><br><sub><a href="https://commons.wikimedia.org/wiki/File:2023_%C5%BBelazko_turystyczne_%281%29.jpg">Photo</a> by Jacek Halicki via Wikimedia Commons · cropped and resized · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></sub></td></tr>
   <tr>
     <td align="center"><a href="docs/images/discman/photo.webp"><img src="docs/images/discman/photo.webp" width="220" alt="Sony Discman D-181 reference photograph"></a></td>
     <td align="center"><a href="docs/images/discman/render.webp"><img src="docs/images/discman/render.webp" width="220" alt="Sony Discman D-181 Blender Cycles render"></a></td>

@@ -33,10 +33,12 @@ struct Request {
   wchar_t name[64]{}, info[128]{};
   HBITMAP bitmap = nullptr;
   DisplayVertex *points = nullptr;
+  uint32_t *indices = nullptr;
   GLsizei count = 0;
   HMODULE self = nullptr;
   Request() { InterlockedIncrement(&objects); }
   ~Request() {
+    delete[] indices;
     delete[] points;
     if (bitmap)
       DeleteObject(bitmap);
@@ -68,17 +70,24 @@ struct Request {
     decode(title, r.name, 64);
     decode(details, r.info, 128);
   }
-  static void receiveModel(void *ctx, const DisplayVertex *vertices, size_t length) {
+  static void receiveModel(void *ctx, const DisplayVertex *vertices, size_t length,
+                           const uint32_t *indices, size_t indexCount) {
     auto &r = *static_cast<Request *>(ctx);
+    if (indexCount) {
+      r.indices = new (std::nothrow) uint32_t[indexCount];
+      if (!r.indices)
+        return;
+      std::memcpy(r.indices, indices, indexCount * sizeof(uint32_t));
+    }
     r.points = new (std::nothrow) DisplayVertex[length];
     if (r.points) {
       std::memcpy(r.points, vertices, length * sizeof(DisplayVertex));
-      r.count = GLsizei(length);
+      r.count = GLsizei(indexCount ? indexCount : length);
     }
   }
   void render(bool interactive = false) {
     if (length <= limit)
-      script_preview(bytes, length, width, height, this, cancelled, receive,
+      script_preview_indexed(bytes, length, width, height, this, cancelled, receive,
                      interactive ? receiveModel : nullptr);
   }
   static DWORD WINAPI start(void *ctx) {
@@ -275,7 +284,10 @@ struct Orbit {
     glVertexPointer(3, GL_FLOAT, sizeof(*v), v->position);
     glNormalPointer(GL_FLOAT, sizeof(*v), v->normal);
     glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(*v), v->rgba);
-    glDrawArrays(GL_TRIANGLES, 0, mesh->count);
+    if (mesh->indices)
+      glDrawElements(GL_TRIANGLES, mesh->count, GL_UNSIGNED_INT, mesh->indices);
+    else
+      glDrawArrays(GL_TRIANGLES, 0, mesh->count);
     SwapBuffers(dc);
     wglMakeCurrent(oldDC, oldContext);
   }

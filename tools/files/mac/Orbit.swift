@@ -4,6 +4,7 @@ import simd
 /// Redraw only when the camera or viewport changes. No file access on drag.
 final class Orbit: MTKView {
   private var upload: MTLBuffer?
+  private var indexBuffer: MTLBuffer?
   private var queue: MTLCommandQueue?
   private var pipeline: MTLRenderPipelineState?
   private var depth: MTLDepthStencilState?
@@ -15,9 +16,11 @@ final class Orbit: MTKView {
   private var offset = SIMD2<Float>.zero
   private var zoom: Float = 1
 
-  func show(_ mesh: Data?) -> Bool {
+  func show(_ model: OrbitMesh?) -> Bool {
     upload = nil
-    guard let mesh, !mesh.isEmpty, let device else { return false }
+    indexBuffer = nil
+    guard let model, !model.vertices.isEmpty, let device else { return false }
+    let mesh = model.vertices
     if pipeline == nil {
       isPaused = true
       enableSetNeedsDisplay = true
@@ -44,9 +47,16 @@ final class Orbit: MTKView {
       pipeline = try? device.makeRenderPipelineState(descriptor: descriptor)
     }
     guard pipeline != nil, depth != nil, queue != nil else { return false }
-    upload = mesh.withUnsafeBytes {
-      device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)
+    func buffer(_ data: Data) -> MTLBuffer? {
+      data.withUnsafeBytes {
+        device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)
+      }
     }
+    if let indices = model.indices {
+      guard let buffer = buffer(indices) else { return false }
+      indexBuffer = buffer
+    }
+    upload = buffer(mesh)
     // A rotation preserves distance to the pivot. Fit the farthest vertex
     // once so the whole model can turn without changing camera scale.
     var radiusSquared: Float = 0
@@ -135,9 +145,15 @@ final class Orbit: MTKView {
     encoder.setVertexBuffer(upload, offset: 0, index: 0)
     encoder.setVertexBytes(&camera, length: MemoryLayout.size(ofValue: camera), index: 1)
     encoder.setVertexBytes(&rotation, length: MemoryLayout.size(ofValue: rotation), index: 2)
-    encoder.drawPrimitives(
-      type: .triangle, vertexStart: 0,
-      vertexCount: upload.length / MemoryLayout<DisplayVertex>.stride)
+    if let indexBuffer {
+      encoder.drawIndexedPrimitives(
+        type: .triangle, indexCount: indexBuffer.length / MemoryLayout<UInt32>.stride,
+        indexType: .uint32, indexBuffer: indexBuffer, indexBufferOffset: 0)
+    } else {
+      encoder.drawPrimitives(
+        type: .triangle, vertexStart: 0,
+        vertexCount: upload.length / MemoryLayout<DisplayVertex>.stride)
+    }
     encoder.endEncoding()
     command.present(drawable)
     command.commit()
