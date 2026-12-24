@@ -35,9 +35,14 @@ struct Request {
   DisplayVertex *points = nullptr;
   uint32_t *indices = nullptr;
   GLsizei count = 0;
+  float *uv = nullptr;
+  BYTE *tiles = nullptr;
+  GLsizei side = 0, layers = 0;
   HMODULE self = nullptr;
   Request() { InterlockedIncrement(&objects); }
   ~Request() {
+    delete[] uv;
+    delete[] tiles;
     delete[] indices;
     delete[] points;
     if (bitmap)
@@ -85,10 +90,23 @@ struct Request {
       r.count = GLsizei(indexCount ? indexCount : length);
     }
   }
+  static void receiveMaps(void *ctx, const float *coords, size_t vertices,
+                          const BYTE *pixels, size_t size, size_t count) {
+    auto &r = *static_cast<Request *>(ctx);
+    const auto bytes = size * size * 4 * count;
+    r.uv = new (std::nothrow) float[vertices * 2];
+    r.tiles = new (std::nothrow) BYTE[bytes];
+    if (!r.uv || !r.tiles)
+      return;
+    std::memcpy(r.uv, coords, vertices * 2 * sizeof(float));
+    std::memcpy(r.tiles, pixels, bytes);
+    r.layers = GLsizei(count);
+    r.side = GLsizei(size);
+  }
   void render(bool interactive = false) {
     if (length <= limit)
-      script_preview_indexed(bytes, length, width, height, this, cancelled, receive,
-                     interactive ? receiveModel : nullptr);
+      script_preview_mapped(bytes, length, width, height, this, cancelled, receive,
+                            interactive ? receiveModel : nullptr, receiveMaps);
   }
   static DWORD WINAPI start(void *ctx) {
     auto *job = static_cast<Request *>(ctx);
@@ -160,6 +178,8 @@ struct Orbit {
   HDC dc = nullptr;
   HGLRC context = nullptr;
   Request *mesh = nullptr;
+  // Owned by the WGL context. The engine caps the number of shared tiles at 16.
+  GLuint textures[16]{};
   POINT start{};
   float yaw = 0, pitch = 0, zoom = 1;
   static LRESULT CALLBACK window(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR data) {
@@ -284,10 +304,43 @@ struct Orbit {
     glVertexPointer(3, GL_FLOAT, sizeof(*v), v->position);
     glNormalPointer(GL_FLOAT, sizeof(*v), v->normal);
     glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(*v), v->rgba);
-    if (mesh->indices)
-      glDrawElements(GL_TRIANGLES, mesh->count, GL_UNSIGNED_INT, mesh->indices);
-    else
-      glDrawArrays(GL_TRIANGLES, 0, mesh->count);
+    const bool mapped = mesh->layers > 0 && mesh->layers <= 16;
+    if (mapped) {
+      glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+      glTexCoordPointer(2, GL_FLOAT, 0, mesh->uv);
+      if (!textures[0]) {
+        glGenTextures(mesh->layers, textures);
+        for (int i = 0; i < mesh->layers; ++i) {
+          glBindTexture(GL_TEXTURE_2D, textures[i]);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+          // Drop roughness in the fixed-function viewer. Keep transparency from the vertex.
+          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, mesh->side, mesh->side, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                       mesh->tiles + i * mesh->side * mesh->side * 4);
+        }
+      }
+    }
+    auto layer = [&](int i) { return v[mesh->indices ? mesh->indices[i] : i].reserved[0]; };
+    for (int first = 0; first < mesh->count;) {
+      int end = mesh->count;
+      if (mapped) {
+        const auto id = layer(first);
+        end = first + 3;
+        while (end < mesh->count && layer(end) == id)
+          end += 3;
+        if (id && id <= mesh->layers) {
+          glEnable(GL_TEXTURE_2D);
+          glBindTexture(GL_TEXTURE_2D, textures[id - 1]);
+        } else {
+          glDisable(GL_TEXTURE_2D);
+        }
+      }
+      if (mesh->indices)
+        glDrawElements(GL_TRIANGLES, end - first, GL_UNSIGNED_INT, mesh->indices + first);
+      else
+        glDrawArrays(GL_TRIANGLES, first, end - first);
+      first = end;
+    }
     SwapBuffers(dc);
     wglMakeCurrent(oldDC, oldContext);
   }

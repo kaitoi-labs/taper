@@ -3,7 +3,9 @@ export async function createEngine(bytes) {
   if (bytes === undefined) {
     const url = new URL('./engine.wasm', import.meta.url)
     if (url.protocol === 'file:') {
-      bytes = await (await import('node:fs/promises')).readFile(url)
+      // Keep Node's file reader out of single-file browser worker builds.
+      const files = 'node:fs/promises'
+      bytes = await (await import(/* @vite-ignore */ files)).readFile(url)
     } else {
       const response = await fetch(url)
       if (!response.ok) throw Error(`Cannot load engine (${response.status})`)
@@ -32,16 +34,20 @@ export async function createEngine(bytes) {
   function session() {
     let api
     function clear() { api = undefined }
-    function edit(source, options) {
+    function edit(source, options, display = false) {
       try {
         api ??= new WebAssembly.Instance(module, {}).exports
-        return deliver(source, options, api)
+        return deliver(source, options, api, display)
       } catch (error) {
         clear()
         throw error
       }
     }
-    return Object.assign(edit, { clear })
+    return Object.assign((source, options) => edit(source, options), {
+      clear,
+      display: (source, options) => edit(source, options, 'display'),
+      geometry: (source, options) => edit(source, options, 'geometry')
+    })
   }
   function preview(source, { width = 900, height = 600, view = 'iso' } = {}) {
     if (![width, height].every(v => Number.isInteger(v) && v > 0 && v <= 2048) || width * height > 1048576)
@@ -55,6 +61,9 @@ export async function createEngine(bytes) {
   }
   return Object.assign(build, {
     preview,
+    display: (source, options) => deliver(source, options, undefined, 'display'),
+    geometry: (source, options) => deliver(source, options, undefined, 'geometry'),
+    edit: (source, set) => analyze(2, source, { set }),
     session,
     check: (source, options) => analyze(0, source, options),
     inspect: (source, options) => analyze(1, source, options)
@@ -62,7 +71,7 @@ export async function createEngine(bytes) {
   function build(source, options) {
     return deliver(source, options)
   }
-  function deliver(source, { chord = 'auto', atlas, layout = 'assembly', stepLayout = 'auto', view = 'iso' } = {}, sessionApi) {
+  function deliver(source, { chord = 'auto', atlas, layout = 'assembly', stepLayout = 'auto', view = 'iso' } = {}, sessionApi, display = false) {
     if (chord !== 'auto' && (!Number.isInteger(chord) || chord < 1 || chord > 1000))
       throw RangeError('Expected auto or 1–1000 micrometres')
     const mode = ['compact', 'shared', 'rings', 'assembly', 'lightweight'].indexOf(layout)
@@ -75,6 +84,16 @@ export async function createEngine(bytes) {
     const api = sessionApi ?? new WebAssembly.Instance(module, {}).exports
     upload(api, source)
     const quality = chord === 'auto' ? 0xffffffff : chord
+    if (display) {
+      const split = display === 'geometry'
+      const status = api.display(quality, mode, atlas ?? 0, Number(split))
+      if (split) return {
+        message: message(api, status),
+        document: JSON.parse(new TextDecoder().decode(result(api, 5))),
+        buffer: result(api, 6).buffer
+      }
+      return { message: message(api, status), glb: result(api, 1) }
+    }
     const flags = mode | (step << 8)
     const status = sessionApi
       ? api.run_cached(quality, flags, camera, atlas ?? 0)

@@ -9,15 +9,21 @@ use std::hash::{DefaultHasher, Hasher};
 fn material(
     p: &Instance,
     texture: Option<usize>,
+    program: Option<&crate::design::Program>,
     extensions: &mut BTreeSet<&'static str>,
 ) -> String {
     use crate::design::Effect;
     let [r, g, b] = p.color.map(linear);
     let f = display(p);
     let (metal, rough) = (f.metallic as f64 / 100., f.roughness as f64 / 100.);
-    let map = texture.map_or_else(String::new, |i| {
-        format!(r#","baseColorTexture":{{"index":{i}}}"#)
+    let recipe = f.texture.and_then(|t| {
+        if let Pattern::Procedural(r) = t.pattern {
+            Some(r)
+        } else {
+            None
+        }
     });
+    let mut map = String::new();
     let mut alpha = 1.;
     let mut extra = String::new();
     let mut optics = String::new();
@@ -41,6 +47,36 @@ fn material(
             }
         };
     }
+    if let Some(i) = texture {
+        use tile::Channel::*;
+        let base = |i| format!(r#","baseColorTexture":{{"index":{i}}}"#);
+        if recipe.is_some() {
+            for (channel, id) in tile::channels(program).zip(i..) {
+                match channel {
+                    Color => map.push_str(&base(id)),
+                    Normal => extra.push_str(&format!(r#","normalTexture":{{"index":{id}}}"#)),
+                    Surface => {
+                        map.push_str(&format!(r#","metallicRoughnessTexture":{{"index":{id}}}"#))
+                    }
+                    Emission => extra.push_str(&format!(
+                        r#","emissiveFactor":[1,1,1],"emissiveTexture":{{"index":{id}}}"#
+                    )),
+                }
+            }
+        } else {
+            map = base(i)
+        }
+    }
+    let rough = match program {
+        Some(p) if p.roughness.is_some() => 1.,
+        None if recipe.is_some() && texture.is_some() => (2. * rough).min(1.),
+        _ => rough,
+    };
+    let metal = if program.is_some_and(|p| p.metallic.is_some()) {
+        1.
+    } else {
+        metal
+    };
     if f.ior_milli != 1500 {
         extensions.insert("KHR_materials_ior");
         if !optics.is_empty() {
@@ -52,7 +88,10 @@ fn material(
     if !optics.is_empty() {
         extra.push_str(&format!(r#","extensions":{{{optics}}}"#));
     }
-    let [r, g, b] = if f.gradient.is_some() {
+    let [r, g, b] = if f.gradient.is_some()
+        || program.is_some_and(|p| p.color.is_some())
+        || recipe.is_some_and(|r| r.dyes.is_some())
+    {
         [1.; 3]
     } else {
         [r, g, b]
@@ -64,7 +103,17 @@ fn material(
 
 // Split display vertices only where neighboring faces need different
 // coordinates. Copy their smooth normals across the texture seam.
-fn box_map(mesh: &Mesh, normals: &[Point]) -> (crate::mesh::shading::Shaded, Vec<[usize; 2]>) {
+fn project(v: Point, [a, b]: [usize; 2], scale: [crate::design::Length; 2]) -> [f32; 2] {
+    [
+        (v[a] / scale[0].mm()) as f32,
+        (-v[b] / scale[1].mm()) as f32,
+    ]
+}
+fn box_map(
+    mesh: &Mesh,
+    normals: &[Point],
+    scale: [crate::design::Length; 2],
+) -> (crate::mesh::shading::Shaded, Vec<[f32; 2]>) {
     let mut out = crate::mesh::shading::Shaded {
         mesh: Mesh::default(),
         normals: vec![],
@@ -72,22 +121,17 @@ fn box_map(mesh: &Mesh, normals: &[Point]) -> (crate::mesh::shading::Shaded, Vec
     let mut axes = vec![];
     let mut ids = vec![[u32::MAX; 3]; mesh.vertices.len()];
     for f in &mesh.faces {
-        let [a, b, c] = f.map(|i| mesh.vertices[i as usize]);
-        let n = cross(sub(b, a), sub(c, a)).map(f64::abs);
-        // Tied projections must choose the same UV seam on native
-        // and WebAssembly even if a trigonometric result differs by ulps.
-        let eps = n[2].max(n[0]).max(n[1]) * 1e-10;
-        let d = if n[2] + eps >= n[0].max(n[1]) {
-            2
-        } else {
-            usize::from(n[1] > n[0] + eps)
-        };
+        let d = crate::mesh::finish::box_plane(f.map(|i| mesh.vertices[i as usize]));
         let face = f.map(|index| {
             let i = index as usize;
             let id = &mut ids[i][d];
             if *id == u32::MAX {
                 *id = axes.len() as u32;
-                axes.push([[1, 2], [0, 2], [0, 1]][d]);
+                axes.push(project(
+                    mesh.vertices[i],
+                    crate::mesh::finish::PLANES[d],
+                    scale,
+                ));
                 out.mesh.vertices.push(mesh.vertices[i]);
                 if !normals.is_empty() {
                     out.normals.push(normals[i])
@@ -104,13 +148,13 @@ fn box_map(mesh: &Mesh, normals: &[Point]) -> (crate::mesh::shading::Shaded, Vec
 // atlas seams, after computing the normals and any material projection.
 struct Unwrapped {
     shaded: crate::mesh::shading::Shaded,
-    planes: Vec<[usize; 2]>,
+    projected: Vec<[f32; 2]>,
     uv: Vec<[f32; 2]>,
 }
 fn split_uv(
     mesh: &Mesh,
     normals: &[Point],
-    planes: &[[usize; 2]],
+    projected: &[[f32; 2]],
     layout: &[atlas::Corners],
 ) -> Unwrapped {
     debug_assert_eq!(mesh.faces.len(), layout.len());
@@ -131,8 +175,8 @@ fn split_uv(
                 if !normals.is_empty() {
                     out.normals.push(normals[i])
                 }
-                if !planes.is_empty() {
-                    axes.push(planes[i])
+                if !projected.is_empty() {
+                    axes.push(projected[i])
                 }
                 id
             })
@@ -141,7 +185,7 @@ fn split_uv(
     }
     Unwrapped {
         shaded: out,
-        planes: axes,
+        projected: axes,
         uv: coords,
     }
 }
@@ -155,13 +199,28 @@ pub(super) fn glb(
     size: Option<usize>,
     cache: Option<&mut MeshCache>,
 ) -> Result<Vec<u8>> {
+    let (json, bin) = streams(scene, batch, mode, legacy, producer, size, cache)?;
+    Ok(container(json, bin))
+}
+
+// Keep the ordinary glTF descriptor and the aligned, indexed buffers separate
+// until a caller actually asks for a binary container.
+pub(super) fn streams(
+    scene: &Scene,
+    batch: &Batch,
+    mode: Sampling,
+    legacy: Option<&BTreeMap<Pattern, Vec<u8>>>,
+    producer: &crate::producer::Producer,
+    size: Option<usize>,
+    mut cache: Option<&mut MeshCache>,
+) -> Result<(Vec<u8>, Vec<u8>)> {
     let atlas = if let Some(side) = size {
         Some(atlas::coordinates(
             batch,
             side,
             scene,
             true,
-            cache,
+            cache.as_deref_mut(),
             |id, _, emit| {
                 for &[a, b, c] in &batch.shapes[id].faces {
                     emit([a, b, c, a]);
@@ -185,7 +244,24 @@ pub(super) fn glb(
         } else {
             f.crease
         };
-        (id, crease, f.planes, f.texture.map(|t| (t.axes, t.repeat)))
+        (
+            id,
+            crease,
+            f.planes,
+            f.texture.map(|t| {
+                (
+                    t.axes,
+                    matches!(t.pattern,Pattern::Procedural(r) if r.shape(id).is_some()),
+                    [
+                        t.repeat,
+                        match t.pattern {
+                            Pattern::Procedural(r) => r.height,
+                            _ => t.repeat,
+                        },
+                    ],
+                )
+            }),
+        )
     };
     // Color streams can differ even when two instances share positions and normals.
     let mut ramps = BTreeMap::<_, BTreeSet<_>>::new();
@@ -194,6 +270,7 @@ pub(super) fn glb(
             ramps.entry(key(id, index, p)).or_default().insert(g);
         }
     }
+    let objects = material_maps(scene, batch, false, || false)?;
     let mut colors = BTreeMap::new();
     let mut geometry = BTreeMap::new();
     let mut buffers = BTreeMap::new();
@@ -211,8 +288,20 @@ pub(super) fn glb(
         let mesh = shaded.as_ref().map_or(source, |s| &s.mesh);
         let normals = shaded.as_ref().map_or(&[][..], |s| s.normals.as_slice());
         let mapped;
-        let (mesh, normals, planes) = if matches!(uv, Some((None, _))) {
-            mapped = box_map(mesh, normals);
+        let (mesh, normals, projected) = if let Some((None, _, scale)) = uv {
+            let object = p
+                .finish
+                .and_then(|f| f.texture)
+                .and_then(|t| match t.pattern {
+                    Pattern::Procedural(r) => objects.get(&(r, Some(id))),
+                    _ => None,
+                });
+            mapped = if let Some((_, object)) = object {
+                let s = split_uv(mesh, normals, &[], &object.uv);
+                (s.shaded, s.uv)
+            } else {
+                box_map(mesh, normals, scale)
+            };
             (
                 &mapped.0.mesh,
                 mapped.0.normals.as_slice(),
@@ -223,15 +312,15 @@ pub(super) fn glb(
         };
         let packed = atlas
             .as_ref()
-            .map(|layout| split_uv(mesh, normals, planes, &layout[index]));
-        let (mesh, normals, planes) = if let Some(split) = &packed {
+            .map(|layout| split_uv(mesh, normals, projected, &layout[index]));
+        let (mesh, normals, projected) = if let Some(split) = &packed {
             (
                 &split.shaded.mesh,
                 split.shaded.normals.as_slice(),
-                split.planes.as_slice(),
+                split.projected.as_slice(),
             )
         } else {
-            (mesh, normals, planes)
+            (mesh, normals, projected)
         };
         let offset = bin.len();
         let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
@@ -304,12 +393,11 @@ pub(super) fn glb(
                     end - offset
                 ));
             };
-        if let Some((axes, scale)) = uv {
+        if let Some((axes, _, scale)) = uv {
             let offset = bin.len();
             for (i, v) in mesh.vertices.iter().enumerate() {
-                let [a, b] = axes.unwrap_or_else(|| planes[i]);
-                for x in [v[a], -v[b]] {
-                    bin.extend(((x / scale.mm()) as f32).to_le_bytes())
+                for x in axes.map_or_else(|| projected[i], |axes| project(*v, axes, scale)) {
+                    bin.extend(x.to_le_bytes());
                 }
             }
             texcoords(&mut views, &mut accessors, offset, bin.len());
@@ -374,6 +462,7 @@ pub(super) fn glb(
         }
     }
     let mut tiles = BTreeMap::new();
+    let mut tile_count = 0;
     let mut nodes = vec![];
     let mut materials = vec![];
     let mut meshes = vec![];
@@ -383,21 +472,38 @@ pub(super) fn glb(
     for (index, (p, &i)) in scene.parts().iter().zip(&batch.indices).enumerate() {
         // A crease changes the vertex normals, not the material.
         let f = display(p);
+        let shape = f.texture.and_then(|t| match t.pattern {
+            Pattern::Procedural(r) => r.shape(i),
+            _ => None,
+        });
         let appearance = (
+            shape,
             p.color,
             legacy.is_some() && p.finish.is_none(),
             f.metallic,
             f.roughness,
+            f.ior_milli,
             f.gradient.is_some(),
             f.effect,
             f.texture.map(|t| t.pattern),
         );
         let mat = *palette.entry(appearance).or_insert_with(|| {
-            let texture = f.texture.map(|t| {
-                let next = tiles.len();
-                *tiles.entry(t.pattern).or_insert(next)
+            let program = f.texture.and_then(|t| match t.pattern {
+                Pattern::Procedural(r) => scene.material(r).map(AsRef::as_ref),
+                _ => None,
             });
-            materials.push(material(p, texture, &mut extensions));
+            let texture = f.texture.map(|t| {
+                *tiles.entry((t.pattern, shape)).or_insert_with(|| {
+                    let start = tile_count;
+                    tile_count += if matches!(t.pattern, Pattern::Procedural(_)) {
+                        tile::channels(program).count()
+                    } else {
+                        1
+                    };
+                    start
+                })
+            });
+            materials.push(material(p, texture, program, &mut extensions));
             materials.len() - 1
         });
         let binding = key(i, index, p);
@@ -449,16 +555,17 @@ pub(super) fn glb(
             extensions.into_iter().collect::<Vec<_>>()
         )
     };
+    if let Some(c) = &mut cache {
+        c.tiles.retain(|(r, p), _| {
+            tiles.contains_key(&(Pattern::Procedural(*r), None)) && p.as_ref() == scene.material(*r)
+        });
+    }
     let maps = if tiles.is_empty() {
         String::new()
     } else {
-        let mut images = vec![String::new(); tiles.len()];
+        let mut images = vec![String::new(); tile_count];
         let mut textures = images.clone();
-        for (tile, i) in tiles {
-            let png = legacy
-                .and_then(|m| m.get(&tile))
-                .cloned()
-                .unwrap_or_else(|| tile::png(tile));
+        let mut push = |i: usize, png: &[u8]| {
             images[i] = format!(r#"{{"bufferView":{},"mimeType":"image/png"}}"#, views.len());
             textures[i] = format!(r#"{{"source":{i}}}"#);
             views.push(format!(
@@ -466,9 +573,35 @@ pub(super) fn glb(
                 bin.len(),
                 png.len()
             ));
-            bin.extend_from_slice(&png);
+            bin.extend_from_slice(png);
             while !bin.len().is_multiple_of(4) {
                 bin.push(0)
+            }
+        };
+        for ((tile, shape), i) in tiles {
+            if let Pattern::Procedural(r) = tile {
+                let fresh;
+                let program = scene.material(r);
+                let body = program.map(AsRef::as_ref);
+                let bake = || tile::maps(&r.bake(false, body), body);
+                let maps = if let Some(id) = shape {
+                    fresh = tile::maps(&objects[&(r, Some(id))].1.tile, body);
+                    &fresh
+                } else if let Some(c) = &mut cache {
+                    &*c.tiles.entry((r, program.cloned())).or_insert_with(bake)
+                } else {
+                    fresh = bake();
+                    &fresh
+                };
+                for (offset, png) in maps.iter().enumerate() {
+                    push(i + offset, png);
+                }
+            } else {
+                let png = legacy
+                    .and_then(|m| m.get(&tile))
+                    .cloned()
+                    .unwrap_or_else(|| tile::png(tile));
+                push(i, &png)
             }
         }
         format!(
@@ -486,11 +619,15 @@ pub(super) fn glb(
             producer.url()
         )
     };
-    let mut json=format!(r#"{{"asset":{{"version":"2.0"{credit}}}{used}{maps},"scene":0,"scenes":[{{"name":"{}","nodes":{roots:?}}}],"nodes":[{}],"materials":[{}],"meshes":[{}],"accessors":[{}],"bufferViews":[{}],"buffers":[{{"byteLength":{}}}]}}"#,scene.name(),nodes.join(","),materials.join(","),meshes.join(","),accessors.join(","),views.join(","),bin.len()).into_bytes();
-    while json.len() % 4 != 0 {
+    let json=format!(r#"{{"asset":{{"version":"2.0"{credit}}}{used}{maps},"scene":0,"scenes":[{{"name":"{}","nodes":{roots:?}}}],"nodes":[{}],"materials":[{}],"meshes":[{}],"accessors":[{}],"bufferViews":[{}],"buffers":[{{"byteLength":{}}}]}}"#,scene.name(),nodes.join(","),materials.join(","),meshes.join(","),accessors.join(","),views.join(","),bin.len()).into_bytes();
+    Ok((json, bin))
+}
+
+fn container(mut json: Vec<u8>, bin: Vec<u8>) -> Vec<u8> {
+    while !json.len().is_multiple_of(4) {
         json.push(b' ')
     }
-    let mut bytes = vec![];
+    let mut bytes = Vec::with_capacity(28 + json.len() + bin.len());
     u32s(
         &mut bytes,
         &[
@@ -504,5 +641,5 @@ pub(super) fn glb(
     bytes.extend(json);
     u32s(&mut bytes, &[bin.len() as u32, 0x004e4942]);
     bytes.extend(bin);
-    Ok(bytes)
+    bytes
 }

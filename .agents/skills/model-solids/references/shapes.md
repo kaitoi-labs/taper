@@ -668,6 +668,18 @@ Keep a pitched join below 90° in magnitude. Give the bore the same height and t
 
 ## Project a texture
 
+When `spec` lists part finishes and editable tiles, prefer one named finish per distinctive surface. For an existing part with a measured repeat, try
+
+```text
+param pitch = 5.68mm
+finish pressed = surface(94,23,55)
+  |> stamp(box,pitch,5.26mm) |> relief(65) |> scatter(36) on part cover
+```
+
+For a custom finish, check `spec` for `material(name,object)` and use [named fields](materials.md#author-fields-in-the-design). The same expression can drive color, roughness and relief. Choose object coordinates for an uninterrupted pattern around a curved part.
+
+Use `grain(xy,145mm,54mm) |> dyes(#180F0C,#9F6538) |> seed(17)` for wood or `noise(yz,8mm,8mm)` for mottling. Match local axes, repeat distances and colors to the object. Check quick previews for placement and the GLB for relief and roughness. Keep plain areas plain. Older engines can use the following color maps.
+
 The repeat distance is the width of a whole tile in model units. A weave tile spans eight threads in each direction. Only explicit requests generate procedural colour maps in the exported GLB. No image files are required. Start with plain material properties. They do not create physical grooves, alter CAD, or require network access.
 
 ```text
@@ -679,10 +691,10 @@ finish cloth = surface(0,86,48) |> texture(weave,box,24mm) on #775F48
 ```
 
 - Check the final camera crop before adding geometry for fabric. Multiply the tile width by the number of image pixels per millimetre on that face and divide by eight for the projected thread pitch. If it vanishes, compare a coarser repeat at the same framing. Preserve a measured pitch when scale matters. Use modeled threads only where gaps or silhouette require them.
-- Choose `xy` on a horizontal deck, `xz` for a front, or `yz` for a side. Brush lines follow the first axis. Use `grain` on stippled plastic. Local projection moves with each part.
+- Choose `xy` on a horizontal deck, `xz` for a front, or `yz` for a side. Brush lines follow the first axis. Use `texture(grain,xy,12mm)` on stippled plastic. Local projection moves with each part.
 - Planar maps stretch on perpendicular faces. Use `box` for cushions and wrapped cases. It chooses the largest projected area per triangle. Expect a UV seam at changes of plane. Normal continuity and the triangle count stay intact.
 - Start with a measured flat field and a small edge break. Use `planes` when a broad flat facet meets a bevel at least four times narrower. This heuristic uses triangle altitudes. On plain turned stock the same option uses radial normals on straight cylindrical walls. Inspect a vertical reflection from the rim to the shoulder. Check the inner wall too. Keep it off on intentional facets and compare the same camera with and without this option before changing dimensions.
-- View the GLB with textures and broad strip lighting. The quick preview uses base colours. Compare normal direction to the geometric face normal on large planar regions. A shiny highlight can reveal a shading error that a wireframe cannot.
+- View the GLB with textures and broad strip lighting. The quick preview uses base colours for `texture(...)`. Compare normal direction to the geometric face normal on large planar regions. A shiny highlight can reveal a shading error that a wireframe cannot.
 
 ## Fit a level camera
 

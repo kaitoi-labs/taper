@@ -127,7 +127,7 @@ pub(crate) fn apply(source: &str, settings: &Overrides) -> Result<String> {
             None
         } else if component {
             None
-        } else if kind == "component" {
+        } else if matches!(kind, "component" | "material") {
             component = true;
             None
         } else if let Some(ref name) = scope {

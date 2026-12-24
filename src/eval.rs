@@ -113,8 +113,19 @@ pub struct Scene {
     pub(crate) rows: BTreeMap<String, Layout>,
     pub(crate) instances: Vec<Instance>,
     fits: Vec<crate::fit::CheckedFit>,
+    materials: Vec<Arc<Program>>,
 }
 impl Scene {
+    pub(crate) fn has_materials(&self) -> bool {
+        !self.materials.is_empty()
+    }
+    pub(crate) fn material(&self, recipe: Recipe) -> Option<&Arc<Program>> {
+        if let Motif::Field(id) | Motif::Object(id) = recipe.motif {
+            self.materials.get(usize::from(id))
+        } else {
+            None
+        }
+    }
     // A private view for writers. Retain the evaluated world frame as
     // well as the exact chain of local transforms for hierarchical formats.
     pub(crate) fn isolate(&self, part: &Instance) -> Self {
@@ -135,6 +146,7 @@ impl Scene {
             rows: BTreeMap::new(),
             collections: BTreeMap::new(),
             fits: Vec::new(),
+            materials: self.materials.clone(),
         }
     }
     pub fn collections(&self) -> &BTreeMap<String, Collection> {
@@ -430,11 +442,18 @@ pub fn evaluate(d: &Design) -> Result<Scene> {
         rows: BTreeMap::new(),
         instances: vec![],
         fits: vec![],
+        materials: vec![],
     };
     let mut seen = BTreeSet::new();
     for f in &d.features {
         if !valid_name(&f.name) || !seen.insert(&f.name) {
             return Err(format!("invalid or duplicate name {}", f.name));
+        }
+        if let Operation::Material(program) = &f.op {
+            if scene.materials.len() >= 16 {
+                return Err("at most 16 materials".into());
+            }
+            scene.materials.push(program.clone());
         }
         if let Operation::Row(r) = &f.op {
             scene.rows.insert(
@@ -446,6 +465,8 @@ pub fn evaluate(d: &Design) -> Result<Scene> {
     let mut shapes = BTreeMap::new();
     let mut total_bores = 0;
     let mut palette = BTreeMap::new();
+    let mut named = BTreeMap::new();
+    let mut recipes = BTreeSet::new();
     let mut default = None;
     // Local builds depend only on validated rows and the feature itself.
     // Report independent failures together. Never resolve references,
@@ -455,7 +476,7 @@ pub fn evaluate(d: &Design) -> Result<Scene> {
         if problems.len() == 8 {
             break;
         }
-        if let Operation::Finish { surface, colors } = &f.op {
+        if let Operation::Finish { surface, .. } | Operation::PartFinish { surface, .. } = &f.op {
             if surface.metallic > 100
                 || surface.roughness > 100
                 || surface.crease > 90
@@ -492,6 +513,49 @@ pub fn evaluate(d: &Design) -> Result<Scene> {
             }
             if let Some(t) = surface.texture {
                 t.repeat.positive("tile size")?;
+                if let crate::design::Pattern::Procedural(r) = t.pattern {
+                    r.height.positive("tile height")?;
+                    if r.wear > 100 || r.relief > 100 || r.scatter > 100 {
+                        return Err("procedural tiles require percentages in 0..100".into());
+                    }
+                    if r.dyes.is_some() && surface.gradient.is_some() {
+                        return Err("choose either dyes or a gradient".into());
+                    }
+                    if let Motif::Field(_) | Motif::Object(_) = r.motif {
+                        let program = scene.material(r).ok_or("missing material definition")?;
+                        if matches!(r.motif, Motif::Object(_)) {
+                            if t.axes.is_some() {
+                                return Err(
+                                    "object materials cannot use a planar projection".into()
+                                );
+                            }
+                            if program.uses_uv {
+                                return Err("object fields use local x, y, z in mm. Supply explicit coordinates for tile functions".into());
+                            }
+                        } else if program.spatial {
+                            return Err("use material(name,object) for position, normal or curvature fields".into());
+                        }
+                        if r.dyes.is_some()
+                            || (program.color.is_some() && surface.gradient.is_some())
+                        {
+                            return Err("choose one color source for a material".into());
+                        }
+                        if program.metallic.is_some()
+                            && matches!(surface.effect, Some((Effect::Glass, _)))
+                        {
+                            return Err("glass cannot use metallic maps".into());
+                        }
+                        if program.emission.is_some()
+                            && matches!(surface.effect, Some((Effect::Glow, _)))
+                        {
+                            return Err("choose either glow or a material emission map".into());
+                        }
+                    }
+                    recipes.insert(r);
+                    if recipes.len() > 16 {
+                        return Err("at most 16 distinct procedural tiles".into());
+                    }
+                }
                 if t.axes.is_some_and(|[a, b]| a >= b || b > 2) {
                     return Err(format!(
                         "line {} ({}): invalid texture axes",
@@ -504,6 +568,20 @@ pub fn evaluate(d: &Design) -> Result<Scene> {
             {
                 return Err(format!("line {} ({}): glass requires zero metalness. Use surface(0,10,40) |> glass(92)",f.line,f.name));
             }
+            if let Operation::PartFinish { paths, .. } = &f.op {
+                if paths.is_empty() {
+                    return Err("expected a finish target".into());
+                }
+                for path in paths {
+                    if named.insert(path.as_str(), *surface).is_some() {
+                        return Err(format!("line {}: duplicate finish target {path}", f.line));
+                    }
+                }
+                continue;
+            }
+            let Operation::Finish { colors, .. } = &f.op else {
+                unreachable!()
+            };
             if (colors.is_empty() && default.replace(*surface).is_some())
                 || colors
                     .iter()
@@ -562,6 +640,16 @@ pub fn evaluate(d: &Design) -> Result<Scene> {
                 finish: palette.get(&cast.color).copied().or(default),
                 ..cast
             });
+        }
+    }
+    if !named.is_empty() {
+        for part in &mut scene.instances {
+            if let Some(finish) = named.remove(part.path.as_str()) {
+                part.finish = Some(finish);
+            }
+        }
+        if let Some(path) = named.keys().next() {
+            return Err(format!("unknown finish part {path}"));
         }
     }
     let mut checked = BTreeSet::new();

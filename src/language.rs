@@ -10,6 +10,7 @@ mod dimension;
 pub use dimension::{check_guide, checks, seat_checks};
 mod edit;
 pub(crate) use edit::apply as edited;
+mod material;
 mod math;
 mod operations;
 use crate::{design::*, Result};
@@ -637,6 +638,7 @@ fn parse_source(source: &str) -> Result<Design> {
     let mut vars = Vars::default();
     let mut library = assembly::Library::default();
     let mut solids = composition::Solids::new();
+    let mut materials = BTreeMap::new();
     let mut letters = 0;
     let mut it = lines.iter();
     let mut line = 0;
@@ -667,7 +669,27 @@ fn parse_source(source: &str) -> Result<Design> {
                 return Err(format!("duplicate name {name}"));
             }
             let op = match kind {
-                finish::NAME => finish::parse(body)?,
+                finish::NAME => finish::parse(body, &vars, &materials)?,
+                "material" => {
+                    if body != "{" || materials.len() >= 16 {
+                        return Err(
+                            "expected material name { ... } with at most 16 materials".into()
+                        );
+                    }
+                    let mut builder = material::Builder::default();
+                    loop {
+                        let field = it
+                            .next()
+                            .ok_or_else(|| format!("{name} missing closing brace"))?;
+                        line = field.first;
+                        if field.code == "}" {
+                            break;
+                        }
+                        builder.bind(&field.code, &vars)?;
+                    }
+                    materials.insert(name.clone(), materials.len() as u8);
+                    Operation::Material(std::sync::Arc::new(builder.finish()?))
+                }
                 dimension::STACK | dimension::ASSERT => {
                     Operation::Dimension(dimension::parse(kind, body, &vars)?)
                 }

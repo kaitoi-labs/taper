@@ -11,13 +11,16 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from replay_film import Film, encode
+import replay_cache
+import replay_glb
+from replay_film import FPS, Film, encode
+from replay_recipe import load_recipe
 
 
 def options(engine, argv):
-    parser = argparse.ArgumentParser(prog=engine+" replay", description=__doc__)
+    parser = argparse.ArgumentParser(prog=engine+" replay", description=__doc__, allow_abbrev=False)
     parser.add_argument("source", type=Path, help="Build report folder or ."+engine+" script")
-    parser.add_argument("--output", "-o", type=Path, required=True, help="New .mp4 with .voiceover.txt and .voiceover.srt alongside")
+    parser.add_argument("--output", "-o", type=Path, required=True, help="Unused .mp4 with voiceover text and SRT, or .jpg with --proof")
     parser.add_argument("--format", choices=["landscape", "vertical", "square"], default="landscape")
     parser.add_argument("--duration", type=int, choices=range(8, 91), metavar="SECONDS", default=27)
     parser.add_argument("--quality", choices=["preview", "high"], default="preview",
@@ -39,13 +42,39 @@ def options(engine, argv):
     for flag in ("title", "prompt", "credit", "footer"):
         parser.add_argument("--"+flag)
     parser.add_argument("--no-brand", action="store_true")
+    parser.add_argument("--thin-glass", action="store_true", help="Approximate clear transmission as thin panes in Eevee")
+    parser.add_argument("--studio", action="store_true", help="Use neutral color and soft shadows for Eevee views")
+    parser.add_argument("--recipe", type=Path, help="JSON v1 shot list. Pass the project directory as the source")
+    parser.add_argument("--finished", type=Path, help="Self-contained finished GLB for the starting assembly")
+    parser.add_argument("--edited-glb", type=Path, help="Separate finished GLB after a non-joint edit")
+    parser.add_argument("--proof", metavar="auto|FRAMES", help="JPEG contact sheet of highlights or comma-separated frames from 0")
+    parser.add_argument("--view-cache", type=Path, help="Private folder for up to 512 MiB of Eevee views")
+    parser.add_argument("--jobs", type=int, choices=range(1,5), default=1, help="Parallel composition workers")
     a = parser.parse_args(argv)
-    if a.output.suffix.lower() != ".mp4" or a.output.exists() or a.output.is_symlink():
-        parser.error("Choose an unused .mp4 path")
-    for suffix in (".voiceover.txt", ".voiceover.srt"):
-        path = a.output.with_suffix(suffix)
-        if path.exists() or path.is_symlink():
-            parser.error(f"File already exists: {path}")
+    if a.recipe:
+        load_recipe(a, engine, argv)
+    if (a.thin_glass or a.studio or a.finished or a.edited_glb or a.view_cache) and a.quality != "high":
+        parser.error("Rendered looks, finished models and view caching require --quality high")
+    if a.edited_glb and (not a.before or a.joint):
+        parser.error("--edited-glb requires --before without --joint")
+    if a.finished and a.before and not (a.joint or a.edited_glb):
+        parser.error("Supply --edited-glb for the edit or use --joint for rigid motion")
+    if a.proof is not None:
+        if a.audio:
+            parser.error("A proof sheet cannot include audio")
+        if a.proof != "auto":
+            frames = sorted(set(int(n) for n in a.proof.split(",")))
+            if len(frames)>40 or frames[0]<0 or frames[-1]>=a.duration*FPS:
+                parser.error(f"Choose up to 40 frames from 0 to {a.duration*FPS-1}")
+            a.proof = frames
+    suffixes = (".jpg",".jpeg") if a.proof else (".mp4",)
+    if a.output.suffix.lower() not in suffixes or a.output.exists() or a.output.is_symlink():
+        parser.error("Choose an unused "+suffixes[0]+" path")
+    if not a.proof:
+        for suffix in (".voiceover.txt", ".voiceover.srt"):
+            path = a.output.with_suffix(suffix)
+            if path.exists() or path.is_symlink():
+                parser.error(f"File already exists: {path}")
     if not a.output.parent.is_dir():
         parser.error("The output directory does not exist")
     if bool(a.edit) != bool(a.before) or ((a.joint or a.annotation or a.saved or a.interaction) and not a.before):
@@ -56,13 +85,13 @@ def options(engine, argv):
         parser.error("Use finite camera angles, with elevation between -90 and 90")
     if a.saved and not a.annotation:
         parser.error("Use --saved with --annotation")
-    if not shutil.which("ffmpeg"):
+    if (not a.proof or a.interaction) and not shutil.which("ffmpeg"):
         parser.error("Install FFmpeg with libx264 to encode MP4")
     if a.interaction and a.annotation:
         parser.error("Choose either --interaction or --annotation")
     if a.focus and (not a.before or not all(0 <= n <= 1 for n in a.focus)):
         parser.error("Use --focus X Y with --before, both values between 0 and 1")
-    for path in (a.story, a.interaction, a.captions, a.before, a.photo, a.cad, a.cycles, a.audio, a.annotation, a.saved):
+    for path in (a.finished, a.edited_glb, a.story, a.interaction, a.captions, a.before, a.photo, a.cad, a.cycles, a.audio, a.annotation, a.saved):
         if path and not path.is_file():
             parser.error("Missing local file "+str(path))
     a.story = read_story(a.story)
@@ -185,6 +214,7 @@ def build(a, cli, engine, work):
         raise ValueError("Use a nonempty title")
     if high and not Path(blender).is_file():
         raise ValueError("Blender unavailable. Use --quality preview for native views.")
+    auto_cad = high and not a.cad and find_spec("OCP") is not None
     def run(*args):
         p = subprocess.run([*cli, *args], capture_output=True, text=True, encoding="utf8", errors="replace")
         if p.returncode:
@@ -205,6 +235,9 @@ def build(a, cli, engine, work):
                 run("export", script, glb, "--chord", "auto")
             elif not capture:
                 run("preview", script, view, "--chord", "auto")
+        elif high and not (auto_cad and key == ("final" if a.before else "original")):
+            # Build display geometry only. CAD is needed at most once.
+            run("_replay_display", script, glb)
         elif high or not capture:
             dest = work / str(key)
             run("deliver", script, dest)
@@ -219,6 +252,10 @@ def build(a, cli, engine, work):
         changes = json.loads(report.stdout)["changes"]
         if sorted(s for s in changes if not s.startswith("moved=")) != sorted("group="+g for g in a.joint):
             raise ValueError("Use --joint only for moving groups, without other edits")
+    construction = original["glb"]
+    step = work/"solid.step" if native else final["glb"].with_name("solid.step")
+    if high and (a.finished or a.edited_glb):
+        replay_glb.apply(a,original,final,work)
     candidates = sample(recorded, 7) or [(s, None) for s in checkpoints(base, a.at)]
     labels = [n.partition("=")[2] for n in a.at.split(",")] if a.at else []
     stages = []
@@ -256,13 +293,7 @@ def build(a, cli, engine, work):
                                 "--", *args], capture_output=True, text=True, errors="replace")
             if p.returncode:
                 raise ValueError("Blender failed. "+(p.stdout+p.stderr)[-800:])
-        scene = dict(stages=[str(x["glb"]) for x in stages], final=str(final["glb"]),
-                     size=film.view_size, angles=a.camera, frames=film.frames, prior=film.prior, joint=a.joint,
-                     reveal=[[] if recorded else list(item["positions"]) for item in stages[:-1]])
-        (work/"scene.json").write_text(json.dumps(scene), encoding="utf8")
-        render("replay_views.py", work)
-        if not a.cad and find_spec("OCP"):
-            step = work/"solid.step" if native else final["glb"].with_name("solid.step")
+        if auto_cad:
             path = work/"viewport.png"
             print("Capturing STEP in Open CASCADE", flush=True)
             # Isolate the optional CAD reader. A slow or unsupported solid
@@ -276,7 +307,16 @@ def build(a, cli, engine, work):
                 a.cad = path
             except (ValueError,subprocess.CalledProcessError, subprocess.TimeoutExpired):
                 print("STEP view unavailable. Supply a matching --cad image to include it.", file=sys.stderr)
-        if not a.cycles:
+    if getattr(a, "proof", None) == "auto":
+        a.proof = film.highlights()
+    if high:
+        scene = dict(construction=str(construction), wanted=film.proof_views(a.proof) if a.proof else None,
+                     thin_glass=a.thin_glass, studio=a.studio, stages=[str(x["glb"]) for x in stages], final=str(final["glb"]),
+                     size=film.view_size, angles=a.camera, frames=film.frames, prior=film.prior, joint=a.joint,
+                     reveal=[[] if recorded else list(item["positions"]) for item in stages[:-1]])
+        (work/"scene.json").write_text(json.dumps(scene), encoding="utf8")
+        replay_cache.batch(scene,work,blender,a.view_cache,render)
+        if not a.cycles and (not a.proof or any(film.timeline()[i][0]=="finish" for i in a.proof)):
             a.cycles = work/"final.png"
             render("render_glb.py", final["glb"], a.cycles, "--size", *map(str, film.view_size),
                    "--azimuth", str(a.camera[2]), "--elevation", str(a.camera[3]), "--samples", "24")
@@ -289,12 +329,12 @@ def main(engine, cli, argv):
     a = options(engine, argv)
     with tempfile.TemporaryDirectory(prefix=engine+"-replay-") as temp:
         film = build(a, json.loads(cli), engine, Path(temp))
-        print("Encoding", a.output, flush=True)
+        print("Proof" if a.proof else "Encoding", a.output, flush=True)
         encode(film)
 
 
 if __name__ == "__main__":
     try:
         main(sys.argv[1], sys.argv[2], sys.argv[3:])
-    except (ValueError, OSError, KeyError, TypeError, subprocess.CalledProcessError) as error:
+    except (ValueError, OSError, KeyError, IndexError, TypeError, subprocess.CalledProcessError) as error:
         sys.exit("Replay failed: "+str(error))

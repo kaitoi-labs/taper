@@ -5,6 +5,7 @@ pub mod eval;
 pub mod fit;
 pub mod frame;
 pub mod language;
+mod material;
 pub mod mesh;
 mod outline;
 pub mod output;

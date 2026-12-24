@@ -22,6 +22,8 @@ impl Request {
     }
 }
 
+type TileKey = (crate::design::Recipe, Option<Arc<crate::design::Program>>);
+
 struct Entry {
     solid: Arc<Solid>,
     request: Request,
@@ -38,6 +40,7 @@ pub struct MeshCache {
     bytes: usize,
     reused: usize,
     pub(super) atlas: Option<Box<atlas::Packed>>,
+    pub(super) tiles: BTreeMap<TileKey, Vec<Vec<u8>>>,
     pub(super) reused_atlas: bool,
 }
 

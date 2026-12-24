@@ -13,7 +13,64 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from render_glb import frame
 
 
-def scene(path, size, angles):
+def thin_panes(sc):
+    """Approximate clear glass in Eevee, keeping mapped tint, relief and roughness."""
+    panes = set()
+    for material in bpy.data.materials:
+        tree = material.node_tree
+        if not tree:
+            continue
+        output = next((n for n in tree.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None)
+        if not output or not output.inputs["Surface"].links or output.inputs["Volume"].is_linked:
+            continue
+        shader = output.inputs["Surface"].links[0].from_node
+        if shader.type != "BSDF_PRINCIPLED":
+            continue
+        inputs = shader.inputs
+        transmission = inputs.get("Transmission Weight")
+        # Preserve ordinary alpha, partial transmission, frosted and volume materials.
+        if (not transmission or transmission.is_linked or transmission.default_value < .9
+                or inputs["Metallic"].default_value > .05 or inputs["Alpha"].is_linked
+                or inputs["Alpha"].default_value < .999 or (not inputs["Roughness"].is_linked
+                and inputs["Roughness"].default_value > .2)):
+            continue
+
+        def copy(src, dst):
+            if src.is_linked:
+                tree.links.new(src.links[0].from_socket, dst)
+            else:
+                dst.default_value = src.default_value
+
+        node, link = tree.nodes.new, tree.links.new
+        clear = node("ShaderNodeBsdfTransparent")
+        gloss = node("ShaderNodeBsdfAnisotropic")
+        fresnel = node("ShaderNodeFresnel")
+        mix = node("ShaderNodeMixShader")
+        tint = node("ShaderNodeGamma")
+        tint.inputs["Gamma"].default_value = .5
+        copy(inputs["Base Color"], tint.inputs["Color"])
+        link(tint.outputs[0], clear.inputs["Color"])
+        copy(inputs["IOR"], fresnel.inputs["IOR"])
+        copy(inputs["Roughness"], gloss.inputs["Roughness"])
+        if inputs["Normal"].is_linked:
+            for target in (fresnel, gloss):
+                copy(inputs["Normal"], target.inputs["Normal"])
+        link(fresnel.outputs[0], mix.inputs[0])
+        link(clear.outputs[0], mix.inputs[1])
+        link(gloss.outputs[0], mix.inputs[2])
+        link(mix.outputs[0], output.inputs["Surface"])
+        if hasattr(material, "surface_render_method"):
+            material.surface_render_method = "BLENDED"
+        else:
+            material.blend_method = "BLEND"
+        material.use_backface_culling = True
+        panes.add(material)
+    for obj in sc.objects:
+        if obj.type == "MESH" and obj.data.materials and all(m in panes for m in obj.data.materials):
+            obj.visible_shadow = False
+
+
+def scene(path, size, angles, thin_glass=False, studio=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = "BLENDER_EEVEE"
@@ -33,9 +90,15 @@ def scene(path, size, angles):
     bpy.ops.import_scene.gltf(filepath=path)
     bpy.context.view_layer.update()
     frame(sc, SimpleNamespace(azimuth=angles[0], elevation=angles[1], size=size, transparent=True))
+    if thin_glass:
+        thin_panes(sc)
+    if studio:
+        sc.view_settings.view_transform = "Khronos PBR Neutral"
+        sc.view_settings.look = "None"
+        sc.world.color = (.32, .33, .35)
     for obj in sc.objects:
         if obj.type == "LIGHT":
-            obj.data.use_shadow = False
+            obj.data.use_shadow = studio and obj.name.startswith(("Key", "Rim"))
     return sc
 
 
@@ -95,17 +158,17 @@ def rigid_motion(start, end):
     return motion
 
 
-def render(folder, stages, final, size, angles, frames, prior, joint, reveal):
+def render(folder, stages, final, size, angles, frames, prior, joint, reveal, thin_glass=False,
+           studio=False, construction=None, wanted=None):
     a, e, b, f = angles
     start = (a-12 if prior else a, e)
-    base = scene(stages[-1], size, angles)
+    base = scene(construction or stages[-1], size, angles, thin_glass, studio)
     camera = pose(vertices(base)[None], *start, size)
-    before = {name: base.objects[name].matrix_basis.copy() for name in joint}
     # Reveal reconstructed parts in their assembled positions. In a script a
     # parent transform can occur hundreds of lines after the first member.
     objects = {obj.name: obj for obj in base.objects if obj.type == "MESH"}
     for i, names in enumerate(reveal):
-        if not names or not objects.keys() >= set(names):
+        if (folder / f"stage-{i:04}.png").exists() or not names or not objects.keys() >= set(names):
             continue
         visible = set(names)
         for name, obj in objects.items():
@@ -114,9 +177,18 @@ def render(folder, stages, final, size, angles, frames, prior, joint, reveal):
     for obj in objects.values():
         obj.hide_render = False
 
+    # A finished model may have print knockouts in the surface. Show the intact
+    # assembly until all labels are present, then switch to its finished look.
+    if construction and construction != stages[-1]:
+        base = scene(stages[-1], size, angles, thin_glass, studio)
+    before = {name: base.objects[name].matrix_basis.copy() for name in joint}
+
     def orbit(sc, prefix, begin, end, count, motions):
         clouds = vertices(sc, motions)
         for i in range(count):
+            path = folder / f"{prefix}-{i:04}.png"
+            if (wanted is not None and path.name not in wanted) or path.exists():
+                continue
             def ease(t):
                 t = min(1, max(0, t))
                 return t*t*(3-2*t)
@@ -134,18 +206,18 @@ def render(folder, stages, final, size, angles, frames, prior, joint, reveal):
                 pts.append(xyz)
             az, el = (x + (y-x)*t for x, y in zip(begin, end))
             cam = pose(np.vstack(pts) if len(pts)>1 else pts[0], az, el, size)
-            shoot(sc, cam, folder / f"{prefix}-{i:04}.png")
+            shoot(sc, cam, path)
 
     if prior:
         orbit(base, "prior", start, (a,e), prior, {})
-    sc = scene(final, size, angles) if prior else base
+    sc = scene(final, size, angles, thin_glass, studio) if prior else base
     motions = {sc.objects[n]: rigid_motion(mat, sc.objects[n].matrix_basis.copy()) for n,mat in before.items()}
     orbit(sc, "turn", (a,e), (b,f), frames, motions)
     for i, stage in enumerate(stages[:-1]):
         path = folder / f"stage-{i:04}.png"
         if not path.exists():
             # Real saved revisions retain their own geometry and poses.
-            sc = scene(stage, size, angles)
+            sc = scene(stage, size, angles, thin_glass, studio)
             shoot(sc, pose(vertices(sc)[None], *start, size), path)
 
 
