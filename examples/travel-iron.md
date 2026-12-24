@@ -12,7 +12,15 @@
 
 ## Build the model
 
-Set `engine` to the CLI executable. From the folder containing `examples`, use the same assembly sampling as the gallery. At the default fixed resolution the STL can exceed the mesh budget. This command writes the GLB, STEP and STL together.
+Set `engine` to your CLI executable. From the folder containing `examples`, choose one command. Both use the gallery’s 0.10 mm chord target and assembly layout and write the GLB, STEP and STL into a new `iron-output` folder. The default fixed resolution can exceed the STL mesh budget.
+
+With the npm CLI, pass the chord target in micrometres.
+
+```sh
+"$engine" deliver examples/travel-iron.taper iron-output 100 assembly
+```
+
+With the native CLI, use the named options.
 
 ```sh
 "$engine" deliver examples/travel-iron.taper iron-output --layout assembly --chord 0.10mm
