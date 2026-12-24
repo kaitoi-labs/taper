@@ -2,9 +2,15 @@ import AppKit
 import ImageIO
 import QuickLookThumbnailing
 
+struct OrbitMaps {
+  let uv, pixels: Data
+  let side, count: Int
+}
+
 struct OrbitMesh {
   let vertices: Data
   let indices: Data?
+  let maps: OrbitMaps?
 }
 
 struct Picture {
@@ -53,6 +59,7 @@ final class Render: @unchecked Sendable {
     let width, height: Int
     var picture: Picture?
     var mesh: OrbitMesh?
+    var maps: OrbitMaps?
   }
 
   private func draw(_ bytes: Data, _ w: Int, _ h: Int, _ interactive: Bool) -> Picture? {
@@ -60,14 +67,16 @@ final class Render: @unchecked Sendable {
       @convention(c) (
         UnsafeMutableRawPointer?, UnsafePointer<DisplayVertex>?, Int, UnsafePointer<UInt32>?, Int
       ) -> Void = { ptr, vertices, count, indices, indexCount in
-        ptr!.assumingMemoryBound(to: Target.self).pointee.mesh = OrbitMesh(
-          vertices: Data(bytes: vertices!, count: count * MemoryLayout<DisplayVertex>.stride),
-          indices: indices.map { Data(bytes: $0, count: indexCount * MemoryLayout<UInt32>.stride) })
+        guard let target = ptr?.assumingMemoryBound(to: Target.self), let vertices else { return }
+        target.pointee.mesh = OrbitMesh(
+          vertices: Data(bytes: vertices, count: count * MemoryLayout<DisplayVertex>.stride),
+          indices: indices.map { Data(bytes: $0, count: indexCount * MemoryLayout<UInt32>.stride) },
+          maps: target.pointee.maps)
       }
     var target = Target(job: self, width: w, height: h)
     let ok = withUnsafeMutablePointer(to: &target) { target in
       bytes.withUnsafeBytes { raw in
-        script_preview_indexed(
+        script_preview_mapped(
           raw.bindMemory(to: UInt8.self).baseAddress, raw.count, UInt32(w), UInt32(h), target,
           { ptr in
             let job = ptr!.assumingMemoryBound(to: Target.self).pointee.job
@@ -87,7 +96,13 @@ final class Render: @unchecked Sendable {
             t.pointee.picture = Picture(
               name: String(cString: name!), details: String(cString: details!), image: image,
               mesh: t.pointee.mesh)
-          }, interactive ? receive : nil)
+          }, interactive ? receive : nil,
+          { ptr, uv, count, tiles, side, layers in
+            guard let uv, let tiles else { return }
+            ptr?.assumingMemoryBound(to: Target.self).pointee.maps = OrbitMaps(
+              uv: Data(bytes: uv, count: count * MemoryLayout<SIMD2<Float>>.stride),
+              pixels: Data(bytes: tiles, count: side * side * layers * 4), side: side, count: layers)
+          })
       }
     }
     return ok ? target.picture : nil

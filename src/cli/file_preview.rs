@@ -8,9 +8,10 @@ use modeling::output::{self, DisplayVertex};
 
 type Triangles = extern "C" fn(*mut c_void, *const DisplayVertex, usize);
 type Indexed = extern "C" fn(*mut c_void, *const DisplayVertex, usize, *const u32, usize);
+type Maps = extern "C" fn(*mut c_void, *const f32, usize, *const u8, usize, usize);
 enum Model {
     Flat(Triangles),
-    Indexed(Indexed),
+    Indexed(Indexed, Option<Maps>),
 }
 
 /// # Safety
@@ -62,7 +63,35 @@ pub unsafe extern "C" fn script_preview_indexed(
             context,
             stopped,
             frame,
-            model.map(Model::Indexed),
+            model.map(|send| Model::Indexed(send, None)),
+        )
+    }
+}
+
+/// Like the indexed API, with optional parallel UV coordinates and RGBA tiles.
+/// # Safety
+/// All buffers are borrowed for the synchronous callbacks only.
+#[no_mangle]
+pub unsafe extern "C" fn script_preview_mapped(
+    data: *const u8,
+    len: usize,
+    width: u32,
+    height: u32,
+    context: *mut c_void,
+    stopped: extern "C" fn(*mut c_void) -> bool,
+    frame: extern "C" fn(*mut c_void, *const u8, *const c_char, *const c_char),
+    model: Option<Indexed>,
+    maps: Option<Maps>,
+) -> bool {
+    unsafe {
+        render(
+            data,
+            len,
+            [width, height],
+            context,
+            stopped,
+            frame,
+            model.map(|send| Model::Indexed(send, maps)),
         )
     }
 }
@@ -96,9 +125,20 @@ unsafe fn render(
                     pic
                 })
             }
-            Some(Model::Indexed(send)) => {
-                output::orbit_preview(source, [w, h], cancelled).map(|(pic, mesh)| {
+            Some(Model::Indexed(send, maps)) => output::orbit_preview(source, [w, h], cancelled)
+                .map(|(pic, mesh)| {
                     if !mesh.vertices.is_empty() {
+                        if let Some(send_maps) = maps.filter(|_| !mesh.tiles.is_empty()) {
+                            let side = output::PREVIEW_SIDE;
+                            send_maps(
+                                context,
+                                mesh.uv.as_ptr().cast(),
+                                mesh.uv.len(),
+                                mesh.tiles.as_ptr().cast(),
+                                side,
+                                mesh.tiles.len() / (side * side),
+                            );
+                        }
                         let (indices, count) = mesh
                             .indices
                             .as_ref()
@@ -112,8 +152,7 @@ unsafe fn render(
                         );
                     }
                     pic
-                })
-            }
+                }),
             None => output::snapshot(source, [w, h], 0, cancelled),
         };
         let Ok(pic) = pic else { return false };

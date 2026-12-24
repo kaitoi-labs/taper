@@ -501,7 +501,7 @@ finish glass = surface(7,12,38) on #142B2D
 
 Without a finish rule, GLB and preview use a 35° smoothing threshold on cylinders, revolved bodies, round shells, wire and oval sweeps. Adaptive assembly display follows the tangents of uninterrupted turned rounds and rounded boxes. Polygonal profiles keep their facets. A finish rule always takes precedence. Use `surface(12,50,0)` to show individual triangles with the default material. Normals affect reflections and GLB size. They leave triangle positions, STEP and the print mesh unchanged. Hard edges split display vertices. The CPU preview uses a simple studio light. STEP preserves solid colors. Finishes leave STL and OBJ geometry unchanged.
 
-For a flat panel with softened edges, try `finish steel = surface(90,29,40) |> planes on #C5C7C8`. The normal adjustment keeps broad faces flat beside thin bevels and keeps highlights straight on cylindrical walls of plain turned parts. Optional texture calls generate small repeating maps during GLB export. Plain materials use no image assets. The quick preview omits texture maps.
+For a flat panel with softened edges, try `finish steel = surface(90,29,40) |> planes on #C5C7C8`. The normal adjustment keeps broad faces flat beside thin bevels and keeps highlights straight on cylindrical walls of plain turned parts. Optional texture calls generate small repeating maps during GLB export. Plain materials use no image assets. The quick preview skips these original `texture(...)` maps.
 
 To shape a pouring lip directly in a hollow vessel, use a section that traces the inside and outside wall.
 
@@ -518,6 +518,66 @@ Set the refractive index with `|> ior(1.46)` to adjust reflections on a nonmetal
 Add one optional effect before `on`. For a transparent lens use `finish lens = surface(0,12,38) |> glass(94) on #DBF1FE`. For a translucent overlay use `|> opacity(35)`. Clear lacquer takes `|> coat(75)` and an illuminated indicator takes `|> glow(80)`. Each amount is a whole percentage. Glass requires zero metallic. Use an environment-lit viewer with support for the glTF transmission and clearcoat extensions. The preview approximates the nearest transparent layer over opaque surfaces. It does not simulate refraction through several interfaces.
 
 `style(panel)` keeps case and uses connected 5 × 7 lettering. Without it, the original alphabet folds lowercase to capitals. A `glyph` matches the exact quoted character before folding. Its first profile is the outline and up to two more profiles open holes. Give each point in actual local lengths about the letter center. Repeat the stage for a detached dot. Set the pitch wide enough for your custom shapes.
+
+### Editable material recipes
+
+A finish can select exact paths with `on part grip` or `on part dials.a.grip dials.b.grip`. A part rule wins over color and default rules. A missing path or conflicting part rules fail the build. The following script keeps the wood and stamped metal editable in a single file.
+
+```text
+design FinishSample
+param pitch = 5.68mm
+part cover = box(95mm,35mm,8mm) |> color(#D2D6DC)
+part grip = box(72mm,18mm,12mm) |> round(2mm) |> at(0mm,0mm,8mm)
+finish walnut = surface(1,35,50)
+  |> grain(xy,145mm,54mm) |> dyes(#180F0C,#9F6538)
+  |> wear(48) |> scatter(28) |> seed(17) |> relief(17) |> coat(12) on part grip
+finish pressed = surface(94,23,55)
+  |> stamp(box,pitch,5.26mm) |> relief(65) |> scatter(36) on part cover
+```
+
+Choose one tile per finish. `grain` draws wood, `stamp` makes a pressed pattern and `noise` gives a mottled surface. The first argument selects local `xy`, `xz`, `yz` or `box` projection. The two positive lengths set the repeat width and height. A single plane stretches on perpendicular faces. Box projection picks a plane per triangle and can introduce seams. Check the reverse side after editing.
+
+Optional controls follow the tile. `wear` varies the worn area, `relief` adjusts the normal map and `scatter` varies roughness. Use whole percentages from 0 to 100. Defaults are 0, 45 and 30 respectively. Use `seed` from 0 to 65535 for reproducible variation. Two `dyes` replace the base color and cannot be combined with a gradient. Keep to 16 distinct recipes per design.
+
+The engine bakes color, normal and metallic-roughness maps into GLB without external files. Quick and desktop previews use smaller tiles with simplified lighting. The Windows preview shows the color layer. Recipes leave the solid and print geometry unchanged. For external images, custom code or higher-resolution decals use the [optional material helper](../.agents/skills/model-solids/references/materials.md) on the exported GLB.
+
+### Write a procedural material
+
+A named `material` block lets several channels share the same calculation. This cup develops a rough, green oxide layer wherever the mask rises. Change `scale` to adjust the patch size without changing the part.
+
+```text
+design Vessel
+param scale = 12mm
+part cup = cylinder(80mm,94mm) |> hollow(8mm,8mm)
+material patina {
+  size = mm(scale)
+  variation = noise3(x / size, y / size, z / size)
+  oxide = smoothstep(0.45, 0.66, variation + 0.12 * cavity - 0.1 * ridge)
+  color = mix(#C87B45, #3E907E, oxide)
+  metallic = 0.9 * (1 - oxide)
+  roughness = mix(0.28, 0.82, oxide)
+  height = 0.12 * oxide
+}
+finish metal = surface(90,28,48) |> material(patina,object) |> seed(7) |> relief(25) on part cup
+```
+
+Declare each field once, before using it. Use one assignment per line. Apply a declared material in a `finish` using the usual part, color or default selectors. Set the repeat or choose local 3D coordinates.
+
+- `material(name,xy,40mm,12mm)` uses a 256 × 256 tile. `u` and `v` go from 0 to 1 along the first and negative second local axes. Other projections are `xz`, `yz` and `box`. For seamless repeats, make opposite edges agree. Try `height = wave(12*v + 0.12*noise(3))` with `roughness = 0.24 + height * 0.4`.
+- `material(name,object)` evaluates the original local position `x y z` in millimeters and the interpolated local normal `nx ny nz`. `ridge` and `cavity` approximate convex and concave bends from adjacent triangles. These depend on tessellation and can spread across long faces. Treat them as visual masks. They do not measure visibility, depth or wear. The pattern moves with the part. Each distinct shape and recipe needs a packed map, 512 × 512 in GLB and 256 × 256 in quick previews. Tiny islands and fine lettering may lose detail. An additional export atlas stays on the second UV set.
+
+| Assignment | Value |
+| --- | --- |
+| `color` | sRGB hex or `rgb(r,g,b)` with channels from 0 to 1. Replaces the tint. Use a separate finish for a gradient. |
+| `metallic`, `roughness` | Independent numbers from 0 to 1. Omitted channels inherit the percentages in `surface`. Glass cannot use a metallic map. |
+| `height` | Relative relief from 0 to 1. Generates a tangent-space normal map. Scale it with `relief(0..100)`. It does not displace the solid. |
+| `emission` | RGB emission, black for unlit areas. Choose this or uniform `glow`. |
+
+Use `+ - * /` and parentheses on numbers. `mm(scale)` reads a length parameter in millimeters. Use `abs`, `sqrt`, `floor`, `fract`, `clamp`, `sin`, `cos`, `atan2(y,x)`, `min(a,b)` and `max(a,b)`. Angles are radians. `wave(t)` is one cosine cycle from 0 to 1 and back per turn. `step(edge,t)` rises at the threshold. `remap(lo,hi,t)` returns a clamped linear ramp and `smoothstep(lo,hi,t)` eases it. `mix(a,b,t)` interpolates two numbers or two sRGB colors, clamping the weight. Numeric intermediates saturate at ±1,000,000. Division by zero, an empty ramp and the square root of a negative value return zero. Output channels are clamped to 0..1.
+
+`noise(n)`, `cells(n)` and `edge(n)` sample smooth noise, distance to a cell center and the gap between the nearest two distances. The gap approaches zero at a cell border. Use a whole literal period from 1 to 128. Supply coordinates explicitly to warp a pattern, as in `noise(u+0.04*noise(5),v,24)`. In object mode use explicit coordinates or `noise3(a,b,c)`, which samples a 3D lattice at unit spacing. Set `seed` on the finish. Write wear, dyes and scatter as expressions inside the block.
+
+Materials have no loops, file access or host callbacks. Each takes up to 32 assignments, 96 compiled operations and 20 nesting levels. A color mix uses three scalar operations. Stay within 16 definitions and 16 distinct maps per build. Only authored channels need images. The GLB carries all of them. The interactive desktop viewers approximate the result with color and, on Mac, roughness. Check lighting in a GLB viewer. The helper remains useful for external images, custom code and higher-resolution graphics.
 
 ### Sections along a path and through levels
 
@@ -650,6 +710,27 @@ const build = await createEngine(await readFile('target/wasm32-unknown-unknown/r
 const part = build('design Plate\npart body = box(64mm,40mm,6mm) |> round(1mm)\n')
 await writeFile('plate.glb', part.glb)
 ```
+
+### Display meshes and Three.js
+
+Use `build.display(source, { chord: 100 })` when a viewer needs a GLB. It runs the same evaluator and mesh sampler as a delivery, skipping STEP, STL and still generation. `build.geometry(source, options)` returns a glTF `document` and one transferable `buffer` instead of assembling the GLB container. Both accept `chord` in micrometres, `layout` and optional `atlas`. Both work on `build.session()` for successive changes. Use a full build to check manufacturing outputs.
+
+Call `build.edit(source, ['knob=20mm'])` to get revised script text. Build that text before accepting a change. The browser loader does this in a module worker per model. Install Three.js r178 or later as an optional peer. In a source checkout, place the compiled module beside the bindings as `engine.wasm` and serve the modules over HTTP with Three.js and its addons resolvable. The npm package provides these bindings at the `./three` subpath and includes the module.
+
+```js
+import { ModelLoader } from './bindings/three.mjs'
+
+const loader = new ModelLoader()
+const instrument = await loader.parseAsync(source) // text of the synth example
+scene.add(instrument)
+await instrument.setParameters({ knob: '20mm', slider: '12mm' })
+const edited = instrument.source
+// When the view closes
+scene.remove(instrument)
+instrument.dispose()
+```
+
+Use `loader.loadAsync(url)` to fetch a script. The returned group stays in the scene while edits run in order. A failed edit retains the last valid source and meshes. Resolve `instrument.getPart('chassis')` again after an edit because child meshes and materials are replaced. Use the full part path for instances. For a slider, coalesce frequent input events. Set `loader.options.direct = true` before loading to share vertex and index arrays in one buffer. GLB is the default. Benchmark on your designs before switching. Embedded images still require decoding.
 
 ### Preview a script
 

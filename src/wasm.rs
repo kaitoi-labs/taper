@@ -10,12 +10,14 @@ thread_local! {
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<output::Files> = const { RefCell::new(output::Files::new()) };
 }
-const KEYS: [&str; 5] = [
+const KEYS: [&str; 7] = [
     "message",
     "view.glb",
     "solid.step",
     "print.stl",
     "preview.ppm",
+    "scene.json",
+    "mesh.bin",
 ];
 
 #[no_mangle]
@@ -38,11 +40,16 @@ fn reserve(size: u32, limit: u32) -> *mut u8 {
         v.as_mut_ptr()
     })
 }
+enum Output {
+    Delivery(u32),
+    Display,
+    Streams,
+}
 fn build(
     source: &[u8],
     chord: u32,
     layout: u32,
-    view: u32,
+    output: Output,
     atlas: Option<u32>,
     cache: Option<&mut output::MeshCache>,
 ) -> Result<output::Files> {
@@ -64,7 +71,7 @@ fn build(
         4 => Layout::Lightweight,
         _ => return Err("unknown mesh layout".into()),
     };
-    if view > 5 {
+    if matches!(output, Output::Delivery(v) if v > 5) {
         return Err("unknown preview direction".into());
     }
     let scene = revision::resolve(std::str::from_utf8(source).map_err(|_| "expected UTF-8")?)?;
@@ -87,7 +94,17 @@ fn build(
     if let Some(side) = atlas {
         target = target.with_atlas(side as usize)?
     }
-    let mut files = output::guest(target, q, mode, view, step_layout)?;
+    let mut files = match output {
+        Output::Delivery(camera) => output::guest(target, q, mode, camera, step_layout)?,
+        Output::Streams => {
+            let (json, bin) = output::streams(target, q, mode)?;
+            output::Files::from([(KEYS[5], json), (KEYS[6], bin)])
+        }
+        Output::Display => {
+            let glb = output::encode_mesh(target, output::MeshFile::Glb, q, mode)?;
+            output::Files::from([(KEYS[1], glb)])
+        }
+    };
     files.insert(
         KEYS[0],
         format!("{} parts, {} µm chord target", scene.parts().len(), microns).into_bytes(),
@@ -96,12 +113,21 @@ fn build(
 }
 #[no_mangle]
 pub extern "C" fn run(chord_um: u32, layout: u32, view: u32) -> u32 {
-    execute(|s| build(s, chord_um, layout, view, None, None))
+    execute(|s| build(s, chord_um, layout, Output::Delivery(view), None, None))
 }
 
 #[no_mangle]
 pub extern "C" fn run_atlas(chord_um: u32, layout: u32, view: u32, size: u32) -> u32 {
-    execute(|s| build(s, chord_um, layout, view, Some(size), None))
+    execute(|s| {
+        build(
+            s,
+            chord_um,
+            layout,
+            Output::Delivery(view),
+            Some(size),
+            None,
+        )
+    })
 }
 
 /// One instance per editing session. Zero disables UV packing.
@@ -113,7 +139,28 @@ pub extern "C" fn run_cached(chord_um: u32, layout: u32, view: u32, size: u32) -
                 s,
                 chord_um,
                 layout,
-                view,
+                Output::Delivery(view),
+                (size != 0).then_some(size),
+                Some(cache),
+            )
+        })
+    })
+}
+
+/// Only the display mesh. Isolated calls discard the instance after reading it.
+#[no_mangle]
+pub extern "C" fn display(chord_um: u32, layout: u32, size: u32, direct: u32) -> u32 {
+    execute(|s| {
+        MESHES.with_borrow_mut(|cache| {
+            build(
+                s,
+                chord_um,
+                layout,
+                if direct == 0 {
+                    Output::Display
+                } else {
+                    Output::Streams
+                },
                 (size != 0).then_some(size),
                 Some(cache),
             )
@@ -174,6 +221,15 @@ pub extern "C" fn analyze(mode: u32) -> u32 {
                 }
                 _ => return Err(format!("invalid or duplicate {flag} {key}")),
             }
+        }
+        // Use the native statement editor for parameter changes in a live viewer.
+        // The subsequent display call resolves the edited source exactly once.
+        if mode == 2 && against.is_empty() && rules.is_empty() {
+            let edited = language::edited(source, &settings)?;
+            return Ok(output::Files::from([(
+                KEYS[0],
+                serde_json::json!(edited).to_string().into_bytes(),
+            )]));
         }
         let doc = Document::open(source)?;
         let proposal = (!settings.is_empty())

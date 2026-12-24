@@ -2,7 +2,7 @@
 import { cp, lstat, readFile, readdir, mkdir, rename, unlink, writeFile } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { join, parse, resolve } from 'node:path'
+import { join, parse, resolve, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { createEngine } from './index.mjs'
 const root = fileURLToPath(new URL('.', import.meta.url))
@@ -53,7 +53,8 @@ async function installSkills(target) {
   }
   for (const { from, to, directory } of pending) {
     await mkdir(directory, { recursive: true })
-    await cp(from, to, { recursive: true, force: false, errorOnExist: true })
+    await cp(from, to, { recursive: true, force: false, errorOnExist: true,
+      filter: path => parse(path).base !== '__pycache__' })
   }
   for (const { file, bytes, installed, conflict } of updates) {
     if (installed === undefined) {
@@ -75,12 +76,18 @@ async function installSkills(target) {
 
 // Only replace byte-for-byte known versions. Preserve local instructions.
 const previousFiles = new Map([
+  [join('scripts', 'replay_views.py'), ['55b374216873537bf19de7d4e6da80b4e2b5d17da0e30b5eafdefca0ea7105e5']],
+  [join('scripts', 'replay_film.py'), ['94c8522ff9830d166cebaf5d605c86d6adf7a00e59d5e9efd6f7da516a8566ab']],
+  [join('references', 'replay.md'), ['833048521da1514359e13663bf25df10a56d32a85b8ecdd614aa79903311f00d']],
+  [join('references', 'materials.md'), ['7bd82a5eb97e2866e127ff6b1c8955ec3d03778def463437702f43a0a3c153b8']],
   [join('tools', 'check_fit.py'), ['7a17cadadefe70cd912cc88a84d0762f22f91482d9eef24d3c8bbd92b40ef9d2']],
   [join('references', 'photo-fit.md'), [
     '986a162e0c63b533bc0c10d264ea614303426e827f43a55445fe58bbbcc35057',
     'bfb6f6a4a7b6fdfe4a3fe30865360d37d66a8a20aff8c736bec020740f072d12']],
   [join('scripts', 'render_glb.py'), ['c4dfeda3b41650ece18a6c6ba57889abc16a1f19c4205f0fa273b9624e1643f7']],
-  [join('scripts', 'replay.py'), ['73d1195b519e50cc4802ef6174e15f2efdf43c1baa8b624abc93881a3d11d8a6']],
+  [join('scripts', 'replay.py'), [
+    '5ea91c215f4ae37c6c5700b995624efc8a35216924c5b3a4e9273ff651764623',
+    '73d1195b519e50cc4802ef6174e15f2efdf43c1baa8b624abc93881a3d11d8a6']],
   [join('scripts', 'visibility.py'), ['8919ee97ba668154ebf82b79d5f6353e23564f632267bdcf05b68e680babfc63']],
   [join('scripts', 'assembly.py'), ['031f41c620b9cd4810bd4e0fb11f3dd07f3bfd439cf3c9f0173338c21475c5c1']],
   [join('references', 'preview.md'), [
@@ -92,13 +99,15 @@ const previousFiles = new Map([
     '97ec3d241197962ed1c43e7725f95202c65d7c1fb98c3d1bc385632fa4af7475',
     'b3d292df462473dc536f8ef3670e4a22ec3e434c3ff0d96f605fc5e1ad0f8652']],
   [join('references', 'shapes.md'), [
+    '2d94fa8d6a6f7b81082441fc10ced949d9c66bea085a16552230a613471891a7',
     'c24498cf792f378b3fdb19efaae81e108bacc7a04938ca747ba78f831d5c738c',
     '15bb7152d5ca9110242bf9ca5b64bd09cf1d9b44f5054a70d2688fcd3889c44e',
     'd5b4673e530bafd3b3468157eb8411e7972c950ff9129ba93bae9524c409bd1b']],
   [join('scripts', 'report.mjs'), ['adc8c468d7b988cc23c695cd5c4fe5cafc4c215db274c3f855b28481a55db37e', '27c7caea115408d134aea65444c4a52e243045db55b61582d3cdbabb889834a8']],
   [join('scripts', 'depth.py'), ['da0fd3fc6c449980effd0fe8b3bae01da0c6c3018c8a9b2b4b6909752870f7d9']],
-  ['USAGE.md', ['9edfe281df199f9f4a304d526bcc7d40e80805668f36cb0679ff480bbf1769ab', 'e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
+  ['USAGE.md', ['4af8ae64db64d95631d7035847337e793ea1370dcd3b45babdd69f3b70d5f883', '9edfe281df199f9f4a304d526bcc7d40e80805668f36cb0679ff480bbf1769ab', 'e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
   ['SKILL.md', [
+    '35676a4349b89e499ba9737035472cc72911778d477d3693a070214d9c5fabf7',
     'acdaf4ffaff92a7814877ae24fc87153861d80b92e81dc78c0d627391e076034',
     'b4beeb0a07019d650b4c7dfea06b45f5c95f7b7a4351791ecc7b044c60b987fe',
     'e40ae4defb0f99fa3f25b3a329ac8e0352bba847863c234e271d7df47fed57fa',
@@ -113,7 +122,9 @@ const previousFiles = new Map([
 async function checkInstalled(from, to, existing, updates) {
   const conflict = new Error('Move the existing skill aside before installing: ' + to)
   if (!existing.isDirectory()) throw conflict
-  const files = new Set(await readdir(from, { recursive: true }))
+  // Blender may have imported helpers from the bundle on a previous render.
+  const files = new Set((await readdir(from, { recursive: true }))
+    .filter(file => !file.split(sep).includes('__pycache__')))
   for (const file of files) {
     const a = join(from, file), b = join(to, file)
     const local = await lstat(b).catch(error => {
@@ -122,6 +133,7 @@ async function checkInstalled(from, to, existing, updates) {
       if ([join('scripts', 'contours.py'), join('scripts', 'finishes.py'), join('scripts', 'quality.py'),
         join('references', 'materials.md'), join('references', 'quality.md'),
         join('scripts', 'replay.py'), join('scripts', 'replay_film.py'), join('scripts', 'replay_views.py'),
+        join('scripts', 'replay_cache.py'), join('scripts', 'replay_glb.py'), join('scripts', 'replay_recipe.py'),
         join('scripts', 'replay_step.py'), join('scripts', 'swatch.py'),
         join('references', 'replay.md'), join('scripts', 'report.mjs'), join('scripts', 'recover.py'), join('scripts', 'trace_mark.py'),
         join('references', 'photo-fit.md'), join('examples', 'parting.' + id),
@@ -192,6 +204,10 @@ try {
     const { viewStep } = await import('./view.mjs')
     await viewStep(arg, dest, id[0].toUpperCase() + id.slice(1) + ' ' + version)
     console.log(resolve(dest))
+  } else if (cmd === '_replay_display' && arg && dest && args.length === 3) {
+    const source = new TextDecoder('utf-8', {fatal:true}).decode(await readFile(arg))
+    const engine = await createEngine()
+    await writeFile(dest, engine.display(source).glb, { flag: 'wx' })
   } else if (cmd === 'deliver' && arg && dest && args.length <= 7) {
     const source = new TextDecoder('utf-8', {fatal: true}).decode(await readFile(arg))
     const build = await createEngine()

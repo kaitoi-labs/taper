@@ -1,6 +1,46 @@
 # Write a material for one object
 
-Start with the native finish. Look for a repeat, direction, wear boundary or change in reflection that identifies the surface. Estimate spacing from several repeats across a known dimension. Separate pigment from highlights and shadows. Use geometry for holes, silhouette changes and working grooves. If a [preset](quality.md#optional-surface-maps) fits, use it. Otherwise write a small Python file beside the design. Keep the pattern and its parameters in that file. Leave the installed helper alone.
+Start with the native finish. Look for a repeat, direction, wear boundary or change in reflection that identifies the surface. Estimate spacing from several repeats across a known dimension. Separate pigment from highlights and shadows. Use geometry for holes, silhouette changes and working grooves. If a [preset](quality.md#optional-surface-maps) fits, use it. Prefer a native block when the CLI supports it. For custom code, external graphics or finer baking, write a small Python file beside the design. Keep the pattern and its parameters in that file. Leave the installed helper alone.
+
+## Author fields in the design
+
+Check the active CLI's full `spec` for `material(name,object)`. Older versions may only support uniform finishes or the exported GLB helper. Start with the fewest fields justified by the reference. Use one mask to connect effects that have the same cause. For example, oxidation reduces exposed metal while increasing roughness.
+
+```text
+design Vessel
+param scale = 12mm
+part cup = cylinder(80mm,94mm) |> hollow(8mm,8mm)
+material patina {
+  size = mm(scale)
+  variation = noise3(x / size, y / size, z / size)
+  oxide = smoothstep(0.45, 0.66, variation + 0.12 * cavity - 0.1 * ridge)
+  color = mix(#C87B45, #3E907E, oxide)
+  metallic = 0.9 * (1 - oxide)
+  roughness = mix(0.28, 0.82, oxide)
+  height = 0.12 * oxide
+}
+finish metal = surface(90,28,48) |> material(patina,object) |> seed(7) |> relief(25) on part cup
+```
+
+Declare each field once, before using it. Use one assignment per line. Apply a declared material in a `finish` using the usual part, color or default selectors. Set the repeat or choose local 3D coordinates.
+
+- `material(name,xy,40mm,12mm)` uses a 256 × 256 tile. `u` and `v` go from 0 to 1 along the first and negative second local axes. Other projections are `xz`, `yz` and `box`. For seamless repeats, make opposite edges agree. Try `height = wave(12*v + 0.12*noise(3))` with `roughness = 0.24 + height * 0.4`.
+- `material(name,object)` evaluates the original local position `x y z` in millimeters and the interpolated local normal `nx ny nz`. `ridge` and `cavity` approximate convex and concave bends from adjacent triangles. These depend on tessellation and can spread across long faces. Treat them as visual masks. They do not measure visibility, depth or wear. The pattern moves with the part. Each distinct shape and recipe needs a packed map, 512 × 512 in GLB and 256 × 256 in quick previews. Tiny islands and fine lettering may lose detail. An additional export atlas stays on the second UV set.
+
+| Assignment | Value |
+| --- | --- |
+| `color` | sRGB hex or `rgb(r,g,b)` with channels from 0 to 1. Replaces the tint. Use a separate finish for a gradient. |
+| `metallic`, `roughness` | Independent numbers from 0 to 1. Omitted channels inherit the percentages in `surface`. Glass cannot use a metallic map. |
+| `height` | Relative relief from 0 to 1. Generates a tangent-space normal map. Scale it with `relief(0..100)`. It does not displace the solid. |
+| `emission` | RGB emission, black for unlit areas. Choose this or uniform `glow`. |
+
+Use `+ - * /` and parentheses on numbers. `mm(scale)` reads a length parameter in millimeters. Use `abs`, `sqrt`, `floor`, `fract`, `clamp`, `sin`, `cos`, `atan2(y,x)`, `min(a,b)` and `max(a,b)`. Angles are radians. `wave(t)` is one cosine cycle from 0 to 1 and back per turn. `step(edge,t)` rises at the threshold. `remap(lo,hi,t)` returns a clamped linear ramp and `smoothstep(lo,hi,t)` eases it. `mix(a,b,t)` interpolates two numbers or two sRGB colors, clamping the weight. Numeric intermediates saturate at ±1,000,000. Division by zero, an empty ramp and the square root of a negative value return zero. Output channels are clamped to 0..1.
+
+`noise(n)`, `cells(n)` and `edge(n)` sample smooth noise, distance to a cell center and the gap between the nearest two distances. The gap approaches zero at a cell border. Use a whole literal period from 1 to 128. Supply coordinates explicitly to warp a pattern, as in `noise(u+0.04*noise(5),v,24)`. In object mode use explicit coordinates or `noise3(a,b,c)`, which samples a 3D lattice at unit spacing. Set `seed` on the finish. Write wear, dyes and scatter as expressions inside the block.
+
+Materials have no loops, file access or host callbacks. Each takes up to 32 assignments, 96 compiled operations and 20 nesting levels. A color mix uses three scalar operations. Stay within 16 definitions and 16 distinct maps per build. Only authored channels need images. The GLB carries all of them. The interactive desktop viewers approximate the result with color and, on Mac, roughness. Check lighting in a GLB viewer. The helper remains useful for external images, custom code and higher-resolution graphics.
+
+Keep a plain preview for comparison. Inspect the cap, the seam and the reverse under a second light. Look for stretching, bleeding in small UV islands and vertex-driven streaks on broad panels. Keep the untextured version when the finish loses detail. Use the optional helper below only where the native block falls short. Never bake photographed lighting into the color.
 
 ## Build a second GLB
 

@@ -397,9 +397,13 @@ taper replay synth.taper --output build.mp4
 
 This creates a silent `build.mp4`, a narration draft in `build.voiceover.txt` and timing cues in `build.voiceover.srt`. Add `--quality high` for Blender camera motion and a Cycles still. In this mode, the optional Open CASCADE viewer can capture the STEP file with its CAD edges. You can also supply a matching image with `--cad`.
 
+For a quick visual check, replace `--output build.mp4` with `--proof auto --output review.jpg` to make a JPEG contact sheet. Use `--recipe` to repeat a cut. High quality also supports a finished GLB with embedded textures, a thin glass option for clear covers and a local cache for reusing rendered views. See the [recipe and materials guide](.agents/skills/model-solids/references/replay.md#check-the-look-before-encoding).
+
 ## Portable build
 
 The [Rust library](src/lib.rs), CLI and [WebAssembly module](docs/guide.md#portable-build) share one evaluator. Use the [JavaScript binding](bindings/index.mjs) in Node or a browser. The language and APIs are evolving.
+
+[Load and edit a model in Three.js](docs/guide.md#display-meshes-and-threejs) with a display-only build, or [keep editable wood and metal finishes in the script](docs/guide.md#editable-material-recipes).
 
 [Source map](src/README.md) · [Modeling guide](docs/guide.md) · [Runnable examples](examples)
 

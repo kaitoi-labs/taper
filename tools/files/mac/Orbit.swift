@@ -4,6 +4,8 @@ import simd
 /// Redraw only when the camera or viewport changes. No file access on drag.
 final class Orbit: MTKView {
   private var upload: MTLBuffer?
+  private var coordinates: MTLBuffer?
+  private var textures: MTLTexture?
   private var indexBuffer: MTLBuffer?
   private var queue: MTLCommandQueue?
   private var pipeline: MTLRenderPipelineState?
@@ -19,6 +21,8 @@ final class Orbit: MTKView {
   func show(_ model: OrbitMesh?) -> Bool {
     upload = nil
     indexBuffer = nil
+    coordinates = nil
+    textures = nil
     guard let model, !model.vertices.isEmpty, let device else { return false }
     let mesh = model.vertices
     if pipeline == nil {
@@ -56,6 +60,27 @@ final class Orbit: MTKView {
       guard let buffer = buffer(indices) else { return false }
       indexBuffer = buffer
     }
+    // Keep a valid single-layer binding for plain designs. The shader skips it.
+    let side = model.maps?.side ?? 1
+    let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .rgba8Unorm, width: side, height: side, mipmapped: false)
+    descriptor.textureType = .type2DArray
+    descriptor.arrayLength = model.maps?.count ?? 1
+    guard let array = device.makeTexture(descriptor: descriptor) else { return false }
+    if let maps = model.maps {
+      guard let uv = buffer(maps.uv) else { return false }
+      coordinates = uv
+      maps.pixels.withUnsafeBytes { pixels in
+        guard let base = pixels.baseAddress else { return }
+        let stride = side * side * 4
+        for layer in 0..<maps.count {
+          array.replace(
+            region: MTLRegionMake2D(0, 0, side, side), mipmapLevel: 0, slice: layer,
+            withBytes: base.advanced(by: layer * stride), bytesPerRow: side * 4, bytesPerImage: stride)
+        }
+      }
+    }
+    textures = array
     upload = buffer(mesh)
     // A rotation preserves distance to the pivot. Fit the farthest vertex
     // once so the whole model can turn without changing camera scale.
@@ -143,6 +168,8 @@ final class Orbit: MTKView {
     encoder.setRenderPipelineState(pipeline)
     encoder.setDepthStencilState(depth)
     encoder.setVertexBuffer(upload, offset: 0, index: 0)
+    encoder.setVertexBuffer(coordinates ?? upload, offset: 0, index: 3)
+    encoder.setFragmentTexture(textures, index: 0)
     encoder.setVertexBytes(&camera, length: MemoryLayout.size(ofValue: camera), index: 1)
     encoder.setVertexBytes(&rotation, length: MemoryLayout.size(ofValue: rotation), index: 2)
     if let indexBuffer {
@@ -163,17 +190,25 @@ final class Orbit: MTKView {
     #include <metal_stdlib>
     using namespace metal;
     struct Corner { packed_float3 p, n; uchar4 color, surface; };
-    struct Pixel { float4 p [[position]]; float3 n; float4 color; float2 finish; };
+    struct Pixel { float4 p [[position]]; float3 n; float4 color; float2 finish, uv; uint layer [[flat]]; };
     vertex Pixel orbit(uint i [[vertex_id]], device const Corner *mesh [[buffer(0)]],
-                       constant float4 &camera [[buffer(1)]], constant float3x3 &R [[buffer(2)]]) {
+                       constant float4 &camera [[buffer(1)]], constant float3x3 &R [[buffer(2)]],
+                       device const float2 *uv [[buffer(3)]]) {
       Corner v = mesh[i];
       float3 p = R * float3(v.p);
       return {float4(p.xy*camera.xy + camera.zw, 0.5 - 0.02*p.z, 1), R * float3(v.n),
-              float4(v.color)/255., float2(v.surface.xy)/100.};
+              float4(v.color)/255., float2(v.surface.xy)/100.,
+              v.surface.z ? uv[i] : float2(0), uint(v.surface.z)};
     }
-    fragment float4 finish(Pixel v [[stage_in]]) {
+    fragment float4 finish(Pixel v [[stage_in]], texture2d_array<float> tiles [[texture(0)]]) {
       float3 n = normalize(v.n);
       float m = v.finish.x, r = v.finish.y;
+      if (v.layer) {
+        constexpr sampler repeatTile(address::repeat, filter::linear);
+        float4 texel = tiles.sample(repeatTile, v.uv, v.layer - 1);
+        v.color.rgb *= texel.rgb;
+        r = min(1., 2.*r) * texel.a;
+      }
       float fill = 0.54 + 0.51 * saturate(dot(n,float3(-0.44,0.68,0.58)));
       float shine = (1.-0.76*r)*pow(saturate(dot(n,float3(-0.25,0.38,0.89056))),5.+80.*(1.-r)*(1.-r));
       float t = (2.*n.x*n.z-0.62)/(0.12+0.48*r);

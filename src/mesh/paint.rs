@@ -80,12 +80,27 @@ impl Ramp {
     }
 }
 pub(crate) fn srgb(rgb: Point) -> Color {
-    rgb.map(|x| {
+    fn encode(x: f64) -> u8 {
         let s = if x <= 0.0031308 {
             12.92 * x
         } else {
             1.055 * x.powf(1. / 2.4) - 0.055
         };
         (s * 255.).round() as u8
+    }
+
+    // Rounded sRGB is monotone. Reuse a byte only when both ends of
+    // the interval agree. Keep the original calculation at transitions.
+    const N: usize = 4096;
+    static BYTES: std::sync::LazyLock<[u8; N + 1]> =
+        std::sync::LazyLock::new(|| std::array::from_fn(|i| encode(i as f64 / N as f64)));
+    let bytes = &*BYTES;
+    rgb.map(|x| {
+        let i = ((x * N as f64) as usize).min(N - 1);
+        if bytes[i] == bytes[i + 1] {
+            bytes[i]
+        } else {
+            encode(x)
+        }
     })
 }

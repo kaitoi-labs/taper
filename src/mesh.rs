@@ -1,4 +1,5 @@
 //! Indexed approximation in part-local millimetres. CAD never reads this module.
+pub(crate) mod finish;
 pub(crate) mod paint;
 pub(crate) mod quad;
 mod quality;

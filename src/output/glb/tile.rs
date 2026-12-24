@@ -34,6 +34,7 @@ pub(super) fn png(pattern: Pattern) -> Vec<u8> {
         let line = 225 + noise(26);
         for x in 0..N {
             z.push(match pattern {
+                Pattern::Procedural(_) => unreachable!(),
                 Pattern::Brush => line + noise(5),
                 Pattern::Grain => 212 + noise(44),
                 Pattern::Weave => {
@@ -57,4 +58,76 @@ pub(super) fn png(pattern: Pattern) -> Vec<u8> {
     chunk(&mut out, b"IDAT", &z);
     chunk(&mut out, b"IEND", &[]);
     out
+}
+
+/// RGB8 maps use stored deflate blocks, like the historical monochrome tile.
+/// Bound memory by baking a fixed resolution once for all uses of a recipe.
+pub(super) enum Channel {
+    Color,
+    Normal,
+    Surface,
+    Emission,
+}
+// This ordering drives both the texture indices and the image payloads.
+pub(super) fn channels(
+    program: Option<&crate::design::Program>,
+) -> impl Iterator<Item = Channel> + '_ {
+    use Channel::*;
+    [Color, Normal, Surface, Emission]
+        .into_iter()
+        .filter(move |channel| match program {
+            None => !matches!(channel, Emission),
+            Some(p) => match channel {
+                Color => p.color.is_some(),
+                Normal => p.height.is_some(),
+                Surface => p.metallic.is_some() || p.roughness.is_some(),
+                Emission => p.emission.is_some(),
+            },
+        })
+}
+pub(super) fn maps(
+    tile: &crate::mesh::finish::Tile,
+    program: Option<&crate::design::Program>,
+) -> Vec<Vec<u8>> {
+    channels(program)
+        .map(|channel| {
+            let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+            let mut header = Vec::new();
+            header.extend((tile.width as u32).to_be_bytes());
+            header.extend((tile.height as u32).to_be_bytes());
+            header.extend([8, 2, 0, 0, 0]);
+            chunk(&mut out, b"IHDR", &header);
+            let mut raw = Vec::with_capacity(tile.height * (tile.width * 3 + 1));
+            for row in tile.pixels.chunks_exact(tile.width) {
+                raw.push(0);
+                for p in row {
+                    raw.extend(match channel {
+                        Channel::Color => p.color,
+                        Channel::Normal => p.normal,
+                        Channel::Surface => [255, p.rough, p.metal],
+                        Channel::Emission => p.emission,
+                    });
+                }
+            }
+            let mut z = vec![0x78, 1];
+            let mut left = raw.len();
+            for block in raw.chunks(65535) {
+                left -= block.len();
+                let n = block.len() as u16;
+                z.push(u8::from(left == 0));
+                z.extend(n.to_le_bytes());
+                z.extend((!n).to_le_bytes());
+                z.extend(block);
+            }
+            let (mut a, mut b) = (1u32, 0u32);
+            for v in raw {
+                a = (a + u32::from(v)) % 65521;
+                b = (b + a) % 65521;
+            }
+            z.extend((b << 16 | a).to_be_bytes());
+            chunk(&mut out, b"IDAT", &z);
+            chunk(&mut out, b"IEND", &[]);
+            out
+        })
+        .collect()
 }

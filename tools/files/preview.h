@@ -23,6 +23,14 @@ bool script_preview_indexed(const uint8_t *source, size_t length, uint32_t width
                             void (*frame)(void *, const uint8_t *, const char *, const char *),
                             void (*model)(void *, const DisplayVertex *, size_t, const uint32_t *indices,
                                           size_t index_count));
+// A mapped preview emits UV pairs and side x side RGBA tiles before model.
+// reserved[0] is the one-based tile number, or zero. Alpha stores roughness.
+bool script_preview_mapped(const uint8_t *source, size_t length, uint32_t width, uint32_t height,
+                           void *context, bool (*stopped)(void *),
+                           void (*frame)(void *, const uint8_t *, const char *, const char *),
+                           void (*model)(void *, const DisplayVertex *, size_t, const uint32_t *, size_t),
+                           void (*maps)(void *, const float *uv, size_t vertices,
+                                        const uint8_t *tiles, size_t side, size_t count));
 #ifdef __cplusplus
 }
 #endif

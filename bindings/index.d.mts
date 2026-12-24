@@ -30,12 +30,25 @@ export interface CheckResult {
   missing: string[]
   unexpected: string[]
 }
-export interface EditSession {
+export type DisplayOptions = Pick<Options, 'chord' | 'layout' | 'atlas'>
+export interface Display {
+  /** Only the display mesh. Does not test CAD or manufacturing delivery. */
+  display(source: string, options?: DisplayOptions): Pick<Delivery, 'message' | 'glb'>
+  /** In-memory glTF descriptors and the single transferable buffer they reference. */
+  geometry(source: string, options?: DisplayOptions): {
+    message: string
+    document: Record<string, unknown>
+    buffer: ArrayBuffer
+  }
+}
+export interface EditSession extends Display {
   (source: string, options?: Options): Delivery
   /** Release the instance and its cached geometry. The next edit starts fresh. */
   clear(): void
 }
-export interface Build {
+export interface Build extends Display {
+  /** Rewrite named settings with the engine's statement editor. Build to validate geometry. */
+  edit(source: string, set: string[]): string
   /** Display only. sizeMm reports sampled world extents, unsuitable for checking fit. */
   preview(source: string, options?: { width?: number, height?: number, view?: Options['view'] }): {
     design: string

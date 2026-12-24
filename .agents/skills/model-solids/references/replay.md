@@ -41,9 +41,56 @@ Keep the original intact. Use the edited script as input, the original as `--bef
 - With `--focus 0.65 0.35`, pin the actual part in the unedited view. Values are fractions across and down the visible model bounds. The fallback animates a typed request and a pointer. Review the pin at full size. For real app footage use `--interaction note.mp4`, a local, silent MP4 or MOV recording of the note, framed for the output. It uses the first six seconds in a 27-second edit, trimming longer clips and holding the final frame of shorter ones. Keep unrelated screen content out of view. Alternatively use `--annotation IMAGE` with an optional `--saved IMAGE`. Focus then refers to the full screenshot.
 - Use `--format landscape` (1920 × 1080), `vertical` (1080 × 1920) or `square` (1080 × 1080). The default is 27 seconds at 24 fps. Use `--duration` for 8–90 whole seconds. Add a photo credit when relevant. Use `--footer TEXT` for a closing link or `--no-brand` to hide the logo.
 
+## Check the look before encoding
+
+Check `replay --help` on the actual CLI. If a flag below is missing, use the installed options and explain what will be omitted. Prefer the bundled command over a wrapper or changes to installed scripts.
+
+1. Request a sheet with `--proof auto -o review.jpg`. Inspect it and share the visual checkpoint. For tight cuts, pass zero-based frames such as `--proof 188,189,190`. Pick up to 40 frames at 24 fps. The sheet uses the movie compositor and writes one JPEG, without a movie, speech files or audio. A proof skips unneeded orbit frames. It still checks each build step.
+2. Look through every window at a representative angle. If a thin, clear cover renders black in Eevee, try `--thin-glass`. It approximates reflection and tinted transparency for high-transmission surfaces. It leaves ordinary opacity, partial transmission below 90%, volume shaders and constant roughness above 0.2 alone. Mapped roughness and normals carry through. Inspect mixed materials carefully. A shader cannot tell how thick an object is. Leave this off for solid, refractive or frosted glass. It never rewrites a supplied GLB.
+3. Compare `--studio` for neutral color, softer shadows and a continuous backdrop on wide studio stills in portrait. Check that light objects retain detail. Both look options affect high quality only. Use a matching `--cycles` for a custom final camera or lighting setup.
+4. Check the first and last poses, part count, caption clearance, code-to-model transitions and STEP view. Correct the recipe, then remove `--proof` and use a fresh MP4 path. Watch the encoded film too.
+
+### Keep finished materials
+
+High quality uses script finishes automatically. For a postprocessed model use `--finished original.glb` from the same starting script and pose. Early build steps use the unmodified geometry. The completed assembly and orbit use the finished GLB, so a cutout underneath a printed mark cannot appear early.
+
+- For a rigid edit, use the original finish and one `--joint` per moving group. The edited pose comes from the script. Mesh and texture bytes carry over.
+- For a change of shape or appearance, finish each pose separately and pass `--finished original.glb --edited-glb edited.glb` with the two scripts. Check the second view before encoding.
+- Use a trusted, static, self-contained GLB up to 256 MiB with the exported hierarchy, part names, transforms and local dimensions. Matching checks catch wrong poses and bounds beyond 0.12 mm. They cannot detect every same-size change. Pin the inputs when handing off a project. Always use the matching final CAD file and render.
+
+### Repeat a cut
+
+Save the shot settings as local JSON. Give the project directory as the positional argument. Replace `EXT` with the actual script extension and choose real group names and line numbers. Paths inside the recipe are relative to the project directory, including when the recipe is stored elsewhere.
+
+```json
+{
+  "version": 1,
+  "source": "tilted.EXT",
+  "before": "lamp.EXT",
+  "edit": "Tilt the shade 30 degrees.",
+  "joint": ["shade"],
+  "finished": "lamp.glb",
+  "photo": "reference.jpg",
+  "story": "story.json",
+  "at": [[23, "Base"], [47, "Arm"], [61, "Shade"]],
+  "quality": "high",
+  "format": "vertical",
+  "studio": true
+}
+```
+
+```sh
+"$engine" replay project --recipe shots.json --view-cache views --proof auto -o review.jpg
+"$engine" replay project --recipe shots.json --view-cache views --jobs 3 -o film.mp4
+```
+
+Only `version` and `source` are required. Other optional keys are `title`, `prompt`, `credit`, `footer`, `no_brand`, `thin_glass`, `duration`, `camera`, `focus`, `captions`, `annotation`, `saved`, `cad`, `cycles` and `edited_glb`. For exact input checks, add a `sha256` object mapping each chosen file key to its lowercase SHA-256 hex digest. Include the source, original, finishes and supplied stills. Explicit flags override unpinned settings. A changed or overridden pinned input stops the run. Keep commands, interaction video, audio, output paths and cache settings out of the recipe.
+
+A private `--view-cache DIR` reuses high-quality Eevee views when only the copy or timing of captions changes. It stores model images under `DIR/replay-v1` with a 512 MiB budget. Keep that folder local and omit it from shared projects. Change the cache directory after a graphics driver or device change. Source checks, automatic CAD and generated Cycles stills run separately. `--jobs 1` is the default. Try 2–4 composition workers when memory permits. This leaves the order and timing of the frames intact.
+
 ## Prepare the spoken script
 
-Each run writes three adjacent files. Use new paths to protect earlier mixes. `lamp.mp4` is silent by default. Paste the words from `lamp.voiceover.txt` into the speech tool. Use `lamp.voiceover.srt` for the cue times when mixing narration and music. The utility does not synthesize sound. Supply a local `--audio` file for a mix, or `--captions FILE.srt` to burn in subtitles. With no custom voice text, those captions also provide the spoken script.
+Each movie writes three adjacent files. Use new paths to protect earlier mixes. `lamp.mp4` is silent by default. Paste the words from `lamp.voiceover.txt` into the speech tool. Use `lamp.voiceover.srt` for the cue times when mixing narration and music. The utility does not synthesize sound. Supply a local `--audio` file for a mix, or `--captions FILE.srt` to burn in subtitles. With no custom voice text, those captions also provide the spoken script.
 
 For a finished video, write a local JSON file and pass `--story lamp.json`. Give the viewer a reason to care about this particular edit. Name a visible part, use a conversational request, and leave room to see the result. Read the copy at speaking pace. Shorten it for faster cuts. Omit stage directions and music cues.
 
@@ -72,7 +119,7 @@ To curate the scrolling excerpts, optionally add `"lines": [[1,2,12],[24,27],[48
 
 ## Local requirements and review
 
-Both CLIs use Node.js 20.11+, Python 3.11+ with Pillow (`"$engine" tools install --vision`) and FFmpeg with libx264 on PATH. The native executable needs the companion skill in its checkout or global .agents skills directory. The npm CLI bundles it. No downloads run during replay.
+Both CLIs use Node.js 20.11+, Python 3.11+ with Pillow (`"$engine" tools install --vision`) and, for movies, FFmpeg with libx264 on PATH. Proofs need FFmpeg only with recorded interaction footage. The native executable needs the companion skill in its checkout or global .agents skills directory. The npm CLI bundles it. No downloads run during replay.
 
 Default `--quality preview` uses static views for checking the cut. For delivery, use `--quality high` with Blender and Eevee available in a background session. It uses the exported materials and the supplied Cycles image or a new Cycles render. Provide a matching `--cad` image, or install the full optional tools with `"$engine" tools install`. Automatic capture opens the STEP in a separate Open CASCADE viewer with shaded faces and face boundaries. It requires a working graphics session on macOS or X11. If unavailable, that shot is omitted. Supply a CAD capture from the same model, pose and angle on other systems. Never substitute a GLB outline or mesh triangulation.
 

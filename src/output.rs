@@ -1,6 +1,7 @@
 //! Delivery adapters. All work is done in memory before publishing one file.
 pub use crate::step::StepLayout;
 mod atlas;
+pub(crate) use atlas::paint::material_maps;
 mod reuse;
 pub use reuse::MeshCache;
 mod obj;
@@ -196,6 +197,7 @@ pub fn snapshot(
 }
 
 pub use crate::preview::{DisplayMesh, DisplayVertex};
+pub const PREVIEW_SIDE: usize = crate::mesh::finish::PREVIEW_SIDE;
 
 /// Also collect an orbitable triangle list in the same pass. If the model
 /// exceeds 500,000 triangles the list is empty and the still remains valid.
@@ -402,6 +404,27 @@ pub(crate) fn assemble(
 }
 
 #[cfg(target_arch = "wasm32")]
+pub(crate) fn streams(
+    mut target: Target<'_>,
+    n: Resolution,
+    layout: Layout,
+) -> Result<(Vec<u8>, Vec<u8>)> {
+    layout.check(false)?;
+    let mut cache = target.cache.take();
+    let mode = layout.sampling();
+    let batch = target.build(n, &[true], mode, cache.as_deref_mut())?;
+    glb::streams(
+        target.scene(),
+        &batch,
+        mode,
+        None,
+        &Producer::default(),
+        target.atlas,
+        cache,
+    )
+}
+
+#[cfg(target_arch = "wasm32")]
 pub(crate) fn guest(
     target: Target<'_>,
     n: Resolution,
@@ -588,6 +611,7 @@ fn sample_batch(
     // Cache only local samples. Panel, wire and fit decisions depend on neighbors.
     if let Some(slot) = reuse {
         next.atlas = slot.atlas.take();
+        next.tiles = std::mem::take(&mut slot.tiles);
         *slot = next;
     }
     if assembly && quality.chord.is_some() {

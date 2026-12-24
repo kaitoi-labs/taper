@@ -1,5 +1,7 @@
 """Offline replay compositor. All positions, cuts and transitions use a fixed frame clock."""
-from collections import Counter
+from collections import Counter, deque
+from concurrent.futures import ThreadPoolExecutor
+from threading import get_ident
 from difflib import SequenceMatcher
 from functools import lru_cache
 import os
@@ -22,8 +24,13 @@ def ease(t):
     return t*t*(3-2*t)
 
 
-@lru_cache(maxsize=80)
 def font(size, kind="regular"):
+    # A FreeType face has mutable layout state. Never share one between workers.
+    return _font(size, kind, get_ident())
+
+
+@lru_cache(maxsize=240)
+def _font(size, kind, thread):
     mono = kind == "mono"
     bold = kind == "bold"
     names = ["Menlo.ttc", "DejaVuSansMono.ttf", "consola.ttf", "LiberationMono-Regular.ttf"] if mono else [
@@ -73,13 +80,21 @@ def picture(path):
         return ImageOps.exif_transpose(src).convert("RGBA")
 
 
-def fit(im, path, rect, trim=False):
+def fit(im, path, rect, trim=False, extend=False):
     x, y, w, h = rect
     art = picture(path)
     if trim:
         art = art.crop(art.getbbox())
     art = ImageOps.contain(art, (int(w), int(h)), Image.Resampling.LANCZOS)
-    im.paste(art, (round(x+(w-art.width)/2), round(y+(h-art.height)/2)), art)
+    left, top = round(x+(w-art.width)/2), round(y+(h-art.height)/2)
+    if extend and top>0 and left<=0:
+        # Carry a wide studio backdrop into portrait without cropping the object.
+        for edge, y0, y1 in ((0,0,top),(art.height-1,top+art.height,im.height)):
+            row = art.crop((0,edge,art.width,edge+1))
+            if y1>y0 and all(hi-lo<=60 for lo,hi in row.getextrema()) and row.getextrema()[3][0]==255:
+                strip = row.resize((32,1)).resize((art.width,y1-y0))
+                im.paste(strip,(left,y0))
+    im.paste(art,(left,top),art)
 
 
 def paragraph(im, message, box, size, color):
@@ -440,6 +455,11 @@ class Film:
         return self.split(self.script(i,phase),right)
 
     def hero_rect(self):
+        if self.stacked and self.cues:
+            # Keep the title, caption and the slight CAD push-in clear of each other.
+            top = max(137, self.h*.105)
+            bottom = round(self.h*.87) - 42 - max(28, self.h*.036)
+            return (self.w*.04, top, self.w*.92, bottom-top)
         return (self.w*.04,self.h*.123,self.w*.92,self.h*.735)
 
     def expand(self,panel,path,t):
@@ -449,8 +469,10 @@ class Film:
         dx,dy = (round((a-b)*(1-t)) for a,b in zip(self.size,self.right))
         small = self.panel_rect()
         target = self.hero_rect()
-        rect = [((x+d)*(1-t)+y*t) for x,y,d in zip(
-            small,target,(self.w-self.right[0],self.h-self.right[1],0,0))]
+        # In a stacked split the model is already at the top. Only the code
+        # panel moves down. Landscape starts to the right of the code panel.
+        offset = self.w-self.right[0]
+        rect = [(x+d)*(1-t)+y*t for x,y,d in zip(small, target, (offset,0,0,0))]
         im = background(self.size).copy()
         self.model(im,path,rect)
         if self.stacked:
@@ -534,6 +556,10 @@ class Film:
             cursor(im,x,y, (t-.2)/.105 if t<.31 else (t-.86)/.11)
         return im
 
+    def edit_path(self,t):
+        elapsed = max(0,round((self.tick(19)-self.tick(16))*t)+self.tick(16)-self.tick(self.turn_start))
+        return self.turn_path(elapsed/(self.frames-1)) if self.a.joint else self.turn_path(0)
+
     def edit(self,t):
         w,h = self.box
         left = Image.new("RGB",self.box,INK)
@@ -555,8 +581,7 @@ class Film:
             code_line(left,abs(n),line,y,min(self.pts,step-3))
             y += step
         old = self.turn_path(1,True)
-        elapsed = max(0,round((self.tick(19)-self.tick(16))*t)+self.tick(16)-self.tick(self.turn_start))
-        new = self.turn_path(elapsed/(self.frames-1)) if self.a.joint else self.turn_path(0)
+        new = self.edit_path(t)
         go = (t-.77)/.23
         if go>0:
             return self.expand(left,new,go)
@@ -594,7 +619,8 @@ class Film:
             art = picture(a.cycles)
             im = Image.new("RGB",self.size,art.getpixel((0,0))[:3])
             z = 1+.045*(1-ease(t))
-            fit(im,a.cycles,((1-z)*self.w/2,(1-z)*self.h/2,self.w*z,self.h*z))
+            fit(im,a.cycles,((1-z)*self.w/2,(1-z)*self.h/2,self.w*z,self.h*z),
+                extend=getattr(a,"studio",False))
         else:
             im = background(self.size).copy()
             x,y,w,h = self.hero_rect()
@@ -625,36 +651,96 @@ class Film:
             yield "note",10,self.annotation
             yield "edit",16,self.edit
         start = 19 if self.prior else 13
-        offset = (self.tick(start)-self.tick(self.turn_start))/(self.frames-1)
-        yield "turn",start,lambda t:self.orbit(offset+(1-offset)*t)
+        yield "turn",start,lambda t:self.orbit(self.turn_phase(t))
         if self.a.cad:
             yield "cad",21+14/24 if self.prior else 18,lambda t:self.finish(t,True)
         end = (23.375 if self.prior else 22) if self.a.cad else (21+14/24 if self.prior else 18)
         yield "finish",end,self.finish
+
+    def turn_phase(self,t):
+        offset = (self.tick(19 if self.prior else 13)-self.tick(self.turn_start))/(self.frames-1)
+        return offset+(1-offset)*t
 
     def cuts(self):
         shots = [(name,self.tick(start),draw) for name,start,draw in self.scenes()]
         for (name,start,draw),(_,end,_) in zip(shots,shots[1:]+[("",self.total,None)]):
             yield name,start,end,draw
 
-    def _frames(self):
-        last = None
+    @lru_cache(maxsize=1)
+    def timeline(self):
+        # The proof, workers and serial encoder all use the same integer frame clock.
+        frames = []
         for name,start,end,draw in self.cuts():
             count = end-start
+            wipe_frames = min(9,count//4) if name in ("build","note","edit","cad","finish") else 0
             for i in range(count):
-                t = i/max(1,count-1)
-                if name=="build" and (self.prior or self.high) and t>.90:
-                    im = self.expand(self.script(len(self.stages)-1,1),self.stage_path(len(self.stages)-1),(t-.90)*10)
-                else:
-                    im = draw(t)
-                wipe_frames = min(9,count//4)
-                if name in ("build","note","edit","cad","finish") and i<wipe_frames:
-                    im = wipe(last,im,(i+1)/wipe_frames)
-                yield name,im
-            last = im
+                transition = (start-1,(i+1)/wipe_frames) if i<wipe_frames else None
+                frames.append((name,i/max(1,count-1),draw,transition))
+        return frames
 
-    def sequence(self):
-        for i,(name,im) in enumerate(self._frames()):
+    def highlights(self):
+        times = set()
+        for name,start,end,_ in self.cuts():
+            at = [.6]
+            if name=="build":
+                n = len(self.stages)
+                at = [(i+.8)/(n*1.1) for i in range(n)] + [.92]
+            elif name=="edit":
+                at = [.35,.73,.84]
+            elif name=="turn":
+                at = [.22,.9]
+            times.update(start+round(t*(end-start-1)) for t in at)
+        return sorted(times)
+
+    def proof_views(self, indices):
+        # Stage framing needs the complete assembly, including its starting pose.
+        paths = {self.stage_path(len(self.stages)-1)}
+        if self.prior:
+            paths.add(self.turn_path(1,True))
+        todo = list(indices)
+        while todo:
+            name,t,_,transition = self.timeline()[todo.pop()]
+            if transition:
+                todo.append(transition[0])
+            if name=="inspect":
+                paths.add(self.turn_path(t,True))
+            elif name=="turn":
+                paths.add(self.turn_path(self.turn_phase(t)))
+            elif name=="edit":
+                paths.add(self.edit_path(t))
+        return sorted(p.name for p in paths)
+
+    def sample(self, index):
+        name,t,draw,transition = self.timeline()[index]
+        if name=="build" and (self.prior or self.high) and t>.90:
+            last = len(self.stages)-1
+            im = self.expand(self.script(last,1),self.stage_path(last),(t-.90)*10)
+        else:
+            im = draw(t)
+        if transition:
+            previous,phase = transition
+            im = wipe(self.sample(previous)[1],im,phase)
+        return name,im
+
+    def _frames(self):
+        jobs = getattr(self.a,"jobs",1)
+        if jobs == 1:
+            for i in range(self.total):
+                yield self.sample(i)
+            return
+        # Bound outstanding images and always send frames to the encoder in order.
+        with ThreadPoolExecutor(jobs) as pool:
+            pending = deque()
+            for i in range(self.total):
+                pending.append(pool.submit(self.sample,i))
+                if len(pending) >= 2*jobs:
+                    yield pending.popleft().result()
+            while pending:
+                yield pending.popleft().result()
+
+    def sequence(self, indices=None):
+        frames = enumerate(self._frames()) if indices is None else ((i,self.sample(i)) for i in indices)
+        for i,(name,im) in frames:
             for start,end,label in self.cues:
                 if start <= i < end:
                     im = im.copy()
@@ -718,9 +804,29 @@ def narration_files(film):
     return {".voiceover.txt":txt,".voiceover.srt":srt}
 
 
+def proof_sheet(film, indices):
+    width = 288 if film.stacked else 432
+    height = round(width*film.h/film.w)
+    cols = min(4 if film.stacked else 3,len(indices))
+    rows = (len(indices)+cols-1)//cols
+    sheet = Image.new("RGB",((width+4)*cols-4,(height+37)*rows),INK)
+    for n,(i,frame) in enumerate(zip(indices,film.sequence(indices))):
+        x,y = n%cols*(width+4), n//cols*(height+37)
+        label = f"{film.timeline()[i][0].upper()}   /   {i}   /   {i/FPS:.2f}s"
+        text(sheet,x+9,y+17,label,15,PAPER,"mono",width=width-18)
+        sheet.paste(frame.resize((width,height),Image.Resampling.LANCZOS),(x,y+34))
+    with film.a.output.open("xb") as out:
+        try:
+            sheet.save(out,format="JPEG",quality=95)
+        except BaseException:
+            out.close()
+            film.a.output.unlink(missing_ok=True)
+            raise
+
+
 def encode(film):
     a = film.a
-    scripts = narration_files(film)
+    scripts = {} if a.proof else narration_files(film)
     if a.interaction:
         count = film.tick(16)-film.tick(10)
         # Only decode a local MP4/MOV. Ignore any embedded audio.
@@ -729,6 +835,9 @@ def encode(film):
                         "-vf",f"fps={FPS},scale={film.w}:{film.h}:force_original_aspect_ratio=decrease,"
                               "tpad=stop_mode=clone:stop_duration="+str(a.duration),
                         str(film.work/"note-%04d.png")],check=True)
+    if a.proof:
+        proof_sheet(film,a.proof)
+        return
     # Encode away from the destination. An interrupted run must not advertise
     # a partial movie, or replace a movie created while frames were rendering.
     with tempfile.TemporaryDirectory(dir=a.output.parent) as tmp:

@@ -4,11 +4,12 @@ use super::*;
 use std::{array::from_fn, collections::HashMap};
 
 mod pack;
+pub(crate) mod paint;
 mod strips;
 
 type Uv = [f64; 2];
 type Polygon = [u32; 4];
-pub(super) type Corners = [[f32; 2]; 4];
+pub(crate) type Corners = [[f32; 2]; 4];
 
 #[derive(Clone, PartialEq)]
 struct Island {

@@ -48,6 +48,34 @@ pub enum Pattern {
     Weave,
     Brush,
     Grain,
+    Procedural(Recipe),
+}
+
+/// Data only. Dimensions are part-local and intensity controls are percentages.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Recipe {
+    pub motif: Motif,
+    pub height: Length,
+    pub seed: u16,
+    pub dyes: Option<[Color; 2]>,
+    pub wear: u8,
+    pub relief: u8,
+    pub scatter: u8,
+}
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum Motif {
+    Wood,
+    Stamp,
+    Noise,
+    /// Index in this design's immutable material table.
+    Field(u8),
+    Object(u8),
+}
+pub use crate::material::Program;
+impl Recipe {
+    pub(crate) fn shape(self, index: usize) -> Option<usize> {
+        matches!(self.motif, Motif::Object(_)).then_some(index)
+    }
 }
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct Texture {
@@ -343,10 +371,16 @@ pub struct Casting {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Operation {
     Cast(Casting),
+    Material(std::sync::Arc<Program>),
     /// Match final instance colors after overrides. An empty palette is the scene default.
     Finish {
         surface: Finish,
         colors: Vec<Color>,
+    },
+    /// Apply after placement and casting, preserving the CAD color.
+    PartFinish {
+        surface: Finish,
+        paths: Vec<String>,
     },
     Dimension(Dimension),
     Instances(Instances),
