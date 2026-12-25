@@ -74,7 +74,7 @@ pub(super) fn coordinates(
     // Test the actual inputs to the packer after all neighbor corrections.
     // The only per-placement transform used by packing is handedness.
     let Some(cache) = cache else {
-        return pack::pack(&shapes, &trials, &batch.indices, side, scene, flip_v);
+        return Ok(pack::pack(&shapes, &trials, &batch.indices, side, scene, flip_v)?.uv);
     };
     let reflected = scene
         .parts()
@@ -94,7 +94,7 @@ pub(super) fn coordinates(
         }
     }
     cache.atlas = None;
-    let uv = pack::pack(&shapes, &trials, &batch.indices, side, scene, flip_v)?;
+    let uv = pack::pack(&shapes, &trials, &batch.indices, side, scene, flip_v)?.uv;
     let size = storage(&shapes)
         + storage(&trials)
         + shapes

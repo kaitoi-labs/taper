@@ -1,6 +1,20 @@
 # Share a build replay
 
-Use this when the user wants a video of the modeling process. Set `engine` to the path of the CLI you used to build the model and `skill` to this skill’s directory. Run `"$engine" replay --help` to see the options. If the installed CLI doesn't list replay, keep the report and check which version the user wants to use.
+Use this when the user wants a video of the modeling process. Set `engine` to the path of the CLI you used to build the model and `skill` to this skill’s directory. Run `"$engine" --help` to check the available setup options, then `"$engine" replay --help` once Python is ready. If the installed CLI doesn't list replay, keep the report and check which version the user wants to use.
+
+## Choose the cut
+
+For an unspecified format, ask “Would you like landscape, vertical, or both?” Honor an explicit format or a supplied recipe. Recommend high quality for a final film. Use a quick preview for a draft when requested. For both, run twice with distinct outputs, for example `--format landscape --quality high -o wide.mp4` and `--format vertical --quality high -o tall.mp4`. Check a proof for each layout. A portrait crop of a landscape film can cut off code and controls.
+
+A **recorded build** uses real source revisions saved with the report. Prefer this for a new project when the user wants a video and agrees to save drafts. A **reconstruction** illustrates a finished design, including when the user has only a script. Neither mode records the agent’s screen or literal typing speed. The movie showcases an existing model. Create or edit the model separately.
+
+## Check the tools
+
+Run `"$engine" doctor --json` before choosing a setup. Look at `replay` independently of the overall `ready` flag, which also covers optional CAD and photo checks. Older CLIs report `python`, `checks.landmarks` (Pillow) and `blender`. Check the encoder separately on those versions.
+
+- If Python 3.11+ or Pillow is missing and downloads are allowed, run `"$engine" tools install --replay`. Use `--vision` instead if the CLI only lists that option, or if photo tracing is also needed. For automatic STEP capture use the full `"$engine" tools install`. Run the check again. These commands can fetch a private interpreter on supported hosts. They leave system Python and the project alone. When offline, keep recording working scripts and captures with Node. Share the report and the exact command to resume.
+- For a movie, check `replay.libx264`. Install FFmpeg with libx264 separately if authorized. For `--sync`, check FFmpeg and ffprobe. A proof sheet without interaction footage needs neither. If encoding is unavailable, share the proof and explain what remains.
+- For a final film, check `replay.high` and try a high-quality proof. A detected Blender executable does not guarantee a working graphics session. If it fails, explain the limitation and ask whether to use a preview or keep the high-quality cut pending. Preserve any explicit quality choice.
 
 ## Save real checkpoints
 
@@ -23,7 +37,7 @@ The replay samples up to seven saved intermediate revisions plus the finished sc
 ## Start from an existing design
 
 ```sh
-"$engine" replay "$src" --photo lamp.jpg --output draft.mp4
+"$engine" replay "$src" --photo lamp.jpg --quality preview --output draft.mp4
 "$engine" replay "$changed" --before "$src" --edit "Tilt the shade forward." \
   --photo lamp.jpg --cad new-step.png --quality high --output edit.mp4
 ```
@@ -90,7 +104,19 @@ A private `--view-cache DIR` reuses high-quality Eevee views when only the copy 
 
 ## Prepare the spoken script
 
-Each movie writes three adjacent files. Use new paths to protect earlier mixes. `lamp.mp4` is silent by default. Paste the words from `lamp.voiceover.txt` into the speech tool. Use `lamp.voiceover.srt` for the cue times when mixing narration and music. The utility does not synthesize sound. Supply a local `--audio` file for a mix, or `--captions FILE.srt` to burn in subtitles. With no custom voice text, those captions also provide the spoken script.
+A movie produces a silent MP4 by default, plain text in `lamp.voiceover.txt`, cue times in `lamp.voiceover.srt` and a timed script in `lamp.voiceover.csv`. Use the CSV with a timed script importer such as ElevenLabs Studio. Its columns are `speaker,line,start_time,end_time` with times in seconds. Check the mapped fields before generating. Plain text loses timing. A fixed time window alone cannot guarantee that speech will fit. The CLI flags drafts above 180 space-separated words per minute. Listen for names, numbers, short pauses and abbreviations. Revise rushed lines before paying for a take.
+
+For an existing cut, convert its SRT without rebuilding the movie. Record or generate one take for each spoken cue and put `001.wav`, `002.wav` and so on in a separate folder. Trim silence at the start of each take. WAV, MP3, M4A, OGG and FLAC are supported. Use new output names.
+
+```sh
+"$engine" replay lamp.voiceover.srt -o script.csv
+"$engine" replay lamp.mp4 --sync takes -o voice.wav
+"$engine" replay lamp.mp4 --sync takes --timing script.csv -o narrated.mp4
+```
+
+Sync needs FFmpeg and ffprobe. It reads the adjacent voiceover SRT by default. Use `--timing FILE` for an edited SRT or CSV. Each take starts at its cue, and shorter lines leave silence. Small overruns use pitch-preserving compression up to 1.08×. Use `--max-speed 1.0` to disable it or set a cap up to 1.10. If a line still runs long, shorten it and replace only that take. Timings must be ordered, non-overlapping and inside the cut. WAV output spans the whole movie, including the quiet ending. MP4 output copies the original video stream and requires a silent input. Mix an existing soundtrack separately. No provider calls are made.
+
+Use `--audio FILE` when encoding with a complete mix that already matches the movie. This pads or cuts the mix to length. Use `--captions FILE.srt` to burn in subtitles. With no custom voice text, those captions also provide the spoken script.
 
 For a finished video, write a local JSON file and pass `--story lamp.json`. Give the viewer a reason to care about this particular edit. Name a visible part, use a conversational request, and leave room to see the result. Read the copy at speaking pace. Shorten it for faster cuts. Omit stage directions and music cues.
 
@@ -119,8 +145,8 @@ To curate the scrolling excerpts, optionally add `"lines": [[1,2,12],[24,27],[48
 
 ## Local requirements and review
 
-Both CLIs use Node.js 20.11+, Python 3.11+ with Pillow (`"$engine" tools install --vision`) and, for movies, FFmpeg with libx264 on PATH. Proofs need FFmpeg only with recorded interaction footage. The native executable needs the companion skill in its checkout or global .agents skills directory. The npm CLI bundles it. No downloads run during replay.
+Both CLIs use Node.js 20.11+, Python 3.11+ with Pillow and, for movies, FFmpeg with libx264 on PATH. Proofs need FFmpeg only with recorded interaction footage. The native executable needs the companion skill in its checkout or global .agents skills directory. The npm CLI bundles it. No downloads run during replay.
 
 Default `--quality preview` uses static views for checking the cut. For delivery, use `--quality high` with Blender and Eevee available in a background session. It uses the exported materials and the supplied Cycles image or a new Cycles render. Provide a matching `--cad` image, or install the full optional tools with `"$engine" tools install`. Automatic capture opens the STEP in a separate Open CASCADE viewer with shaded faces and face boundaries. It requires a working graphics session on macOS or X11. If unavailable, that shot is omitted. Supply a CAD capture from the same model, pose and angle on other systems. Never substitute a GLB outline or mesh triangulation.
 
-Watch the video once before sharing. Check for floating parts, changes in framing, clipped text, the edit point and the actual STEP shot. Verify credits, spoken lines and the final state. Share all three files, the command and any skipped shots. Keep the source revisions, story file and input media for later changes.
+Watch the video once before sharing. Check for floating parts, changes in framing, clipped text, the edit point and the actual STEP shot. Verify credits, spoken lines and the final state. Share the film, its narration files, the command and any skipped shots. Keep the source revisions, story file and input media for later changes.

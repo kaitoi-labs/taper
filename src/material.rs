@@ -11,6 +11,8 @@ pub(crate) type Rgb = [Slot; 3];
 /// An immutable, checked program. Slot 0 is u, slot 1 is v.
 #[derive(Debug, Default, Eq, PartialEq, Ord, PartialOrd)]
 pub struct Program {
+    /// Smallest important surface mark. Absent on fixed-size maps.
+    pub(crate) detail: Option<crate::design::Length>,
     pub(crate) steps: Vec<Op>,
     pub(crate) spatial: bool,
     pub(crate) uses_uv: bool,

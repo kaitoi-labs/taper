@@ -13,7 +13,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="examples">Examples</a> ·
   <a href="#install-the-cli-and-agent-skills">Install skills</a> ·
-  <a href="docs/guide.md">Guide</a> ·
+  <a href="#documentation">Documentation</a> ·
   <a href="#portable-build">WebAssembly</a>
 </p>
 
@@ -66,7 +66,7 @@ You can also install previews without a global CLI using `npx @kaitoi/taper@late
 
 **Optional checks for photo and CAD work**
 
-The first command reports available tools. Run the second only if you want the extra checks. It downloads missing tools into an isolated environment for your account. Add `--vision` for a smaller photo-only setup.
+The first command reports available tools. Run the second only if you want the extra checks. It downloads missing tools into an isolated environment for your account. Add `--vision` for photo analysis or `--replay` for just the Python tools needed to make a video.
 
 ```sh
 taper doctor
@@ -134,6 +134,16 @@ Each script describes parts and how their dimensions relate. In the keyboard abo
     <strong>From photos to editable CAD with AI agents</strong> · YouTube · 2:11
   </a>
 </p>
+
+## Documentation
+
+| I want to… | Start here |
+| --- | --- |
+| Learn the language | [First script](docs/guide.md#from-a-script-to-a-part) · [Syntax, units and parameters](docs/guide.md#write-a-design) · [Examples](examples) |
+| Give parts a finish | [Editable recipes](docs/guide.md#editable-material-recipes) · [Program a material](docs/guide.md#write-a-procedural-material) · [Advanced texture helper](.agents/skills/model-solids/references/materials.md) |
+| Make a video | [Recorded builds and reconstructions](.agents/skills/model-solids/references/replay.md) · [Quality and format](#make-a-build-replay) |
+
+The [modeling guide](docs/guide.md) walks through complete designs. Run `spec brief` or `spec` with your installed CLI for its exact syntax and limits. The development branch can include features ahead of the published package.
 
 ## Gallery
 
@@ -389,13 +399,17 @@ For a custom directory, replace `--global` in the skills command with its path. 
 
 ### Make a build replay
 
-[Create a replay](.agents/skills/model-solids/references/replay.md) from a script or a report folder. You’ll need Python 3.11+ with Pillow and a build of FFmpeg that includes libx264. Try it in the folder where you [built the keyboard](#build-the-keyboard).
+[Replay](.agents/skills/model-solids/references/replay.md) reconstructs a build from a finished script or uses [working revisions saved in a report](.agents/skills/model-solids/references/replay.md#save-real-checkpoints). Ask your agent to record checkpoints before modeling if you want the real progression. Recording retains draft source.
+
+Run `doctor` with your CLI to check the tools. If Python 3.11+ or Pillow is missing, `tools install --replay` can set up both in a private environment on supported systems. Older CLIs offer `tools install --vision`. Install FFmpeg with libx264 separately for movies.
+
+Try this quick preview in the folder where you [built the keyboard](#build-the-keyboard).
 
 ```sh
 taper replay synth.taper --output build.mp4
 ```
 
-This creates a silent `build.mp4`, a narration draft in `build.voiceover.txt` and timing cues in `build.voiceover.srt`. Add `--quality high` for Blender camera motion and a Cycles still. In this mode, the optional Open CASCADE viewer can capture the STEP file with its CAD edges. You can also supply a matching image with `--cad`.
+This creates a silent `build.mp4`, a narration draft in `build.voiceover.txt`, timing cues in `build.voiceover.srt` and a timed `build.voiceover.csv` for speech tools. With one numbered recording per cue, use `--sync` to [fit the narration](.agents/skills/model-solids/references/replay.md#prepare-the-spoken-script) without rendering again. For final delivery, we recommend `--quality high` for Blender camera motion and a Cycles still. Choose `--format landscape` or `--format vertical`. For both, run once per format using different output names. In this mode, the optional Open CASCADE viewer can capture the STEP file with its CAD edges. You can also supply a matching image with `--cad`.
 
 For a quick visual check, replace `--output build.mp4` with `--proof auto --output review.jpg` to make a JPEG contact sheet. Use `--recipe` to repeat a cut. High quality also supports a finished GLB with embedded textures, a thin glass option for clear covers and a local cache for reusing rendered views. See the [recipe and materials guide](.agents/skills/model-solids/references/replay.md#check-the-look-before-encoding).
 

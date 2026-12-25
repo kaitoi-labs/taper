@@ -34,6 +34,17 @@ pub(super) struct Builder {
 }
 impl Builder {
     pub(super) fn bind(&mut self, line: &str, vars: &Vars) -> Result<()> {
+        // Keep ordinary bindings (including a field named detail) unchanged.
+        if !line.contains('=') {
+            if let ("detail", size) = super::assembly::call(line)? {
+                if self.program.detail.is_some() {
+                    return Err("duplicate material detail".into());
+                }
+                self.program.detail =
+                    Some(super::math::length(size.trim(), vars)?.positive("material detail")?);
+                return Ok(());
+            }
+        }
         let (name, expr) = line
             .split_once('=')
             .ok_or("expected name = expression in material")?;

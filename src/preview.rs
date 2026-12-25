@@ -285,7 +285,7 @@ pub(crate) fn raster(
     }
     let scale = 0.90 * (cols as f64 / (high[0] - low[0])).min(rows as f64 / (high[1] - low[1]));
     let center_z = project(std::array::from_fn(|i| (min[i] + max[i]) * 0.5))[2];
-    let tiles = crate::output::material_maps(scene, batch, true, cancelled)?;
+    let (tiles, _) = crate::output::material_maps(scene, batch, true, cancelled)?;
     let mut max_vertices = 0;
     if let Some(buf) = &mut corners {
         let count: usize = batch

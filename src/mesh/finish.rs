@@ -132,13 +132,7 @@ impl Recipe {
         }
     }
 
-    pub(crate) fn bake(self, small: bool, program: Option<&crate::design::Program>) -> Tile {
-        let (w, h) = match self.motif {
-            _ if small => (PREVIEW_SIDE, PREVIEW_SIDE),
-            Motif::Wood => (512, 256),
-            Motif::Stamp => (128, 128),
-            _ => (256, 256),
-        };
+    pub(crate) fn bake(self, [w, h]: [usize; 2], program: Option<&crate::design::Program>) -> Tile {
         let mut pixels = Vec::with_capacity(w * h);
         let mut heights = Vec::with_capacity(w * h);
         for y in 0..h {

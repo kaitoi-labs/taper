@@ -9,6 +9,19 @@
 
 Click an image for the complete script. Blender lights and renders the exported GLBs. The scripts define every part and color. These are visual studies with inferred dimensions.
 
+## Language reference
+
+Read the [first script](#from-a-script-to-a-part) for a complete part, then [write a design](#write-a-design) for units, axes, expressions and named operations. With either CLI, append `spec brief` for a compact reference or `spec` for the full operation list, argument order and limits supported by that build. The [quick start](../README.md#quick-start) uses the npm CLI. The longer mounting plate walkthrough uses Cargo.
+
+| In a script | Purpose |
+| --- | --- |
+| `design` and `param` | Name a design and give shared dimensions or angles editable values. |
+| `part` and `\|>` | Construct a solid, then apply each operation in order. [Build a part](#build-one-solid-in-operation-order). |
+| `component` and `instances` | Define a reusable assembly and place copies. [Repeat around an axis](#repeat-a-detail-around-an-axis). |
+| `finish` and `material` | Assign [surface properties](#editable-material-recipes) or [write expressions](#write-a-procedural-material) that generate maps when the model builds. |
+
+The script is the editable source. The [delivery files](#choose-an-output) are snapshots. [Replay](../.agents/skills/model-solids/references/replay.md) makes a video from that source or a history of working drafts.
+
 ## From a script to a part
 
 A box starts on the XY plane. This drill starts 2 mm below it and finishes 2 mm above it. Change `bore` to resize the hole while keeping its center fixed.
@@ -521,6 +534,10 @@ Add one optional effect before `on`. For a transparent lens use `finish lens = s
 
 ### Editable material recipes
 
+For uniform paint or glass, start with `surface`. Add a tile for a repeating pattern. For more control, [write a material](#write-a-procedural-material) using measurements, local coordinates and shared masks. The engine evaluates these instructions without Python and embeds the resulting textures in the GLB. Keep the script to edit the rules later. STEP carries solid colors. Surface relief changes reflections while the print geometry stays the same.
+
+The [optional Python helper](../.agents/skills/model-solids/references/materials.md) can add detailed graphics, custom effects and higher-resolution maps to a second GLB. To reproduce those additions, keep the external recipe and its inputs with the design. See the [travel iron](../examples/travel-iron.md#surface-recipe).
+
 A finish can select exact paths with `on part grip` or `on part dials.a.grip dials.b.grip`. A part rule wins over color and default rules. A missing path or conflicting part rules fail the build. The following script keeps the wood and stamped metal editable in a single file.
 
 ```text
@@ -563,8 +580,8 @@ finish metal = surface(90,28,48) |> material(patina,object) |> seed(7) |> relief
 
 Declare each field once, before using it. Use one assignment per line. Apply a declared material in a `finish` using the usual part, color or default selectors. Set the repeat or choose local 3D coordinates.
 
-- `material(name,xy,40mm,12mm)` uses a 256 × 256 tile. `u` and `v` go from 0 to 1 along the first and negative second local axes. Other projections are `xz`, `yz` and `box`. For seamless repeats, make opposite edges agree. Try `height = wave(12*v + 0.12*noise(3))` with `roughness = 0.24 + height * 0.4`.
-- `material(name,object)` evaluates the original local position `x y z` in millimeters and the interpolated local normal `nx ny nz`. `ridge` and `cavity` approximate convex and concave bends from adjacent triangles. These depend on tessellation and can spread across long faces. Treat them as visual masks. They do not measure visibility, depth or wear. The pattern moves with the part. Each distinct shape and recipe needs a packed map, 512 × 512 in GLB and 256 × 256 in quick previews. Tiny islands and fine lettering may lose detail. An additional export atlas stays on the second UV set.
+- `material(name,xy,40mm,12mm)` uses a 256 × 256 tile by default. `u` and `v` go from 0 to 1 along the first and negative second local axes. Other projections are `xz`, `yz` and `box`. For seamless repeats, make opposite edges agree. Try `height = wave(12*v + 0.12*noise(3))` with `roughness = 0.24 + height * 0.4`.
+- `material(name,object)` evaluates the original local position `x y z` in millimeters and the interpolated local normal `nx ny nz`. `ridge` and `cavity` approximate convex and concave bends from adjacent triangles. These depend on tessellation and can spread across long faces. Treat them as visual masks. They do not measure visibility, depth or wear. The pattern moves with the part. Each distinct shape and recipe needs a packed map. The default is 512 × 512 in GLB and 256 × 256 in quick previews. Tiny islands and fine lettering may lose detail. An additional export atlas stays on the second UV set.
 
 | Assignment | Value |
 | --- | --- |
@@ -578,6 +595,31 @@ Use `+ - * /` and parentheses on numbers. `mm(scale)` reads a length parameter i
 `noise(n)`, `cells(n)` and `edge(n)` sample smooth noise, distance to a cell center and the gap between the nearest two distances. The gap approaches zero at a cell border. Use a whole literal period from 1 to 128. Supply coordinates explicitly to warp a pattern, as in `noise(u+0.04*noise(5),v,24)`. In object mode use explicit coordinates or `noise3(a,b,c)`, which samples a 3D lattice at unit spacing. Set `seed` on the finish. Write wear, dyes and scatter as expressions inside the block.
 
 Materials have no loops, file access or host callbacks. Each takes up to 32 assignments, 96 compiled operations and 20 nesting levels. A color mix uses three scalar operations. Stay within 16 definitions and 16 distinct maps per build. Only authored channels need images. The GLB carries all of them. The interactive desktop viewers approximate the result with color and, on Mac, roughness. Check lighting in a GLB viewer. The helper remains useful for external images, custom code and higher-resolution graphics.
+
+### Size a texture by its smallest visible feature
+
+Inside a `material` block, put `detail(mark)` on its own line. Give the width of the smallest important stroke in real units. The GLB exporter aims for three texture pixels across it. A smaller width requests more detail. Leave the line out to preserve fixed sizes and the original encoding.
+
+```text
+design Scale
+param stroke = 0.4mm
+param pitch = 4mm
+part strip = box(80mm,12mm,2mm)
+material ticks {
+  detail(stroke)
+  band = abs(u - 0.5) * mm(pitch)
+  ink = 1 - step(mm(stroke) / 2, band)
+  color = mix(#19313E, #EAF5DE, ink)
+}
+finish scale = surface(0,46,45) |> material(ticks,xy,pitch,12mm) on part strip
+```
+
+The stroke sets both the ink width and the sampling target here. Changing only the argument to `detail` changes the sampling, leaving the pattern and the solid alone. The assignment `detail = ...` is still an ordinary field.
+
+- Repeating tiles cover one repeat. Each axis rounds up to a power of two from 64 to 1024 pixels. A wider panel with the same repeat uses the same texture. Shared tiles use the widest repeat.
+- Object maps use the first packed size from 128, 256, 512 and 1024 that meets the target density. Curvature, disconnected islands and padding affect the result. Very fine features can still blur at the 1024 cap. Local stretching can reduce the density on individual faces.
+- The limit is 4,194,304 pixels across distinct procedural layouts, counted once for all channels of each layout. If the total exceeds the limit, increase the requested feature width on less prominent parts or export a part separately. High detail increases working memory and bake time even with lossless PNG compression.
+- Inspect the exported GLB at the final viewing distance. Quick previews keep their 256-pixel tiles. The optional export atlas, geometry, STEP and STL are independent of this setting.
 
 ### Sections along a path and through levels
 

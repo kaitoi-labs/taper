@@ -227,10 +227,10 @@ fn outlines(
 }
 
 type Placement = (Uv, u8);
-struct Layout {
-    density: f64,
+pub(super) struct Layout {
+    pub density: f64,
     area: f64,
-    uv: Vec<Vec<Corners>>,
+    pub uv: Vec<Vec<Corners>>,
 }
 
 pub(super) fn pack(
@@ -240,7 +240,7 @@ pub(super) fn pack(
     side: usize,
     scene: &Scene,
     flip_v: bool,
-) -> Result<Vec<Vec<Corners>>> {
+) -> Result<Layout> {
     let current: Vec<_> = shapes.iter().collect();
     let mut candidate = place(&current, ids, side, scene, flip_v, true);
     // Compare the actual occupied area. A tidier unwrap can be longer
@@ -259,7 +259,7 @@ pub(super) fn pack(
     // Keep thread improvements independent of a possible extra rim
     // seam. Only cut if that rim sets the scale of the whole texture.
     if trials.iter().all(Option::is_none) {
-        return candidate.map(|c| c.uv);
+        return candidate;
     }
     let mut selected = current;
     for split in [false, true] {
@@ -298,7 +298,7 @@ pub(super) fn pack(
         selected = trial;
         candidate = Ok(layout);
     }
-    candidate.map(|c| c.uv)
+    candidate
 }
 
 fn place(
