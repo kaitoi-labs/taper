@@ -11,7 +11,7 @@ Apply with |> material(name,xy,40mm,12mm) for repeating u,v on xy/xz/yz/box or |
 Optional detail(0.4mm) on its own line in a material targets three GLB texels across that feature. Repeats use 64..1024 px per axis, object maps 128..1024 px per side, up to 4194304 pixels across distinct layouts. Smaller features can blur at the cap. Omit for fixed sizes. Quick previews stay at 256 px.
 Use + - * /, mm(length), abs sqrt floor fract clamp sin cos wave atan2 min max step, remap(lo,hi,t), smoothstep(lo,hi,t), mix(a,b,t), noise3(x,y,z), noise(n), cells(n) or edge(n). The last three take (a,b,n) for explicit coordinates. Period n is a whole literal 1..128. Up to 32 assignments and 96 operations per material.
 Use gradient(z,#18364D,#77BABB) to replace the selected base color from local minimum to maximum x, y or z in linear light. Each part restarts the ramp. GLB and preview only. Add up to six increasing stop positions strictly inside 0..100. Optional wave(8,5) moves the ramp up and down eight times around the local bounding box center, by 5% of the axial span. Use 1..64 periods, 1..100 amplitude. Colors interpolate between mesh vertices. Place rows at sharp changes.
-Set the nonmetal index of refraction with ior(1.46), from 1 to 3 in thousandths. Default 1.5.\nChoose at most one effect. glass(92) transmits through a nonmetal, opacity(40) alpha blends, glow(80) emits the base color and coat(70) adds clear lacquer. GLB and preview only.
+Set the nonmetal index of refraction with ior(1.46), from 1 to 3 in thousandths. Default 1.5.\nChoose at most one effect. glass(92) transmits through a nonmetal, opacity(40) alpha blends, glow(80) emits the base color, glow(80,4) multiplies it by 4 (whole multiplier 1..100) and coat(70) adds clear lacquer. GLB and preview only.
 ";
 
 pub(super) fn parse(
@@ -202,6 +202,23 @@ pub(super) fn parse(
             }
             index = Some(milli);
         } else if surface.effect.is_none() {
+            if name == "glow" {
+                if let Some((amount, strength)) = x.split_once(',') {
+                    let strength = strength
+                        .trim()
+                        .parse::<u8>()
+                        .ok()
+                        .filter(|n| (1..=100).contains(n))
+                        .ok_or("expected glow(percent, multiplier) with whole multiplier 1..100")?;
+                    let effect = if strength == 1 {
+                        Effect::Glow
+                    } else {
+                        Effect::BrightGlow(strength)
+                    };
+                    surface.effect = Some((effect, value(amount)?));
+                    continue;
+                }
+            }
             let kind = match name {
                 "glass" => Effect::Glass,
                 "coat" => Effect::Coat,

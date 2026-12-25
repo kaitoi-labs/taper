@@ -10,7 +10,7 @@ thread_local! {
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<output::Files> = const { RefCell::new(output::Files::new()) };
 }
-const KEYS: [&str; 7] = [
+const KEYS: [&str; 13] = [
     "message",
     "view.glb",
     "solid.step",
@@ -18,6 +18,12 @@ const KEYS: [&str; 7] = [
     "preview.ppm",
     "scene.json",
     "mesh.bin",
+    output::VIEWS[0],
+    output::VIEWS[1],
+    output::VIEWS[2],
+    output::VIEWS[3],
+    output::VIEWS[4],
+    output::VIEWS[5],
 ];
 
 #[no_mangle]
@@ -168,6 +174,16 @@ pub extern "C" fn display(chord_um: u32, layout: u32, size: u32, direct: u32) ->
     })
 }
 
+#[no_mangle]
+pub extern "C" fn views(mask: u32) -> u32 {
+    execute(|raw| {
+        output::views(
+            std::str::from_utf8(raw).map_err(|_| "expected UTF-8")?,
+            mask,
+        )
+    })
+}
+
 /// A preview never invokes any of the manufacturing or interchange writers.
 #[no_mangle]
 pub extern "C" fn preview(width: u32, height: u32, view: u32) -> u32 {
@@ -222,6 +238,13 @@ pub extern "C" fn analyze(mode: u32) -> u32 {
                 _ => return Err(format!("invalid or duplicate {flag} {key}")),
             }
         }
+        if mode == 3 && against.is_empty() && rules.is_empty() && settings.is_empty() {
+            let values = report::params(source)?;
+            return Ok(output::Files::from([(
+                KEYS[0],
+                values.to_string().into_bytes(),
+            )]));
+        }
         // Use the native statement editor for parameter changes in a live viewer.
         // The subsequent display call resolves the edited source exactly once.
         if mode == 2 && against.is_empty() && rules.is_empty() {
@@ -252,6 +275,9 @@ pub extern "C" fn analyze(mode: u32) -> u32 {
             }
             1 if against.is_empty() && rules.is_empty() => {
                 report::inspect(scene, changes.unwrap_or(&Changes::default()))
+            }
+            4 if against.is_empty() && rules.is_empty() => {
+                serde_json::Value::String(language::seat_checks(scene)?)
             }
             _ => return Err("invalid report options".into()),
         };

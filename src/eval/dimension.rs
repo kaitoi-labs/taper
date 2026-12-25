@@ -16,9 +16,18 @@ fn span(p: &Instance) -> Result<[f64; 2]> {
         Solid::Revolve(s) => {
             if let Some(b) = &s.boundary {
                 b.z_range()
+            } else if s.untrimmed() {
+                // Straight bands and quarter rounds are monotone in Z.
+                // The profile starts at zero, even on a hollow turn.
+                (
+                    0.,
+                    s.bands
+                        .iter()
+                        .map(|b| b.a[1].max(b.b[1]))
+                        .fold(0., f64::max),
+                )
             } else {
-                s.plain_section()?;
-                (0., s.bands.iter().map(|b| b.a[1]).fold(0., f64::max))
+                return Err(format!("unsupported height on {}", p.path));
             }
         }
         _ => return Err(format!("unsupported height on {}", p.path)),
@@ -91,7 +100,8 @@ pub(super) fn resolve(d: &Design, scene: &mut Scene) -> Result<()> {
             let Measure::Gap(a, b) = &r.measure else {
                 return Err(format!("{label} requires a gap"));
             };
-            let (low, high) = (index(a)?, index(b)?);
+            let part = |name| index(name).map_err(|e| format!("{label}: {e}"));
+            let (low, high) = (part(a)?, part(b)?);
             if r.value.nm() < 0
                 || parts[high].at[2] != 0.
                 || pending
@@ -118,7 +128,9 @@ pub(super) fn resolve(d: &Design, scene: &mut Scene) -> Result<()> {
             return Err(format!("cyclic stack at {}", parts[next].path));
         }
         for (upper, lower, gap, label) in chain.into_iter().rev() {
-            let dz = span(&parts[lower])?[1] + gap - span(&parts[upper])?[0];
+            let extent =
+                |i: usize| span(&parts[i]).map_err(|e| format!("{label} cannot measure gap: {e}"));
+            let dz = extent(lower)?[1] + gap - extent(upper)?[0];
             if dz.abs() > 10000. + EPS {
                 return Err(format!("{label} exceeds the 10 m placement limit"));
             }
@@ -149,17 +161,16 @@ pub fn verify_checks(scene: &Scene, checks: &[(String, Dimension)]) -> Result<()
     Ok(())
 }
 
-fn verify(
+fn measure(
     parts: &[Instance],
     index: &impl Fn(&str) -> Result<usize>,
-    label: &str,
-    r: &Dimension,
-) -> Result<()> {
-    let actual = match &r.measure {
+    rule: &Measure,
+) -> Result<f64> {
+    Ok(match rule {
         Measure::X(p) | Measure::Y(p) | Measure::Z(p) => {
             let p = &parts[index(p)?];
             let [x, y, z] = p.frame.point(p.at);
-            match r.measure {
+            match rule {
                 Measure::X(_) => x,
                 Measure::Y(_) => y,
                 _ => z,
@@ -173,16 +184,24 @@ fn verify(
         Measure::Clearance(a, b, z) => seat::gap(&parts[index(a)?], &parts[index(b)?], z.mm())
             .ok_or_else(|| {
                 format!(
-                    "{label} needs a complete concentric seat on {a} for {b} at {} mm",
+                    "clearance needs a complete concentric seat on {a} for {b} at {} mm",
                     z.mm()
                 )
             })?,
-        Measure::Diameter(p, z) | Measure::Bore(p, z) => diameter(
-            &parts[index(p)?],
-            z.mm(),
-            matches!(r.measure, Measure::Bore(..)),
-        )?,
-    };
+        Measure::Diameter(p, z) | Measure::Bore(p, z) => {
+            diameter(&parts[index(p)?], z.mm(), matches!(rule, Measure::Bore(..)))?
+        }
+    })
+}
+
+fn verify(
+    parts: &[Instance],
+    index: &impl Fn(&str) -> Result<usize>,
+    label: &str,
+    r: &Dimension,
+) -> Result<()> {
+    let actual = measure(parts, index, &r.measure)
+        .map_err(|why| format!("{label} cannot measure: {why}"))?;
     let goal = r.value.mm();
     let equal = r.relation == Relation::Equal;
     if actual < goal - EPS || (equal && actual > goal + EPS) {

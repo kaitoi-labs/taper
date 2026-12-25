@@ -47,6 +47,11 @@ export interface EditSession extends Display {
   clear(): void
 }
 export interface Build extends Display {
+  /** Dimension and angle declarations in source order. Does not validate the solids. */
+  params(source: string): Array<{
+    name: string, kind: 'param' | 'length', line: number,
+    expression: string, value: number, unit: 'mm' | 'deg'
+  }>
   /** Rewrite named settings with the engine's statement editor. Build to validate geometry. */
   edit(source: string, set: string[]): string
   /** Display only. sizeMm reports sampled world extents, unsuitable for checking fit. */
@@ -56,10 +61,14 @@ export interface Build extends Display {
     sizeMm: [number, number, number]
     ppm: Uint8Array
   }
+  /** PNG images from one sampled model. Defaults to iso, front and top. */
+  views(source: string, selected?: ReadonlyArray<NonNullable<Options['view']>>): Partial<Record<NonNullable<Options['view']>, Uint8Array>>
   /** Create an isolated edit session for successive versions of one design. */
   session(): EditSession
   (source: string, options?: Options): Delivery
   check(source: string, options?: CheckOptions): CheckResult
+  /** Candidate clearance assertions for the selected geometry. Review before use. */
+  seats(source: string, options?: Pick<CheckOptions, 'set'>): string
   inspect(source: string, options?: Pick<CheckOptions, 'set'>): {
     design: string
     parts: Record<string, unknown>[]

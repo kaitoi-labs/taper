@@ -427,6 +427,26 @@ pub(super) struct Binding {
     calls: Vec<Call>,
 }
 impl Binding {
+    // The same tool is applied at each center. Compile its lengths once.
+    pub fn cylinders(
+        [lo, hi, d]: [&str; 3],
+        vars: &Vars,
+        params: &[String],
+    ) -> Result<impl Fn([Length; 2]) -> Self> {
+        let [lo, hi, d] = [lo, hi, d].map(|s| Formula::compile(s, vars, params, None));
+        let (lo, hi, d) = (lo?, hi?, d?);
+        Ok(move |[x, y]: [Length; 2]| Self {
+            dims: vec![
+                lo.clone(),
+                hi.clone(),
+                Formula::constant(x),
+                Formula::constant(y),
+                d.clone(),
+            ],
+            calls: vec![],
+        })
+    }
+
     pub fn is_empty(&self) -> bool {
         self.dims.is_empty() && self.calls.is_empty()
     }

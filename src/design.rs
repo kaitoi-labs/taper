@@ -39,6 +39,8 @@ pub enum Effect {
     Glass,
     Opacity,
     Glow,
+    /// Scale linear emission above the ordinary 0–100% range (2–100×).
+    BrightGlow(u8),
     Coat,
 }
 
@@ -394,6 +396,22 @@ pub struct Feature {
     pub name: String,
     pub line: usize,
     pub op: Operation,
+}
+impl Feature {
+    /// Expanded assertions are diagnostics, never selectable part names.
+    /// Qualify the rule separately from the collection and its stable site key.
+    pub(crate) fn has_valid_name(&self) -> bool {
+        if let Operation::Dimension(d) = &self.op {
+            if let Some((site, rule)) = self.name.split_once(':') {
+                return d.relation != Relation::Stack
+                    && valid_name(rule)
+                    && site
+                        .split_once('.')
+                        .is_some_and(|(owner, key)| valid_name(owner) && valid_name(key));
+            }
+        }
+        valid_name(&self.name)
+    }
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct Design {

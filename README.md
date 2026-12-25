@@ -95,6 +95,22 @@ Ask your agent to edit the script in the same folder.
 > Make all five knobs 2 mm wider. Keep their centers in place and each bezel 4 mm wider than its knob. Export the result to a new folder called `synth-wide`.
 
 <details>
+<summary><strong>Try a parameter edit yourself</strong> · Move the fader</summary>
+
+List the controls, preview the change and save a new script. The last command checks that only the fader moved. Use a fresh folder and filename.
+
+```sh
+taper params synth.taper
+taper views synth.taper ./trial top iso --set slider=8mm
+taper save synth.taper revised.taper --set slider=8mm
+taper check revised.taper --against synth.taper --expect moved=thumb
+```
+
+Both CLIs use the same statement editor. The preview command writes only PNGs and samples the model once. Leave out the camera names for isometric, front and top views, or choose from `iso`, `front`, `back`, `left`, `right` and `top`. Verify final exports separately.
+
+</details>
+
+<details>
 <summary><strong>Other install options</strong> · Skills only or a single project</summary>
 
 **Skills only.** Run the CLI once through npm to install the skills for all projects. This does not install the CLI globally.

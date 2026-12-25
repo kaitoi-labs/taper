@@ -7,6 +7,7 @@ enum Unit {
     Length,
     Integer,
 }
+#[derive(Clone)]
 enum Op {
     Value(i64),
     Param(usize),
@@ -19,6 +20,7 @@ enum Op {
     Binary(u8),
 }
 
+#[derive(Clone)]
 pub(super) struct Formula(Vec<(Op, Unit)>);
 impl Formula {
     pub fn constant(x: Length) -> Self {

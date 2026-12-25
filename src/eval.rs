@@ -443,7 +443,7 @@ pub fn evaluate(d: &Design) -> Result<Scene> {
     };
     let mut seen = BTreeSet::new();
     for f in &d.features {
-        if !valid_name(&f.name) || !seen.insert(&f.name) {
+        if !f.has_valid_name() || !seen.insert(&f.name) {
             return Err(format!("invalid or duplicate name {}", f.name));
         }
         if let Operation::Material(program) = &f.op {
@@ -483,6 +483,11 @@ pub fn evaluate(d: &Design) -> Result<Scene> {
                     "line {} ({}): surface percentages must be 0..100 and crease 0..90",
                     f.line, f.name
                 ));
+            }
+            if let Some((crate::design::Effect::BrightGlow(n), _)) = surface.effect {
+                if !(2..=100).contains(&n) {
+                    return Err("bright glow multiplier must be 2..100".into());
+                }
             }
             if !(1000..=3000).contains(&surface.ior_milli) {
                 return Err(format!(
@@ -543,7 +548,10 @@ pub fn evaluate(d: &Design) -> Result<Scene> {
                             return Err("glass cannot use metallic maps".into());
                         }
                         if program.emission.is_some()
-                            && matches!(surface.effect, Some((Effect::Glow, _)))
+                            && matches!(
+                                surface.effect,
+                                Some((Effect::Glow | Effect::BrightGlow(_), _))
+                            )
                         {
                             return Err("choose either glow or a material emission map".into());
                         }

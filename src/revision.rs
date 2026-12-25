@@ -119,6 +119,10 @@ pub struct Proposal {
     pub changes: Changes,
 }
 impl Proposal {
+    /// The exact source used to resolve this proposal, before committing it.
+    pub fn source(&self) -> &str {
+        self.candidate.source()
+    }
     pub fn scene(&self) -> &Scene {
         &self.candidate.scene
     }

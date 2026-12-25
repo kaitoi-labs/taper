@@ -5,15 +5,42 @@ pub(super) struct Statement {
     end: usize,
     pub code: String,
 }
+
+pub(super) const LANGUAGE_POSITION: &str =
+    "language may appear only once, immediately after design";
+
+fn check_language(level: &str, line: usize) -> Result<()> {
+    if level.is_empty() || level.starts_with('0') || !level.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(format!("line {line}: expected language followed by a positive integer, e.g. language {LANGUAGE_VERSION}"));
+    }
+    if !matches!(level.parse::<u32>(), Ok(n) if n <= LANGUAGE_VERSION) {
+        return Err(format!("line {line}: this script requires language {level}. This reader supports up to language {LANGUAGE_VERSION}. Update the engine or viewer."));
+    }
+    Ok(())
+}
+
 pub(super) fn statements(source: &str) -> Result<Vec<Statement>> {
     if source.len() > 262144 {
         return Err("source exceeds 256 KiB".into());
     }
     let mut out: Vec<Statement> = Vec::new();
+    let mut versioned = false;
     let mut stack = vec![];
     for (i, raw) in source.lines().enumerate() {
         let text = raw.split("//").next().unwrap().trim();
         if text.is_empty() {
+            continue;
+        }
+        // Check the header before scanning any newer syntax. Leave its source
+        // in the untouched range between statements when applying edits.
+        if out.len() <= 1 && stack.is_empty() && text.split_whitespace().next() == Some("language")
+        {
+            let first = out.first().and_then(|s| s.code.split_whitespace().next());
+            if versioned || first != Some("design") {
+                return Err(format!("line {}: {LANGUAGE_POSITION}", i + 1));
+            }
+            check_language(text["language".len()..].trim(), i + 1)?;
+            versioned = true;
             continue;
         }
         let continuation = stack.is_empty()
@@ -40,8 +67,10 @@ pub(super) fn statements(source: &str) -> Result<Vec<Statement>> {
             continue;
         }
         let block = stmt.code.ends_with('{')
-            && !stmt.code.starts_with("instances ")
-            && !stmt.code.starts_with("instances\t");
+            && !matches!(
+                stmt.code.split_whitespace().next(),
+                Some("layout" | "instances")
+            );
         let delimiters = if block { &text[..text.len() - 1] } else { text };
         for c in delimiters.chars() {
             match c {
@@ -110,6 +139,7 @@ pub(crate) fn apply(source: &str, settings: &Overrides) -> Result<String> {
         pending.insert(key.as_str(), value.as_str());
     }
     let lines: Vec<_> = source.split_inclusive('\n').collect();
+    let newline = |line: &str| if line.ends_with("\r\n") { "\r\n" } else { "\n" };
     let mut cursor = 0;
     let mut out = String::new();
     let mut stages = BTreeSet::new();
@@ -127,7 +157,7 @@ pub(crate) fn apply(source: &str, settings: &Overrides) -> Result<String> {
             None
         } else if component {
             None
-        } else if matches!(kind, "component" | "material") {
+        } else if matches!(kind, "component" | "material" | "each") {
             component = true;
             None
         } else if let Some(ref name) = scope {
@@ -158,6 +188,9 @@ pub(crate) fn apply(source: &str, settings: &Overrides) -> Result<String> {
             let pos = pending.remove(format!("{name}.at").as_str());
             let args = pending.remove(format!("{name}.args").as_str());
             let (callee, params, grouped, at) = assembly::invocation(right)?;
+            if at.starts_with('@') && (pos.is_some() || moved_groups.contains(name)) {
+                return Err(format!("{name} uses a shared layout. Edit its driving dimensions to move matching features together"));
+            }
             let modifier = if grouped { " grouped" } else { "" };
             let moved = if moved_groups.contains(name) {
                 move_sites(name, at, &mut pending)?
@@ -199,7 +232,7 @@ pub(crate) fn apply(source: &str, settings: &Overrides) -> Result<String> {
                     out.push_str(comment.trim_end());
                 }
             }
-            out.push('\n');
+            out.push_str(newline(lines[stmt.end - 1]));
             cursor = stmt.end;
         }
     }
@@ -214,11 +247,12 @@ pub(crate) fn apply(source: &str, settings: &Overrides) -> Result<String> {
         if v == "inherit" {
             return Err(format!("unknown override {key}"));
         }
+        let ending = newline(lines.first().copied().unwrap_or_default());
         if !out.ends_with('\n') {
-            out.push('\n')
+            out.push_str(ending);
         }
         out.push_str(&color_line(path, v));
-        out.push('\n');
+        out.push_str(ending);
     }
     Ok(out)
 }
