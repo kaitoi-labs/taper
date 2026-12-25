@@ -6,6 +6,18 @@ use crate::{
 };
 use std::collections::BTreeSet;
 
+/// List editable declarations in source order without building solids.
+pub fn params(source: &str) -> Result<serde_json::Value> {
+    let mut values = Vec::new();
+    crate::language::parse_recording(source, &mut |d| {
+        values.push(serde_json::json!({
+            "name":d.name, "kind":d.kind, "line":d.line, "expression":d.expression,
+            "value":d.value, "unit":d.unit
+        }));
+    })?;
+    Ok(serde_json::Value::Array(values))
+}
+
 pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
     use serde_json::json;
     let parent = |i: Option<usize>| i.map(|n| &s.groups()[n].name);
@@ -265,7 +277,12 @@ pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
             }
             if let Some(t)=f.texture{info["finish"]["texture"]=json!({"pattern":format!("{:?}",t.pattern).to_lowercase(),"axes":t.axes,"repeat_mm":t.repeat.mm()});}
             if let Some((kind,value))=f.effect{
-                info["finish"][format!("{kind:?}_percent").to_lowercase()]=json!(value);
+                if let crate::design::Effect::BrightGlow(n)=kind {
+                    info["finish"]["glow_percent"]=json!(value);
+                    info["finish"]["emissive_strength"]=json!(n);
+                } else {
+                    info["finish"][format!("{kind:?}_percent").to_lowercase()]=json!(value);
+                }
             }
         }
         info["volume_mm3"] = json!(p.solid.volume());

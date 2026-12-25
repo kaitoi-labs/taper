@@ -13,7 +13,7 @@ const OUTER: &str = "diameter";
 const INNER: &str = "bore";
 
 pub(super) fn guide() -> String {
-    format!("{STACK} seat = {GAP}(base,lid) == 1mm sets the second part's Z from the first. Leave its Z at zero.\n{ASSERT} size = {HEIGHT}(base) == h checks actual geometry. Also world origin {X}(part), {Y}(part), {Z}(part), {GAP}(lower,upper), {OUTER}(part,z), {INNER}(part,z). Use == or >= and a length. Upright parts, gap along world Z. Sections use local Z inside a straight turned band, away from shoulders. {CLEARANCE}(plate,pin,z) requires aligned circular walls and measures radial gap at plate-local z.\n")
+    format!("{STACK} seat = {GAP}(base,lid) == 1mm sets the second part's Z from the first. Leave its Z at zero.\n{ASSERT} size = {HEIGHT}(base) == h checks actual geometry. Also world origin {X}(part), {Y}(part), {Z}(part), {GAP}(lower,upper), {OUTER}(part,z), {INNER}(part,z). Use == or >= and a length. Upright parts, including rounded turns. Gap along world Z. Sections use local Z inside a straight turned band, away from shoulders. {CLEARANCE}(host,pin,z) measures radial gap at host-local z inside a complete concentric bore in a plate, extrusion, drilled turn or straight turned sleeve.\nAfter instances posts, check every keyed site (including @layout or indexed placements). Use the alias for its members, plain names for shared parts. Assertions only, one per line. Use explicit assertions for rows and rings.\neach p in posts {{\n  {ASSERT} fit = {CLEARANCE}(base,p.stud,2mm) == 0.1mm\n}}\n")
 }
 
 pub fn seat_checks(scene: &crate::eval::Scene) -> Result<String> {
@@ -73,6 +73,45 @@ pub(super) fn parse(kind: &str, body: &str, vars: &Vars) -> Result<Dimension> {
         relation,
         value: math::length(rhs, vars)?,
     })
+}
+
+// Resolve only the part operands. The existing dimension parser handles all
+// arithmetic and the existing evaluator measures the same named assertions.
+pub(super) fn at_site(
+    rule: &Dimension,
+    alias: &str,
+    owner: &str,
+    key: &str,
+    component: &Component,
+) -> Result<Dimension> {
+    let mut result = rule.clone();
+    let mut used = false;
+    let mut bind = |path: &mut String| -> Result<()> {
+        if let Some((prefix, member)) = path.split_once('.') {
+            if prefix != alias || !component.members.iter().any(|(name, _)| name == member) {
+                return Err(format!("unknown member {path} in {owner}"));
+            }
+            *path = format!("{owner}.{key}.{member}");
+            used = true;
+        }
+        Ok(())
+    };
+    match &mut result.measure {
+        Measure::Gap(a, b) | Measure::Clearance(a, b, _) => {
+            bind(a)?;
+            bind(b)?;
+        }
+        Measure::X(p)
+        | Measure::Y(p)
+        | Measure::Z(p)
+        | Measure::Height(p)
+        | Measure::Bore(p, _)
+        | Measure::Diameter(p, _) => bind(p)?,
+    }
+    if !used {
+        return Err(format!("expected a reference to {alias}.member"));
+    }
+    Ok(result)
 }
 
 pub fn check_guide() -> String {

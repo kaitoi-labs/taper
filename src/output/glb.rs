@@ -2,7 +2,7 @@
 use super::*;
 use crate::mesh::paint::{linear, Ramp};
 use crate::{design::Pattern, mesh::shading::display};
-mod tile;
+pub(super) mod tile;
 use std::collections::BTreeSet;
 use std::hash::{DefaultHasher, Hasher};
 
@@ -34,7 +34,14 @@ fn material(
                 alpha = s;
                 r#","alphaMode":"BLEND""#.into()
             }
-            Effect::Glow => format!(r#","emissiveFactor":[{},{},{}]"#, s * r, s * g, s * b),
+            Effect::Glow | Effect::BrightGlow(_) => {
+                if let Effect::BrightGlow(n) = kind {
+                    let key = "KHR_materials_emissive_strength";
+                    extensions.insert(key);
+                    optics = format!(r#""{key}":{{"emissiveStrength":{n}}}"#);
+                }
+                format!(r#","emissiveFactor":[{},{},{}]"#, s * r, s * g, s * b)
+            }
             Effect::Coat | Effect::Glass => {
                 let (key, factor) = if kind == Effect::Glass {
                     ("KHR_materials_transmission", "transmissionFactor")

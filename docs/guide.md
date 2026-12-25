@@ -17,6 +17,7 @@ Read the [first script](#from-a-script-to-a-part) for a complete part, then [wri
 | --- | --- |
 | `design` and `param` | Name a design and give shared dimensions or angles editable values. |
 | `part` and `\|>` | Construct a solid, then apply each operation in order. [Build a part](#build-one-solid-in-operation-order). |
+| `layout` | [Share XY locations](#share-locations-between-holes-and-hardware) across bores, posts and component instances. |
 | `component` and `instances` | Define a reusable assembly and place copies. [Repeat around an axis](#repeat-a-detail-around-an-axis). |
 | `finish` and `material` | Assign [surface properties](#editable-material-recipes) or [write expressions](#write-a-procedural-material) that generate maps when the model builds. |
 
@@ -53,6 +54,47 @@ The skill asks the agent to compare each major revision with the photo from the 
 On longer builds the [report helper](../.agents/skills/model-solids/scripts/report.mjs) updates one local HTML page as the agent saves checkpoints. Open `index.html` to compare each timestamped capture with the photo, read the highlighted script and access the exported files. Keep the folder together when sharing. The native preview stays visible until a Blender Cycles render is ready. The report runs on Node.js 20.11 or newer with no dependencies or separate Python installation. Blender runs the optional render script with its bundled Python.
 
 
+### Share locations between holes and hardware
+
+Declare a keyed XY layout once. Reuse it to drill a pattern and position components. Here `pitch` moves the holes and pins together. A larger pin changes both hole diameters while preserving 0.1 mm of radial clearance. The foot stays 64 mm wide.
+
+```text
+design Mount
+param pitch = 32mm
+param pin = 5mm
+length half = scale(pitch,1,2)
+length bore = pin+0.2mm
+layout axes = {left:(-half,0mm),right:(half,0mm)}
+part foot = box(64mm,22mm,4mm) |> round(1mm)
+  |> holes = cutCylinder(-1mm,5mm,@axes,bore) |> color(#254452)
+component Post(d) {
+  stud = cylinder(d,14mm) |> color(#E8A44C)
+}
+instances pins = Post(pin) at @axes(0mm)
+each p in pins {
+  assert fit = clearance(foot,p.stud,2mm) == 0.1mm
+}
+```
+
+A layout uses previously declared lengths in the local coordinates of each consumer. Use `@axes(z)` for the component bases or `@axes(dx,dy,z)` when the stock has an XY offset. Account for the stock's placement separately. This pattern does not infer a mating constraint or follow a separate rotation. Edit the driving parameters to move both sides. Per-instance placement overrides are disabled for shared layouts.
+
+Both `cutCylinder(low,high,@axes,diameter)` and `joinCylinder(low,high,@axes,diameter)` expand into named features, here `holes_left` and `holes_right`. The 16-tool limit per solid and 48-character identifier limit apply after expansion. Use distinct keys and prefixes. Each entry must produce a valid operation. Keep the keys stable across revisions. For evenly spaced holes on a plate, the existing `row` and `bore` operations also work.
+
+### Check every copy
+
+The block above checks radial clearance at both studs. Add a key to `axes` and that stud inherits the same check. Remove the key and its check disappears. Reordering sites leaves names intact. A failed fit at the left stud reports the assertion line and `pins.left:fit`. Its part path stays `pins.left.stud`. Keep stable keys for future edits and links to physical bodies.
+
+Use `each alias in collection {` after declaring the instances. Put one named `assert` per line and end with `}` on its own line. Reference at least one `alias.member` in each measurement. Use plain part names for common stock, and normal length expressions for the target. Keep the alias distinct from previously declared names. Each rule name must be unique within the collection. The collection, site key and rule may each use the usual 48 characters.
+
+This works with layouts, explicit sites and indexed placements. For rows, rings or checks between different collections, write explicit assertions. Blocks cannot nest, move parts or declare geometry. A design allows up to 16,384 expanded checks. Checks describe a pose. They do not declare joints or certify a range of motion.
+
+Check for `each` in the target reader’s `spec brief`. If absent, replace the block with one check per key and update those lines whenever membership changes. For the two pins above use
+
+```text
+assert leftFit = clearance(foot,pins.left.stud,2mm) == 0.1mm
+assert rightFit = clearance(foot,pins.right.stud,2mm) == 0.1mm
+```
+
 ### Repeat a detail around an axis
 
 ```
@@ -76,6 +118,20 @@ Run `example` to list bundled scripts, one name per line. Use `example SLUG` to 
 Both CLIs discover scripts directly inside the package’s `examples/` folder. Use the package name from `Cargo.toml` as the file extension. Cargo embeds the scripts in the native executable at build time. Run `cargo build --release` after adding, changing or removing one. The npm CLI reads the files in the installed package.
 
 The old `.model` suffix remains valid for saved scripts and existing revision archives. The reader accepts source by content.
+
+### Script compatibility
+
+Existing scripts work unchanged. Leave the version line out for readers such as 0.8.0 and use only operations they support. A newer script can declare the minimum language level it needs on the next non-comment line after `design`.
+
+```text
+design Mount
+language 1
+param pitch = 32mm
+layout pins = {left:(-pitch/2,0mm),right:(pitch/2,0mm)}
+part plate = box(60mm,24mm,4mm) |> holes = cutCylinder(-1mm,5mm,@pins,4mm)
+```
+
+Run `spec brief` to check the reader's highest supported level. Level 1 includes shared layouts. A reader that understands the declaration stops before reading newer syntax if the required level is too high. Upgrade the reader in that case. Removing the line cannot make an older engine understand new operations.
 
 ## Make a mounting plate
 
@@ -144,10 +200,14 @@ Measure `z` at the rotation axis. A negative tilt raises the free end. Use the s
 
 ### Change one dimension
 
-Widen the through-hole from 6 to 8 mm. The first command reports the affected part and proposed dimensions in JSON. The second writes a new source file. The original stays unchanged.
+Use `params INPUT` on either CLI to list each top-level `param` and `length` in source order, with the line number, expression, resolved value and unit (mm or degrees). The JavaScript equivalent is `engine.params(source)`. This parses the script without building solids. Run `check` to validate geometry.
+
+Prefer editing the driving parameter. Setting a calculated length replaces its formula. Keep the original and write a new file. The npm CLI requires a fresh path. Here the hole widens from 6 to 8 mm. Check the affected parts and preview the proposal before saving it.
 
 ```sh
+cargo run --quiet --release -- params "$mount"
 cargo run --quiet --release -- inspect "$mount" --set bore=8mm
+cargo run --quiet --release -- views "$mount" "$out/trial" top iso --set bore=8mm
 cargo run --quiet --release -- save "$mount" "$out/wider.$ext" --set bore=8mm
 cargo run --quiet --release -- deliver "$out/wider.$ext" "$out/wider" --chord 20um
 ```
@@ -180,7 +240,7 @@ The npm CLI supports the same `check` and `inspect` commands. With the JavaScrip
 
 For an adjustable hinge, define `param swing = -58.5deg` and use `rotate swing 0deg 0deg` on the group with its pivot on the axle. A solid's local `rotate` also accepts named angles. Use up to three decimal places within ±720 degrees. Inspect the moving parts and the fixed pin at both settings. A list of moved parts alone cannot establish clearance.
 
-Use `check "$new" --against "$old"` to compare files. Repeat `--expect kind=path` for each intended effect. Parts can be `added`, `removed`, `moved`, `reshaped`, `recolored` or `reparented`. Use `group` for a named group that was added, removed, reparented or moved in its local frame. Moving a group also moves its members in world space. With no expectations, a comparison must produce no changes.
+Use `check "$new" --against "$old"` to compare files. Repeat `--expect kind=path` for each intended effect. Parts can be `added`, `removed`, `moved`, `reshaped`, `recolored` or `reparented`. Use `group` for a named group that was added, removed, reparented or moved in its local frame. Moving a group also moves its members in world space. With no expectations, a comparison must produce no changes. This also applies to `check INPUT --set name=value`. For a quick look at a proposed change, use `inspect INPUT --set name=value` or `views INPUT NEW_FOLDER iso --set name=value`.
 
 The JSON report lists changes, missing expectations and unexpected effects. Mismatches exit with code 2. Invalid designs and arguments also exit with code 2 and report a diagnostic on standard error. Shape comparison uses the evaluated solid representation. Equivalent geometry built differently may compare unequal. A permitted reshape can still have the wrong dimensions. Check critical geometry separately.
 
@@ -256,8 +316,11 @@ Change `neck` from 20 to 26 mm and the cap moves from Z = 31 to 37 mm. A `stack`
 An `assert` checks the evaluated design before delivery. Use `==` or `>=` with a length expression. Reference a part by its full path, including any instance key.
 
 - `x(part)`, `y(part)` and `z(part)` locate the part origin in world coordinates.
-- `height(part)` and `gap(lower,upper)` use the vertical extents of supported upright parts. A gap measures separation along world Z alone. It cannot establish lateral overlap or clearance in other directions.
+- `height(part)` and `gap(lower,upper)` use the vertical extents of supported upright parts, including turned profiles with rounded edges. A gap measures separation along world Z alone. It cannot establish lateral overlap or clearance in other directions.
 - `diameter(part,z)` and `bore(part,z)` measure outer and inner diameters at a local height on a cylinder or an unmodified straight-sided revolution. A solid section has zero bore. Choose a height strictly inside a band. Ambiguous sections and unsupported geometry produce an error.
+- `clearance(host,pin,z)` checks radial clearance at one height along the host’s local axis. A 4 mm pin in a 4.4 mm concentric hole gives 0.2 mm of clearance. Choose a plane inside both parts, clear of caps and shoulders.
+
+A failed check names the line and assertion. A measured negative clearance means interference at that section. “Cannot measure” means the check could not establish the value. Check for a shifted pin, a broken wall or an unsupported shape. Keep the last verified model and check the fit independently on the STEP if necessary. A failed assertion still blocks delivery.
 
 ### Generate checks from a written brief
 
@@ -530,6 +593,8 @@ Set the refractive index with `|> ior(1.46)` to adjust reflections on a nonmetal
 
 Add one optional effect before `on`. For a transparent lens use `finish lens = surface(0,12,38) |> glass(94) on #DBF1FE`. For a translucent overlay use `|> opacity(35)`. Clear lacquer takes `|> coat(75)` and an illuminated indicator takes `|> glow(80)`. Each amount is a whole percentage. Glass requires zero metallic. Use an environment-lit viewer with support for the glTF transmission and clearcoat extensions. The preview approximates the nearest transparent layer over opaque surfaces. It does not simulate refraction through several interfaces.
 
+For bright emitters, `glow(80,4)` keeps the normal 80% color and sets a 4× linear multiplier via `KHR_materials_emissive_strength` in GLB. Use whole multipliers from 1 to 100. Omitting the multiplier or choosing 1 keeps the original output. Viewers without this extension retain the base emission. The quick preview brightens and clips the surface without lighting nearby parts. Verify the exported model under the intended exposure. An emission map and a uniform glow are mutually exclusive.
+
 `style(panel)` keeps case and uses connected 5 × 7 lettering. Without it, the original alphabet folds lowercase to capitals. A `glyph` matches the exact quoted character before folding. Its first profile is the outline and up to two more profiles open holes. Give each point in actual local lengths about the letter center. Repeat the stage for a detached dot. Set the pitch wide enough for your custom shapes.
 
 ### Editable material recipes
@@ -722,9 +787,9 @@ With `--layout compact` and `--chord`, a guided hollow oval can use fewer sample
 
 ### Protecting a circular fit
 
-Run `seats "$approved"` to propose checks. Review the output once and keep the chosen lines in a separate file for `check`, `export` or `deliver` with `--checks FILE`. For example, `assert boltFit = clearance(cover,bolt,1.25mm) == 0.55mm` measures the radial difference at 1.25 mm along the cover’s local Z axis. Moving the pair together preserves the relationship. A broken wall, lost part or shifted axis fails the check.
+Run `seats "$approved"` with either CLI to propose checks. The JavaScript equivalent is `engine.seats(source)` or `engine.seats(source, { set: ["shaft=4mm"] })`. This returns assertion text and reports an error if no supported positive clearances are found. Review the output once and keep the chosen lines in a separate file for `check`, `export` or `deliver` with `--checks FILE`. For example, `assert boltFit = clearance(cover,bolt,1.25mm) == 0.55mm` measures the radial difference at 1.25 mm along the cover’s local Z axis. Moving the pair together preserves the relationship. A broken wall, lost part or shifted axis fails the check.
 
-Discovery samples sections in plates and straight extrusions with complete round bores and coaxial pins, including stepped bolts. It emits positive exact gaps expressible to a micrometre. Unsupported, ambiguous or intervening geometry may be omitted. A candidate can be incidental. These checks cover the chosen planes only. Check other dimensions, contact, clearances between planes and collisions separately.
+Discovery samples complete round bores with coaxial pins, including stepped bolts. It supports plates, straight extrusions, drilled turned stock and straight-sided turned sleeves. A solid cylinder has no bore. It emits positive exact gaps expressible to a micrometre. Unsupported, ambiguous or intervening geometry may be omitted. A candidate can be incidental. These checks cover the chosen planes only. Check other dimensions, contact, clearances between planes and collisions separately.
 
 ## Delivery and storage
 

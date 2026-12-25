@@ -106,6 +106,7 @@ fn studio(
             }
             Effect::Opacity => s * base + (1. - s) * b,
             Effect::Glow => base.hypot(s.sqrt() * f64::from(emitter[i])),
+            Effect::BrightGlow(n) => base.hypot((s * f64::from(n)).sqrt() * f64::from(emitter[i])),
             Effect::Coat => base + s * (96. * (shine.powi(3) + band.powi(3)) + 90. * rim),
         };
         channel(light)

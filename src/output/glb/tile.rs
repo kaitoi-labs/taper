@@ -91,12 +91,6 @@ pub(super) fn maps(
 ) -> Vec<Vec<u8>> {
     channels(program)
         .map(|channel| {
-            let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
-            let mut header = Vec::new();
-            header.extend((tile.width as u32).to_be_bytes());
-            header.extend((tile.height as u32).to_be_bytes());
-            header.extend([8, 2, 0, 0, 0]);
-            chunk(&mut out, b"IHDR", &header);
             let mut raw = Vec::with_capacity(tile.height * (tile.width * 3 + 1));
             for row in tile.pixels.chunks_exact(tile.width) {
                 raw.push(0);
@@ -109,16 +103,32 @@ pub(super) fn maps(
                     });
                 }
             }
-            let z = if program.is_some_and(|p| p.detail.is_some()) {
-                miniz_oxide::deflate::compress_to_vec_zlib(&raw, 3)
-            } else {
-                stored(raw)
-            };
-            chunk(&mut out, b"IDAT", &z);
-            chunk(&mut out, b"IEND", &[]);
-            out
+            rgb(
+                tile.width,
+                tile.height,
+                raw,
+                program.is_some_and(|p| p.detail.is_some()),
+            )
         })
         .collect()
+}
+
+// Input rows include a PNG filter byte.
+pub(in crate::output) fn rgb(width: usize, height: usize, raw: Vec<u8>, compress: bool) -> Vec<u8> {
+    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+    let mut header = Vec::new();
+    header.extend((width as u32).to_be_bytes());
+    header.extend((height as u32).to_be_bytes());
+    header.extend([8, 2, 0, 0, 0]);
+    chunk(&mut out, b"IHDR", &header);
+    let z = if compress {
+        miniz_oxide::deflate::compress_to_vec_zlib(&raw, 3)
+    } else {
+        stored(raw)
+    };
+    chunk(&mut out, b"IDAT", &z);
+    chunk(&mut out, b"IEND", &[]);
+    out
 }
 
 fn stored(raw: Vec<u8>) -> Vec<u8> {

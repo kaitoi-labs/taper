@@ -22,7 +22,7 @@ fn run() -> Result<()> {
             return Ok(());
         }
         "" | "-h" | "--help" => {
-            println!("{NAME} {VERSION}\n  {NAME} doctor [--json]  Check optional agent tools with Node.js 20.11+\n  {NAME} tools install [--replay | --vision]\n  {NAME} files status [--json] | install [PATH] | update [PATH] | uninstall\n  {NAME} replay REPORT|SCRIPT --output NEW.mp4 [--help]\n  {NAME} example [SLUG [DIRECTORY]]   List examples, print one, or create SLUG.{NAME} without overwriting\n  {NAME} spec [brief|checks]\n  {NAME} seats INPUT [--set field=value ...]  Print candidate clearance checks for aligned circular seats\n  {NAME} check INPUT [--checks RULES] [--set field=value ...] [--against BASE] [--expect kind=path ...]\n    Compare all part changes and group frames. Without --against, --set compares to the original input.\n    Kinds are added, removed, reshaped, moved, recolored, reparented and group.\n    For export and deliver, use --against BASE with optional --expect kind=path entries to check the full design before writing.\n  {NAME} inspect INPUT [--set field=value ...]\n  {NAME} export INPUT OUTPUT.step|.glb|.stl|.obj [--atlas SIZE] [--step-layout auto|separate|grouped] [--flush sync|buffered] [--checks RULES] [--part PATH] [--set field=value ...] [--segments N | --chord 0.02mm [--min-radial N]] [--layout shared|rings|compact|assembly|lightweight|loops|seams (last two OBJ only)]\n    --atlas packs UVs for OBJ or GLB, including the GLB from deliver. SIZE is a power of two from 256 to 16384.\n    --layout rings retains more circles on drilled walls. Lightweight uses assembly sampling with fewer wire faces where possible. Check patterned finishes before delivery. Compact simplifies wall and planar divisions. With --chord it also balances wire sections, whose corners can extend outside the nominal circle. Shared is the default. Loops adds support rings on long closed quad strips in OBJ. Seams adds strips along sharp edges. For edits, select adjacent support vertices too.\n    --chord auto selects a display target and defaults to assembly layout. Explicit --chord sets STL, GLB and OBJ resolution from stock radius or half the shell width. Arc handles also account for bend and tube size. Sweeps adapt both the angle and the height spacing. OBJ exports mixed quads and triangles in millimetres. It is not a total error bound.\n  {NAME} deliver INPUT NEW_FOLDER [--atlas SIZE] [--step-layout auto|separate|grouped] [--flush sync|buffered] [--checks RULES] [--part PATH] [--set field=value ...] [--segments N | --chord 0.02mm [--min-radial N]] [--layout shared|rings|compact|assembly|lightweight]\n  {NAME} save INPUT OUTPUT.{NAME} [--set field=value ...]\n  {NAME} preview INPUT OUT.ppm [--part PATH] [--chord LENGTH | --segments N] [--layout compact|assembly|lightweight|shared|rings]\n    --part uses one exact part name from inspect. Placement and assembly fits are preserved.\n  {NAME} init INPUT FOLDER\n  {NAME} edit FOLDER --base N --set field=value\n  {NAME} undo FOLDER --base N\n  {NAME} upgrade FOLDER --base N\n  {NAME} verify FOLDER\n  {NAME} audit FOLDER\n    Verify requires exact replay. Audit reports archive integrity and replay separately. Upgrade saves a new revision with the current generator.");
+            println!("{NAME} {VERSION}\n  {NAME} doctor [--json]  Check optional agent tools with Node.js 20.11+\n  {NAME} tools install [--replay | --vision]\n  {NAME} files status [--json] | install [PATH] | update [PATH] | uninstall\n  {NAME} replay REPORT|SCRIPT --output NEW.mp4 [--help]\n  {NAME} example [SLUG [DIRECTORY]]   List examples, print one, or create SLUG.{NAME} without overwriting\n  {NAME} spec [brief|checks]\n  {NAME} seats INPUT [--set field=value ...]  Print candidate clearance checks for aligned circular seats\n  {NAME} check INPUT [--checks RULES] [--set field=value ...] [--against BASE] [--expect kind=path ...]\n    Compare all part changes and group frames. Without --against, --set compares to the original input. Declare each intended change with --expect or check expects no changes.\n    Kinds are added, removed, reshaped, moved, recolored, reparented and group.\n    For export and deliver, use --against BASE with optional --expect kind=path entries to check the full design before writing.\n  {NAME} params INPUT  List named dimensions and angles without building solids.\n  {NAME} inspect INPUT [--set field=value ...]\n  {NAME} export INPUT OUTPUT.step|.glb|.stl|.obj [--atlas SIZE] [--step-layout auto|separate|grouped] [--flush sync|buffered] [--checks RULES] [--part PATH] [--set field=value ...] [--segments N | --chord 0.02mm [--min-radial N]] [--layout shared|rings|compact|assembly|lightweight|loops|seams (last two OBJ only)]\n    --atlas packs UVs for OBJ or GLB, including the GLB from deliver. SIZE is a power of two from 256 to 16384.\n    --layout rings retains more circles on drilled walls. Lightweight uses assembly sampling with fewer wire faces where possible. Check patterned finishes before delivery. Compact simplifies wall and planar divisions. With --chord it also balances wire sections, whose corners can extend outside the nominal circle. Shared is the default. Loops adds support rings on long closed quad strips in OBJ. Seams adds strips along sharp edges. For edits, select adjacent support vertices too.\n    --chord auto selects a display target and defaults to assembly layout. Explicit --chord sets STL, GLB and OBJ resolution from stock radius or half the shell width. Arc handles also account for bend and tube size. Sweeps adapt both the angle and the height spacing. OBJ exports mixed quads and triangles in millimetres. It is not a total error bound.\n  {NAME} deliver INPUT NEW_FOLDER [--atlas SIZE] [--step-layout auto|separate|grouped] [--flush sync|buffered] [--checks RULES] [--part PATH] [--set field=value ...] [--segments N | --chord 0.02mm [--min-radial N]] [--layout shared|rings|compact|assembly|lightweight]\n  {NAME} save INPUT OUTPUT.{NAME} [--set field=value ...]\n  {NAME} views INPUT NEW_FOLDER [iso front top ...] [--set field=value ...]  PNGs only. Also back, left, right.\n  {NAME} preview INPUT OUT.ppm [--part PATH] [--chord LENGTH | --segments N] [--layout compact|assembly|lightweight|shared|rings]\n    --part uses one exact part name from inspect. Placement and assembly fits are preserved.\n  {NAME} init INPUT FOLDER\n  {NAME} edit FOLDER --base N --set field=value\n  {NAME} undo FOLDER --base N\n  {NAME} upgrade FOLDER --base N\n  {NAME} verify FOLDER\n  {NAME} audit FOLDER\n    Verify requires exact replay. Audit reports archive integrity and replay separately. Upgrade saves a new revision with the current generator.");
             return Ok(());
         }
         "doctor" | "tools" | "replay" | "files" => {
@@ -61,6 +61,15 @@ try {
                 Err("Optional tool command failed".into())
             };
         }
+        "params" => {
+            let input = args.next().ok_or("missing input source")?;
+            if args.next().is_some() {
+                return Err("expected only an input script".into());
+            }
+            let source = fs::read_to_string(&input).map_err(|e| format!("{input}: {e}"))?;
+            println!("{}", modeling::report::params(&source)?);
+            return Ok(());
+        }
         "example" => return examples::run(args),
         "spec" => {
             let reference = match (args.next().as_deref(), args.next()) {
@@ -72,8 +81,8 @@ try {
             print!("{reference}");
             return Ok(());
         }
-        "seats" | "check" | "inspect" | "export" | "deliver" | "save" | "preview" | "init"
-        | "edit" | "undo" | "verify" | "audit" | "upgrade" => {}
+        "views" | "seats" | "check" | "inspect" | "export" | "deliver" | "save" | "preview"
+        | "init" | "edit" | "undo" | "verify" | "audit" | "upgrade" => {}
         _ => return Err("unknown command. Use --help.".into()),
     }
     let input = args.next().ok_or("missing input source")?;
@@ -100,7 +109,19 @@ try {
     let mut step_layout = None;
     let mut part = None;
     let compares = matches!(cmd.as_str(), "check" | "export" | "deliver");
+    let mut cameras = 0;
     while let Some(k) = args.next() {
+        if cmd == "views" && k != "--set" {
+            let i = output::VIEWS
+                .iter()
+                .position(|file| file.strip_suffix(".png") == Some(&k))
+                .ok_or("expected iso, front, back, left, right, top or --set")?;
+            if cameras & (1 << i) != 0 {
+                return Err("duplicate view".into());
+            }
+            cameras |= 1 << i;
+            continue;
+        }
         let v = args.next().ok_or("missing option value")?;
         match k.as_str() {
             "--atlas" if matches!(cmd.as_str(),"export"|"deliver") && atlas.is_none() => {
@@ -237,6 +258,22 @@ try {
     } else {
         fs::read_to_string(&input).map_err(|e| format!("{input}: {e}"))?
     };
+    if cmd == "views" {
+        let folder = target.ok_or("missing output folder")?;
+        if cameras == 0 {
+            cameras = 1 | 2 | 32;
+        }
+        let images = output::views_with(&source, cameras, &settings)?;
+        fs::create_dir(&folder).map_err(|e| e.to_string())?;
+        for (name, bytes) in images {
+            let path = Path::new(&folder).join(name);
+            fs::File::create_new(&path)
+                .and_then(|mut f| std::io::Write::write_all(&mut f, &bytes))
+                .map_err(|e| e.to_string())?;
+            println!("{}", path.display());
+        }
+        return Ok(());
+    }
     let doc = Document::open(&source)?;
     let proposal = if settings.is_empty() {
         None
@@ -269,6 +306,7 @@ try {
         } else {
             None
         };
+        let no_expectations = expected.is_empty();
         let report = check(
             scene,
             diff.as_ref()
@@ -277,6 +315,9 @@ try {
         )?;
         println!("{report}");
         if report["ok"] != true {
+            if no_expectations {
+                return Err("change scope mismatch: expected no changes. Use --expect kind=path for each intended change, or inspect to review the model.".into());
+            }
             return Err("change scope mismatch".into());
         }
         if cmd == "check" {
@@ -391,7 +432,11 @@ try {
         ("save", suffix)
             if segments.is_none() && (suffix == "model" || suffix.eq_ignore_ascii_case(NAME)) =>
         {
-            language::rewrite(&source, &settings)?.into_bytes()
+            proposal
+                .as_ref()
+                .map_or(source.as_str(), |p| p.source())
+                .as_bytes()
+                .to_vec()
         }
         ("save", _) => {
             return Err(format!(

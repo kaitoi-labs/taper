@@ -25,7 +25,12 @@ const help = `${name} ${version}
   ${id} spec [brief]
   ${id} example [name]
   ${id} check INPUT [--set name=value ...] [--against BASE] [--expect kind=path ...] [--checks RULES]
+    With --set or --against, declare each intended change with --expect or check expects no changes.
   ${id} inspect INPUT [--set name=value ...]
+  ${id} seats INPUT [--set name=value ...]  Suggest checks for concentric fits.
+  ${id} params INPUT  List named dimensions and angles without building solids.
+  ${id} save INPUT NEW_FILE.${id} [--set name=value ...]
+  ${id} views INPUT NEW_DIRECTORY [iso front top ...] [--set name=value ...]  PNGs only. Also back, left, right.
   ${id} view INPUT.step NEW.html
   ${id} deliver INPUT NEW_DIRECTORY [auto|1-1000] [assembly|lightweight|compact|rings|shared] [iso|front|back|left|right|top] [auto|separate|grouped] [--atlas SIZE]`
 // Check every destination before copying any skill. A repeat installation
@@ -110,6 +115,7 @@ const previousFiles = new Map([
   [join('scripts', 'depth.py'), ['da0fd3fc6c449980effd0fe8b3bae01da0c6c3018c8a9b2b4b6909752870f7d9']],
   ['USAGE.md', ['ccce3e0998fe865834d8d03e7645009b3d30ef820ebfd5e307aff7995ba89e5a', '4af8ae64db64d95631d7035847337e793ea1370dcd3b45babdd69f3b70d5f883', '9edfe281df199f9f4a304d526bcc7d40e80805668f36cb0679ff480bbf1769ab', 'e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
   ['SKILL.md', [
+    'f7233a7761563a06f606ae3de5bfcc1bd81366bcee53d245d005337bb5a79a83',
     '04bd402bea5e12c6417015159d2eddc217a5feeebb5d55d532231640a0b3380a',
     '35676a4349b89e499ba9737035472cc72911778d477d3693a070214d9c5fabf7',
     'acdaf4ffaff92a7814877ae24fc87153861d80b92e81dc78c0d627391e076034',
@@ -136,6 +142,8 @@ async function checkInstalled(from, to, existing, updates) {
       // Add new bundled files without silently restoring arbitrary deleted files.
       if ([join('scripts', 'contours.py'), join('scripts', 'finishes.py'), join('scripts', 'quality.py'),
         join('references', 'materials.md'), join('references', 'quality.md'),
+        join('references', 'catalog.md'), join('references', 'construction.md'),
+        join('references', 'inspection.md'), join('references', 'workflow.md'),
         join('scripts', 'replay.py'), join('scripts', 'replay_film.py'), join('scripts', 'replay_views.py'),
         join('scripts', 'replay_cache.py'), join('scripts', 'replay_glb.py'), join('scripts', 'replay_recipe.py'),
         join('scripts', 'replay_step.py'), join('scripts', 'replay_voice.py'), join('scripts', 'replay_sync.py'),
@@ -189,7 +197,7 @@ try {
     if (!arg) console.log(list.map(f => parse(f).name).join('\n'))
     else if (list.includes(`${arg}.${id}`)) process.stdout.write(await readFile(join(examples, `${arg}.${id}`)))
     else throw Error('Unknown example')
-  } else if ((cmd === 'check' || cmd === 'inspect') && arg) {
+  } else if (['check', 'inspect', 'seats'].includes(cmd) && arg) {
     const load = async file => new TextDecoder('utf-8', {fatal: true}).decode(await readFile(file))
     const opts = {set: [], expect: []}
     for (let i = 4; i < process.argv.length; i += 2) {
@@ -203,8 +211,44 @@ try {
     }
     const engine = await createEngine()
     const report = engine[cmd](await load(arg), opts)
-    console.log(JSON.stringify(report))
-    if (cmd === 'check' && !report.ok) process.exitCode = 1
+    if (cmd === 'seats') process.stdout.write(report)
+    else console.log(JSON.stringify(report))
+    if (cmd === 'check' && !report.ok) {
+      if (!opts.expect.length) console.error('change scope mismatch: expected no changes. Use --expect kind=path for each intended change, or inspect to review the model.')
+      process.exitCode = 1
+    }
+  } else if (cmd === 'params' && arg && args.length === 2) {
+    const source = new TextDecoder('utf-8', {fatal:true}).decode(await readFile(arg))
+    console.log(JSON.stringify((await createEngine()).params(source)))
+  } else if ((cmd === 'views' || cmd === 'save') && arg && dest) {
+    const set = [], cameras = []
+    for (let i = 3; i < args.length; ++i) {
+      if (args[i] === '--set') {
+        if (!args[++i]) throw Error('Missing value for --set')
+        set.push(args[i])
+      } else if (cmd === 'views') cameras.push(args[i])
+      else throw Error('Unknown save option ' + args[i])
+    }
+    const original = new TextDecoder('utf-8', {fatal:true}).decode(await readFile(arg))
+    const engine = await createEngine()
+    const source = set.length ? engine.edit(original, set) : original
+    if (cmd === 'save') {
+      if (!['.' + id, '.model'].includes(parse(dest).ext.toLowerCase()))
+        throw Error('Save requires a .' + id + ' script path')
+      // Resolve both revisions before writing. A change report can include
+      // unexpected parts when the caller hasn't provided an expectation list.
+      engine.check(original, { set })
+      await writeFile(dest, source, {flag: 'wx'})
+      console.log(dest)
+    } else {
+      const images = engine.views(source, cameras.length ? cameras : undefined)
+      await mkdir(dest)
+      for (const [view, png] of Object.entries(images).sort(([a],[b]) => a.localeCompare(b))) {
+        const file = join(dest, view + '.png')
+        await writeFile(file, png, {flag: 'wx'})
+        console.log(file)
+      }
+    }
   } else if (cmd === 'view' && arg && dest && process.argv.length === 5) {
     const { viewStep } = await import('./view.mjs')
     await viewStep(arg, dest, id[0].toUpperCase() + id.slice(1) + ' ' + version)

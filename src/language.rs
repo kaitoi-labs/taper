@@ -21,6 +21,7 @@ mod lettering;
 mod profiles;
 #[derive(Default)]
 struct Vars {
+    layouts: BTreeMap<String, assembly::Layout>,
     angles: BTreeMap<String, i32>,
     lengths: BTreeMap<String, Length>,
     profiles: BTreeMap<String, Vec<Length>>,
@@ -109,14 +110,23 @@ struct Spec {
     constructor: Option<(&'static str, &'static [&'static str])>,
     lower: fn(&Args) -> Operation,
 }
+/// Highest supported script level. Unmarked designs keep their original syntax.
+pub const LANGUAGE_VERSION: u32 = 1;
+
+fn language_guide() -> String {
+    format!("Optional language {LANGUAGE_VERSION} on its own line immediately after design declares the minimum script level. This engine supports through level {LANGUAGE_VERSION}.\n")
+}
+
 pub fn spec() -> String {
     let mut out =
         String::from("design <name>\nlength|param <name> = <length expression>\nlengths in mm or um, parentheses, + - and integer * /\n");
+    out.push_str(&language_guide());
     out.push_str(profiles::GUIDE);
     out.push_str(finish::GUIDE);
     out.push_str(lettering::GUIDE);
     out.push_str(&dimension::guide());
     out.push_str(assembly::SYNTAX);
+    out.push_str(assembly::LAYOUT_GUIDE);
     out.push_str(&composition::guide());
     out.push_str(assembly::OVERRIDE);
     out.push('\n');
@@ -629,6 +639,24 @@ pub fn parse(source: &str, overrides: &Overrides) -> Result<Design> {
 }
 
 fn parse_source(source: &str) -> Result<Design> {
+    parse_recording(source, &mut |_| {})
+}
+
+pub(crate) struct Declaration<'a> {
+    pub name: &'a str,
+    pub kind: &'a str,
+    pub expression: &'a str,
+    pub line: usize,
+    pub value: f64,
+    pub unit: &'static str,
+}
+
+// Report exactly the declarations and units recognized by the compiler.
+// No second grammar, geometry evaluation or retained metadata on the scene.
+pub(crate) fn parse_recording(
+    source: &str,
+    record: &mut dyn FnMut(Declaration<'_>),
+) -> Result<Design> {
     let lines = edit::statements(source)?;
     let mut design = Design {
         name: String::new(),
@@ -653,6 +681,13 @@ fn parse_source(source: &str) -> Result<Design> {
                     return Err("start with design <name>".into());
                 }
                 design.name = id(rest)?;
+                continue;
+            }
+            if kind == "language" {
+                return Err(edit::LANGUAGE_POSITION.into());
+            }
+            if kind == "each" {
+                library.each(rest, &mut it, &mut line, &vars, &mut names, &mut design)?;
                 continue;
             }
             if kind == "override" {
@@ -701,18 +736,35 @@ fn parse_source(source: &str) -> Result<Design> {
                     }
                     Operation::Instances(batch)
                 }
+                "layout" => {
+                    let layout = assembly::layout(body, &vars)?;
+                    vars.layouts.insert(name, layout);
+                    continue;
+                }
                 "profile" => {
                     profiles::define(name, body, &mut vars)?;
                     continue;
                 }
                 "length" | "param" => {
                     let expr = body.strip_prefix('=').ok_or("expected = before length")?;
+                    let mut emit = |value, unit| {
+                        record(Declaration {
+                            name: &name,
+                            kind,
+                            line,
+                            expression: expr.trim(),
+                            value,
+                            unit,
+                        })
+                    };
                     if kind == "param" && expr.trim().ends_with("deg") {
                         let value = fields::rotation_angle(expr.trim(), &vars)?;
+                        emit(f64::from(value) / 1000.0, "deg");
                         vars.angles.insert(name, value);
                         continue;
                     }
                     let v = math::length(expr, &vars)?;
+                    emit(v.mm(), "mm");
                     vars.lengths.insert(name, v);
                     continue;
                 }

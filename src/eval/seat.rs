@@ -89,14 +89,17 @@ fn circle(b: &Boundary, center: XY, z: f64, inside: bool) -> Option<f64> {
     }
     Some(r)
 }
-fn hole(host: &Solid, center: XY, z: f64) -> Option<f64> {
-    match host {
+fn hole(host: &Instance, center: XY, z: f64) -> Option<f64> {
+    match &*host.solid {
         Solid::Plate { holes, height, .. } if z > EPS && z < height - EPS => holes
             .iter()
             .find(|h| !h.hex && same([h.x, h.y], center))
             .map(|h| h.radius),
-        Solid::Extrude(_) => circle(boundary(host)?, center, z, true),
-        _ => None,
+        Solid::Revolve(t) if t.boundary.is_none() && same(center, [0.; 2]) => {
+            let r = dimension::diameter(host, z, true).ok()? / 2.;
+            (r > EPS).then_some(r)
+        }
+        solid => circle(boundary(solid)?, center, z, true),
     }
 }
 pub(super) fn gap(host: &Instance, pin: &Instance, z: f64) -> Option<f64> {
@@ -106,7 +109,7 @@ pub(super) fn gap(host: &Instance, pin: &Instance, z: f64) -> Option<f64> {
     }
     let offset = sub(pin.frame.point(pin.at), host.frame.point(host.at));
     let center = [dot(offset, axes[0]), dot(offset, axes[1])];
-    let bore = hole(&host.solid, center, z)?;
+    let bore = hole(host, center, z)?;
     let height = (z - dot(offset, axes[2])) * dot(axes[2], pin.frame.axes[2]);
     let shaft = match &*pin.solid {
         Solid::Cylinder { radius, height: h } if height > EPS && height < h - EPS => *radius,
@@ -125,18 +128,31 @@ pub fn seats(scene: &Scene) -> Result<Vec<(String, String, f64, f64)>> {
     let mut budget = 2_000_000usize;
     for host in scene.parts() {
         let mut levels = vec![];
-        match &*host.solid {
-            Solid::Plate { height, holes, .. } if !holes.is_empty() => levels.push(*height / 2.),
-            Solid::Extrude(e) => {
-                for face in e.boundary.faces.iter().filter(|f| f.cap.is_none()) {
+        let cost = match &*host.solid {
+            Solid::Plate { height, holes, .. } if !holes.is_empty() => {
+                levels.push(*height / 2.);
+                1
+            }
+            Solid::Revolve(t) if t.plain_section().is_ok() => {
+                // In a counterclockwise profile the bore runs downwards.
+                for edge in &t.bands {
+                    if edge.a[0] > 0. && edge.a[0] == edge.b[0] && edge.a[1] > edge.b[1] {
+                        levels.push((edge.a[1] + edge.b[1]) / 2.);
+                    }
+                }
+                t.bands.len()
+            }
+            solid => {
+                let Some(b) = boundary(solid) else { continue };
+                for face in b.faces.iter().filter(|f| f.cap.is_none()) {
                     let ring = &face.rings[0];
                     if ring[0].angle < 0. {
                         levels.push((ring[0].a[2] + ring[face.upper()].a[2]) / 2.)
                     }
                 }
+                b.faces.len()
             }
-            _ => continue,
-        }
+        };
         levels.sort_by(f64::total_cmp);
         levels.dedup_by(|a, b| (*a - *b).abs() < EPS);
         for z in levels {
@@ -146,7 +162,7 @@ pub fn seats(scene: &Scene) -> Result<Vec<(String, String, f64, f64)>> {
                     continue;
                 }
                 budget = budget
-                    .checked_sub(boundary(&host.solid).map_or(1, |b| b.faces.len()))
+                    .checked_sub(cost)
                     .ok_or("seat discovery budget exceeded")?;
                 if let Some(clearance) = gap(host, pin, z) {
                     if clearance > EPS

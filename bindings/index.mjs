@@ -49,6 +49,17 @@ export async function createEngine(bytes) {
       geometry: (source, options) => edit(source, options, 'geometry')
     })
   }
+  const cameras = ['iso', 'front', 'back', 'left', 'right', 'top']
+  function views(source, selected = ['iso', 'front', 'top']) {
+    if (!Array.isArray(selected) || !selected.length || new Set(selected).size !== selected.length)
+      throw RangeError('Select one or more distinct views')
+    const indices = selected.map(direction)
+    const api = new WebAssembly.Instance(module, {}).exports
+    upload(api, source)
+    const status = api.views(indices.reduce((mask, camera) => mask | (1 << camera), 0))
+    if (status) message(api, status)
+    return Object.fromEntries(indices.map(i => [cameras[i], result(api, 7 + i)]))
+  }
   function preview(source, { width = 900, height = 600, view = 'iso' } = {}) {
     if (![width, height].every(v => Number.isInteger(v) && v > 0 && v <= 2048) || width * height > 1048576)
       throw RangeError('Expected 1–2048 pixels per side and at most 1048576 pixels')
@@ -60,9 +71,11 @@ export async function createEngine(bytes) {
     return { ...JSON.parse(info), ppm: result(api, 4) }
   }
   return Object.assign(build, {
-    preview,
+    preview, views,
     display: (source, options) => deliver(source, options, undefined, 'display'),
     geometry: (source, options) => deliver(source, options, undefined, 'geometry'),
+    params: source => analyze(3, source),
+    seats: (source, options) => analyze(4, source, options),
     edit: (source, set) => analyze(2, source, { set }),
     session,
     check: (source, options) => analyze(0, source, options),
@@ -101,7 +114,7 @@ export async function createEngine(bytes) {
     return { message: message(api, status), glb: result(api, 1), step: result(api, 2), stl: result(api, 3), ppm: result(api, 4) }
   }
   function direction(view) {
-    const camera = ['iso', 'front', 'back', 'left', 'right', 'top'].indexOf(view)
+    const camera = cameras.indexOf(view)
     if (camera < 0) throw RangeError('Unknown layout or view')
     return camera
   }

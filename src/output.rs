@@ -226,21 +226,9 @@ pub fn orbit_preview(
     Ok((still, mesh))
 }
 
-fn snapshot_impl(
-    source: &str,
-    size: [usize; 2],
-    view: u32,
-    corners: Option<&mut DisplayMesh>,
-    cancelled: &dyn Fn() -> bool,
-) -> Result<Snapshot> {
+fn prepare_preview(source: &str, cancelled: &dyn Fn() -> bool) -> Result<(Scene, Batch)> {
     if source.is_empty() || source.len() > 262144 {
         return Err("expected 1–262144 UTF-8 bytes".into());
-    }
-    if view > 5 {
-        return Err("unknown preview direction".into());
-    }
-    if !size.iter().all(|v| (1..=2048).contains(v)) || size[0] * size[1] > 1_048_576 {
-        return Err("preview requires 1–2048 pixels per side and at most 1048576 pixels".into());
     }
     let check = || {
         if cancelled() {
@@ -259,6 +247,82 @@ fn snapshot_impl(
         None,
     )?;
     check()?;
+    Ok((scene, batch))
+}
+
+/// File names follow the same camera indices as snapshot.
+pub const VIEWS: [&str; 6] = [
+    "iso.png",
+    "front.png",
+    "back.png",
+    "left.png",
+    "right.png",
+    "top.png",
+];
+
+/// Each set bit selects one camera. Resolve and tessellate only once.
+/// Use the same bounded raster as snapshot without invoking export writers.
+pub fn views(source: &str, mask: u32) -> Result<BTreeMap<&'static str, Vec<u8>>> {
+    views_with(source, mask, &crate::language::Overrides::new())
+}
+
+/// Apply optional overrides before evaluating the preview once.
+pub fn views_with(
+    source: &str,
+    mask: u32,
+    settings: &crate::language::Overrides,
+) -> Result<BTreeMap<&'static str, Vec<u8>>> {
+    if mask == 0 || mask >= 1 << VIEWS.len() {
+        return Err("invalid view selection".into());
+    }
+    let edited;
+    let source = if settings.is_empty() {
+        source
+    } else {
+        edited = crate::language::edited(source, settings)?;
+        &edited
+    };
+    let (scene, batch) = prepare_preview(source, &|| false)?;
+    let mut files = Files::new();
+    let (w, h) = (900, 600);
+    for (index, file) in VIEWS.into_iter().enumerate() {
+        if mask & (1 << index) == 0 {
+            continue;
+        }
+        let (ppm, _) = crate::preview::raster(
+            &scene,
+            &batch,
+            (index as u32, false),
+            &Producer::default(),
+            [w, h],
+            None,
+            &|| false,
+        )?;
+        // The P6 payload ends in exactly w*h contiguous RGB triples.
+        let mut rows = Vec::with_capacity((3 * w + 1) * h);
+        for row in ppm[ppm.len() - w * h * 3..].chunks_exact(w * 3) {
+            rows.push(0);
+            rows.extend_from_slice(row);
+        }
+        files.insert(file, glb::tile::rgb(w, h, rows, true));
+    }
+    Ok(files)
+}
+
+fn snapshot_impl(
+    source: &str,
+    size: [usize; 2],
+    view: u32,
+    corners: Option<&mut DisplayMesh>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Snapshot> {
+    if view > 5 {
+        return Err("unknown preview direction".into());
+    }
+    if !size.iter().all(|v| (1..=2048).contains(v)) || size[0] * size[1] > 1_048_576 {
+        return Err("preview requires 1–2048 pixels per side and at most 1048576 pixels".into());
+    }
+    let (scene, batch) = prepare_preview(source, cancelled)?;
     let (ppm, size_mm) = crate::preview::raster(
         &scene,
         &batch,

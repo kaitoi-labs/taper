@@ -4,6 +4,7 @@ use super::{math::Formula, *};
 use std::sync::Arc;
 
 pub(super) const OVERRIDE: &str = "override <instances>.<key>.<member> { color #RRGGBB }";
+pub(super) const LAYOUT_GUIDE: &str = "layout pins = {a:(-pitch,0mm),b:(pitch,2mm)} shares local XY. Use instances posts = Pin(d) at @pins(z) or @pins(dx,dy,z) and |> holes = cutCylinder(low,high,@pins,d) or joinCylinder. Each tool counts separately, named holes_a, holes_b.\n";
 pub(super) const SYNTAX: &str = "Fields with named lengths accept positional values or all labels in any order, such as wall:3mm, base:4mm.\npart <name> = <constructor> [|> at(x,y,z)] [|> color(#RRGGBB)]
 component <name>(<parameters>) { // one local member per line
   <member> = <constructor> [|> at(x,y,z)] [|> color(ink)]
@@ -138,12 +139,6 @@ impl Recipe {
         for stage in stages {
             if let Some((key, expr)) = stage.split_once('=') {
                 let key = key.trim();
-                if recipe.wall.len() >= crate::turn::wall::MAX_FEATURES {
-                    return Err(format!(
-                        "up to {} named wall operations",
-                        crate::turn::wall::MAX_FEATURES
-                    ));
-                }
                 let (name, raw) = call(expr.trim())?;
                 let mut field = [JOIN, PAD, CUT]
                     .into_iter()
@@ -155,13 +150,40 @@ impl Recipe {
                     .iter()
                     .take_while(|k| !matches!(k, Optional(..)))
                     .count()];
-                let (_, exprs) = profiles::bind(&field, &split(raw, ',')?, vars, Some(params))?;
-                if recipe
-                    .wall
-                    .insert(key.into(), (field.name, exprs))
-                    .is_some()
-                {
-                    return Err(format!("duplicate wall feature {key}"));
+                let mut insert_tool = |key: &str, exprs| -> Result<()> {
+                    if recipe.wall.len() >= crate::turn::wall::MAX_FEATURES {
+                        return Err(format!(
+                            "up to {} named wall operations",
+                            crate::turn::wall::MAX_FEATURES
+                        ));
+                    }
+                    if recipe
+                        .wall
+                        .insert(key.into(), (field.name, exprs))
+                        .is_some()
+                    {
+                        return Err(format!("duplicate wall feature {key}"));
+                    }
+                    Ok(())
+                };
+                let words = split(raw, ',')?;
+                match words.as_slice() {
+                    [lo, hi, targets, d]
+                        if (name == DRILL.name || name == BOSS.name)
+                            && targets.starts_with('@') =>
+                    {
+                        id(key)?;
+                        let centers = sites(&targets[1..], vars)?;
+                        let tool = profiles::Binding::cylinders([lo, hi, d], vars, params)?;
+                        for (site, center) in centers {
+                            let member = id(&format!("{key}_{site}"))?;
+                            insert_tool(&member, tool(*center))?;
+                        }
+                    }
+                    _ => {
+                        let (_, exprs) = profiles::bind(&field, &words, vars, Some(params))?;
+                        insert_tool(key, exprs)?;
+                    }
                 }
                 continue;
             }
@@ -363,12 +385,65 @@ pub(super) fn entries(s: &str) -> Result<Vec<(&str, &str)>> {
     split(inside(s, '{', '}')?, ',')?
         .into_iter()
         .map(|pair| {
-            let (key, pos) = pair.split_once(':').ok_or("expected key:(x,y,z)")?;
+            let (key, pos) = pair.split_once(':').ok_or("expected key:position")?;
             Ok((key.trim(), pos.trim()))
         })
         .collect()
 }
+pub(super) type Layout = Vec<(String, [Length; 2])>;
+
+pub(super) fn layout(body: &str, vars: &Vars) -> Result<Layout> {
+    let points = entries(body.strip_prefix('=').ok_or("expected = before layout")?)?;
+    if points.is_empty() || points.len() > MAX_INSTANCES {
+        return Err(format!("expected 1..={MAX_INSTANCES} layout sites"));
+    }
+    let mut keys = BTreeSet::new();
+    let mut out = Vec::with_capacity(points.len());
+    for (key, pos) in points {
+        if !keys.insert(key) {
+            return Err(format!("duplicate layout key {key}"));
+        }
+        let xy = split(inside(pos, '(', ')')?, ',')?;
+        let [x, y] = xy.as_slice() else {
+            return Err(format!("expected {key}:(x,y) in layout"));
+        };
+        out.push((id(key)?, [math::length(x, vars)?, math::length(y, vars)?]));
+    }
+    Ok(out)
+}
+
+fn sites<'a>(name: &str, vars: &'a Vars) -> Result<&'a Layout> {
+    vars.layouts
+        .get(name)
+        .ok_or_else(|| format!("unknown layout @{name}. Declare it before use"))
+}
+
 fn placement(s: &str, vars: &Vars) -> Result<Placement> {
+    if let Some(at) = s.strip_prefix('@') {
+        let (name, offset) = call(at)?;
+        let delta = split(offset, ',')?;
+        let (dx, dy, z) = match delta.as_slice() {
+            [z] => (0, 0, math::length(z, vars)?),
+            [x, y, z] => (
+                math::length(x, vars)?.nm(),
+                math::length(y, vars)?.nm(),
+                math::length(z, vars)?,
+            ),
+            _ => return Err("use @layout(z) or @layout(dx,dy,z)".into()),
+        };
+        let mut points = Vec::new();
+        for (key, [x, y]) in sites(name, vars)? {
+            points.push(Site {
+                key: key.clone(),
+                at: [
+                    Length::nanometres(x.nm() + dx)?,
+                    Length::nanometres(y.nm() + dy)?,
+                    z,
+                ],
+            });
+        }
+        return Ok(Placement::Sites(points));
+    }
     if valid_name(s) {
         return Ok(Placement::Row(s.into()));
     }
@@ -475,8 +550,90 @@ pub(super) struct Library {
     owners: BTreeMap<String, usize>,
     bound_count: usize,
     placed: usize,
+    repeated: usize,
 }
 impl Library {
+    pub fn each(
+        &mut self,
+        header: &str,
+        lines: &mut std::slice::Iter<'_, edit::Statement>,
+        line: &mut usize,
+        vars: &Vars,
+        names: &mut BTreeSet<String>,
+        design: &mut Design,
+    ) -> Result<()> {
+        const LIMIT: usize = MAX_INSTANCES * 8;
+        let hint = "expected each alias in collection {";
+        let words: Vec<_> = header
+            .strip_suffix('{')
+            .ok_or(hint)?
+            .split_whitespace()
+            .collect();
+        let [alias, "in", owner] = words.as_slice() else {
+            return Err(hint.into());
+        };
+        if !valid_name(alias) || names.contains(*alias) {
+            return Err(format!("invalid or shadowed alias {alias}"));
+        }
+        let idx = self
+            .owners
+            .get(*owner)
+            .ok_or_else(|| format!("unknown collection {owner}"))?;
+        let Operation::Instances(batch) = &design.features[*idx].op else {
+            unreachable!()
+        };
+        let Placement::Sites(sites) = &batch.placement else {
+            return Err(format!(
+                "each requires keyed sites on {owner}, use explicit assertions for a row or ring"
+            ));
+        };
+        let mut checks = Vec::new();
+        loop {
+            let stmt = lines.next().ok_or("each missing closing brace")?;
+            *line = stmt.first;
+            if stmt.code == "}" {
+                break;
+            }
+            let (_, rest) = stmt
+                .code
+                .split_once(char::is_whitespace)
+                .filter(|(op, _)| *op == dimension::ASSERT)
+                .ok_or("each accepts only assertions")?;
+            let eq = rest.find('=').ok_or("expected = after assertion name")?;
+            let name = id(rest[..eq].trim())?;
+            let rule = dimension::parse(dimension::ASSERT, &rest[eq..], vars)?;
+            self.repeated += sites.len();
+            if self.repeated > LIMIT {
+                return Err(format!(
+                    "too many repeated checks (limit {LIMIT} per design)"
+                ));
+            }
+            checks.push((stmt.first, name, rule));
+        }
+        if checks.is_empty() || sites.is_empty() {
+            return Err("empty each block or collection".into());
+        }
+        let mut expanded = Vec::with_capacity(sites.len() * checks.len());
+        for site in sites {
+            for (number, label, rule) in &checks {
+                *line = *number;
+                // The site identity is independent of order and of the member path.
+                let name = format!("{owner}.{}:{label}", site.key);
+                if !names.insert(name.clone()) {
+                    return Err(format!("duplicate check {name}"));
+                }
+                let d = dimension::at_site(rule, alias, owner, &site.key, &batch.template)?;
+                expanded.push(Feature {
+                    name,
+                    line: *number,
+                    op: Operation::Dimension(d),
+                });
+            }
+        }
+        design.features.extend(expanded);
+        Ok(())
+    }
+
     pub fn define(
         &mut self,
         name: String,
