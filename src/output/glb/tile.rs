@@ -60,8 +60,8 @@ pub(super) fn png(pattern: Pattern) -> Vec<u8> {
     out
 }
 
-/// RGB8 maps use stored deflate blocks, like the historical monochrome tile.
-/// Bound memory by baking a fixed resolution once for all uses of a recipe.
+/// Adaptive maps use lossless compression. Retain historical bytes for fixed maps.
+/// Reuse one bounded tile across all placements of a recipe.
 pub(super) enum Channel {
     Color,
     Normal,
@@ -109,25 +109,34 @@ pub(super) fn maps(
                     });
                 }
             }
-            let mut z = vec![0x78, 1];
-            let mut left = raw.len();
-            for block in raw.chunks(65535) {
-                left -= block.len();
-                let n = block.len() as u16;
-                z.push(u8::from(left == 0));
-                z.extend(n.to_le_bytes());
-                z.extend((!n).to_le_bytes());
-                z.extend(block);
-            }
-            let (mut a, mut b) = (1u32, 0u32);
-            for v in raw {
-                a = (a + u32::from(v)) % 65521;
-                b = (b + a) % 65521;
-            }
-            z.extend((b << 16 | a).to_be_bytes());
+            let z = if program.is_some_and(|p| p.detail.is_some()) {
+                miniz_oxide::deflate::compress_to_vec_zlib(&raw, 3)
+            } else {
+                stored(raw)
+            };
             chunk(&mut out, b"IDAT", &z);
             chunk(&mut out, b"IEND", &[]);
             out
         })
         .collect()
+}
+
+fn stored(raw: Vec<u8>) -> Vec<u8> {
+    let mut z = vec![0x78, 1];
+    let mut left = raw.len();
+    for block in raw.chunks(65535) {
+        left -= block.len();
+        let n = block.len() as u16;
+        z.push(u8::from(left == 0));
+        z.extend(n.to_le_bytes());
+        z.extend((!n).to_le_bytes());
+        z.extend(block);
+    }
+    let (mut a, mut b) = (1u32, 0u32);
+    for v in raw {
+        a = (a + u32::from(v)) % 65521;
+        b = (b + a) % 65521;
+    }
+    z.extend((b << 16 | a).to_be_bytes());
+    z
 }

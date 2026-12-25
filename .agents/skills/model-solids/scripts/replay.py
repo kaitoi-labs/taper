@@ -12,19 +12,25 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import replay_cache
+import replay_sync
+import replay_voice
 import replay_glb
-from replay_film import FPS, Film, encode
+from replay_film import FPS, Film, encode, voiceover
 from replay_recipe import load_recipe
 
 
 def options(engine, argv):
-    parser = argparse.ArgumentParser(prog=engine+" replay", description=__doc__, allow_abbrev=False)
+    parser = argparse.ArgumentParser(prog=engine+" replay", description=__doc__, allow_abbrev=False,
+        epilog="To sync numbered recordings, use "+engine+" replay film.mp4 --sync CLIPS -o voice.wav "
+               "or -o narrated.mp4. Use --timing FILE for alternate cues and --max-speed 1.0 to disable fitting. "
+               "Convert an existing SRT with "+engine+" replay film.voiceover.srt -o voice.csv.")
     parser.add_argument("source", type=Path, help="Build report folder or ."+engine+" script")
-    parser.add_argument("--output", "-o", type=Path, required=True, help="Unused .mp4 with voiceover text and SRT, or .jpg with --proof")
-    parser.add_argument("--format", choices=["landscape", "vertical", "square"], default="landscape")
+    parser.add_argument("--output", "-o", type=Path, required=True, help="Unused .mp4 with voiceover text, SRT and timed CSV, or .jpg with --proof")
+    parser.add_argument("--format", choices=["landscape", "vertical", "square"], default="landscape",
+                        help="Default landscape. For both layouts, run once per format with separate outputs.")
     parser.add_argument("--duration", type=int, choices=range(8, 91), metavar="SECONDS", default=27)
     parser.add_argument("--quality", choices=["preview", "high"], default="preview",
-                        help="High uses background Blender for Eevee motion and a Cycles still")
+                        help="Preview uses stills by default. Use high for final delivery with Blender motion and a Cycles still.")
     parser.add_argument("--camera", type=float, nargs=4, metavar=("AZ", "EL", "END_AZ", "END_EL"),
                         default=[-18, 28, 18, 23], help="Orbit angles in degrees")
     parser.add_argument("--before", type=Path, help="Original script for an edit sequence")
@@ -71,7 +77,7 @@ def options(engine, argv):
     if a.output.suffix.lower() not in suffixes or a.output.exists() or a.output.is_symlink():
         parser.error("Choose an unused "+suffixes[0]+" path")
     if not a.proof:
-        for suffix in (".voiceover.txt", ".voiceover.srt"):
+        for suffix in replay_voice.SUFFIXES:
             path = a.output.with_suffix(suffix)
             if path.exists() or path.is_symlink():
                 parser.error(f"File already exists: {path}")
@@ -326,9 +332,16 @@ def build(a, cli, engine, work):
 
 
 def main(engine, cli, argv):
+    if any(x.split("=",1)[0]=="--sync" for x in argv) or (argv and argv[0].lower().endswith(".srt") and not Path(argv[0]).is_dir()):
+        return replay_sync.main(engine, argv)
     a = options(engine, argv)
     with tempfile.TemporaryDirectory(prefix=engine+"-replay-") as temp:
         film = build(a, json.loads(cli), engine, Path(temp))
+        if not a.proof:
+            cues = voiceover(film)
+            for warning in replay_voice.pace_warnings([(round(a*1000/FPS),round(b*1000/FPS),w)
+                                                       for a,b,w in cues if b>a]):
+                print(warning, file=sys.stderr)
         print("Proof" if a.proof else "Encoding", a.output, flush=True)
         encode(film)
 

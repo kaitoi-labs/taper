@@ -17,7 +17,7 @@ const [cmd, arg, dest, quality = 'auto', layout = 'assembly', view = 'iso', step
 const id = Object.keys(bin)[0]
 const help = `${name} ${version}
   ${id} doctor [--json]
-  ${id} tools install [--vision]
+  ${id} tools install [--replay | --vision]
   ${id} files status [--json] | install [PATH] | update [PATH] | uninstall
   ${id} replay REPORT|SCRIPT --output NEW.mp4 [--help]
   ${id} skill
@@ -77,15 +77,18 @@ async function installSkills(target) {
 // Only replace byte-for-byte known versions. Preserve local instructions.
 const previousFiles = new Map([
   [join('scripts', 'replay_views.py'), ['55b374216873537bf19de7d4e6da80b4e2b5d17da0e30b5eafdefca0ea7105e5']],
-  [join('scripts', 'replay_film.py'), ['94c8522ff9830d166cebaf5d605c86d6adf7a00e59d5e9efd6f7da516a8566ab']],
-  [join('references', 'replay.md'), ['833048521da1514359e13663bf25df10a56d32a85b8ecdd614aa79903311f00d']],
-  [join('references', 'materials.md'), ['7bd82a5eb97e2866e127ff6b1c8955ec3d03778def463437702f43a0a3c153b8']],
+  [join('scripts', 'replay_film.py'), [
+    'abc6c1c857b7891d14371c20e4b4ac6087a1757bde00f1bb8a9815f7dfb77be5','94c8522ff9830d166cebaf5d605c86d6adf7a00e59d5e9efd6f7da516a8566ab']],
+  [join('references', 'replay.md'), [
+    '7f74c9ee90fe44fd6becc0c59f692d20d4723d05ca3fe76b7f5c3a86bb633ffc','833048521da1514359e13663bf25df10a56d32a85b8ecdd614aa79903311f00d']],
+  [join('references', 'materials.md'), ['7bd82a5eb97e2866e127ff6b1c8955ec3d03778def463437702f43a0a3c153b8', 'b2223fa2b85d7e8a5d25d7d167523a948dd2f7247fa0888b1e17af8a58977487']],
   [join('tools', 'check_fit.py'), ['7a17cadadefe70cd912cc88a84d0762f22f91482d9eef24d3c8bbd92b40ef9d2']],
   [join('references', 'photo-fit.md'), [
     '986a162e0c63b533bc0c10d264ea614303426e827f43a55445fe58bbbcc35057',
     'bfb6f6a4a7b6fdfe4a3fe30865360d37d66a8a20aff8c736bec020740f072d12']],
   [join('scripts', 'render_glb.py'), ['c4dfeda3b41650ece18a6c6ba57889abc16a1f19c4205f0fa273b9624e1643f7']],
   [join('scripts', 'replay.py'), [
+    'eca21ac0d53bf126a0be1ea3a989f2757d16f690ee68e0362538e2c85b781972',
     '5ea91c215f4ae37c6c5700b995624efc8a35216924c5b3a4e9273ff651764623',
     '73d1195b519e50cc4802ef6174e15f2efdf43c1baa8b624abc93881a3d11d8a6']],
   [join('scripts', 'visibility.py'), ['8919ee97ba668154ebf82b79d5f6353e23564f632267bdcf05b68e680babfc63']],
@@ -105,8 +108,9 @@ const previousFiles = new Map([
     'd5b4673e530bafd3b3468157eb8411e7972c950ff9129ba93bae9524c409bd1b']],
   [join('scripts', 'report.mjs'), ['adc8c468d7b988cc23c695cd5c4fe5cafc4c215db274c3f855b28481a55db37e', '27c7caea115408d134aea65444c4a52e243045db55b61582d3cdbabb889834a8']],
   [join('scripts', 'depth.py'), ['da0fd3fc6c449980effd0fe8b3bae01da0c6c3018c8a9b2b4b6909752870f7d9']],
-  ['USAGE.md', ['4af8ae64db64d95631d7035847337e793ea1370dcd3b45babdd69f3b70d5f883', '9edfe281df199f9f4a304d526bcc7d40e80805668f36cb0679ff480bbf1769ab', 'e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
+  ['USAGE.md', ['ccce3e0998fe865834d8d03e7645009b3d30ef820ebfd5e307aff7995ba89e5a', '4af8ae64db64d95631d7035847337e793ea1370dcd3b45babdd69f3b70d5f883', '9edfe281df199f9f4a304d526bcc7d40e80805668f36cb0679ff480bbf1769ab', 'e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
   ['SKILL.md', [
+    '04bd402bea5e12c6417015159d2eddc217a5feeebb5d55d532231640a0b3380a',
     '35676a4349b89e499ba9737035472cc72911778d477d3693a070214d9c5fabf7',
     'acdaf4ffaff92a7814877ae24fc87153861d80b92e81dc78c0d627391e076034',
     'b4beeb0a07019d650b4c7dfea06b45f5c95f7b7a4351791ecc7b044c60b987fe',
@@ -134,7 +138,8 @@ async function checkInstalled(from, to, existing, updates) {
         join('references', 'materials.md'), join('references', 'quality.md'),
         join('scripts', 'replay.py'), join('scripts', 'replay_film.py'), join('scripts', 'replay_views.py'),
         join('scripts', 'replay_cache.py'), join('scripts', 'replay_glb.py'), join('scripts', 'replay_recipe.py'),
-        join('scripts', 'replay_step.py'), join('scripts', 'swatch.py'),
+        join('scripts', 'replay_step.py'), join('scripts', 'replay_voice.py'), join('scripts', 'replay_sync.py'),
+        join('scripts', 'swatch.py'),
         join('references', 'replay.md'), join('scripts', 'report.mjs'), join('scripts', 'recover.py'), join('scripts', 'trace_mark.py'),
         join('references', 'photo-fit.md'), join('examples', 'parting.' + id),
         join('examples', 'sculpt.' + id)].includes(file)) return

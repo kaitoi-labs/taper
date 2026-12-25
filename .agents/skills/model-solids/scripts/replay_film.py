@@ -3,6 +3,7 @@ from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
 from threading import get_ident
 from difflib import SequenceMatcher
+from replay_voice import sidecars
 from functools import lru_cache
 import os
 from pathlib import Path
@@ -784,24 +785,11 @@ def voiceover(film):
     return cues
 
 
-def timestamp(frame):
-    sec,ms = divmod(round(frame*1000/FPS),1000)
-    return f"{sec//3600:02}:{sec//60%60:02}:{sec%60:02},{ms:03}"
-
-
 def narration_files(film):
     cues = voiceover(film)
     if not cues or any(not 0<=start<end<=film.total or not words.strip() for start,end,words in cues):
         raise ValueError("Provide spoken text and keep each cue inside the video")
-    txt = ""
-    for _,_,words in cues:
-        if txt:
-            txt += "\n\n" if txt.endswith((".","?","!","…")) else " "
-        txt += words
-    txt += "\n"
-    srt = "\n\n".join(f"{i}\n{timestamp(start)} --> {timestamp(end)}\n{words}"
-                    for i,(start,end,words) in enumerate(cues,1))+"\n"
-    return {".voiceover.txt":txt,".voiceover.srt":srt}
+    return sidecars(cues, FPS)
 
 
 def proof_sheet(film, indices):

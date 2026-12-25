@@ -236,7 +236,9 @@ pub(super) fn streams(
     let mut bin = Vec::new();
     let mut views = vec![];
     let mut accessors = vec![];
+    let (objects, sizes) = material_maps(scene, batch, false, || false)?;
     let key = |id, index, p: &Instance| {
+        let shape = id;
         let id = if atlas.is_some() { index } else { id };
         let f = crate::mesh::shading::mesh_finish(p, batch.adaptive_rounds);
         let crease = if legacy.is_some() && p.finish.is_none() {
@@ -251,7 +253,14 @@ pub(super) fn streams(
             f.texture.map(|t| {
                 (
                     t.axes,
-                    matches!(t.pattern,Pattern::Procedural(r) if r.shape(id).is_some()),
+                    // A different map side changes the chart coordinates even
+                    // when two instances share exactly the same solid.
+                    match t.pattern {
+                        Pattern::Procedural(r) if r.shape(shape).is_some() => {
+                            objects[&(r, Some(shape))].1.tile.width
+                        }
+                        _ => 0,
+                    },
                     [
                         t.repeat,
                         match t.pattern {
@@ -270,7 +279,6 @@ pub(super) fn streams(
             ramps.entry(key(id, index, p)).or_default().insert(g);
         }
     }
-    let objects = material_maps(scene, batch, false, || false)?;
     let mut colors = BTreeMap::new();
     let mut geometry = BTreeMap::new();
     let mut buffers = BTreeMap::new();
@@ -556,8 +564,8 @@ pub(super) fn streams(
         )
     };
     if let Some(c) = &mut cache {
-        c.tiles.retain(|(r, p), _| {
-            tiles.contains_key(&(Pattern::Procedural(*r), None)) && p.as_ref() == scene.material(*r)
+        c.tiles.retain(|(r, p, size), _| {
+            sizes.get(r) == Some(size) && p.as_ref() == scene.material(*r)
         });
     }
     let maps = if tiles.is_empty() {
@@ -583,12 +591,14 @@ pub(super) fn streams(
                 let fresh;
                 let program = scene.material(r);
                 let body = program.map(AsRef::as_ref);
-                let bake = || tile::maps(&r.bake(false, body), body);
+                let bake = || tile::maps(&r.bake(sizes[&r], body), body);
                 let maps = if let Some(id) = shape {
                     fresh = tile::maps(&objects[&(r, Some(id))].1.tile, body);
                     &fresh
                 } else if let Some(c) = &mut cache {
-                    &*c.tiles.entry((r, program.cloned())).or_insert_with(bake)
+                    &*c.tiles
+                        .entry((r, program.cloned(), sizes[&r]))
+                        .or_insert_with(bake)
                 } else {
                     fresh = bake();
                     &fresh

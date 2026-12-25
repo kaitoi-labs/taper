@@ -116,9 +116,6 @@ pub struct Scene {
     materials: Vec<Arc<Program>>,
 }
 impl Scene {
-    pub(crate) fn has_materials(&self) -> bool {
-        !self.materials.is_empty()
-    }
     pub(crate) fn material(&self, recipe: Recipe) -> Option<&Arc<Program>> {
         if let Motif::Field(id) | Motif::Object(id) = recipe.motif {
             self.materials.get(usize::from(id))

@@ -5,7 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 
-const vision = ['numpy==2.2.6', 'pillow==12.3.0', 'opencv-python-headless==4.12.0.88']
+const pillow = 'pillow==12.3.0'
+const vision = ['numpy==2.2.6', pillow, 'opencv-python-headless==4.12.0.88']
 const full = [...vision, 'scipy==1.17.1', 'trimesh==5.0.0', 'rtree==1.4.1', 'shapely==2.1.2',
   'cadquery-ocp-novtk==8.0.1.1.0', 'cadquery-ocp-proxy==8.0.1.1.0']
 const win = process.platform === 'win32'
@@ -41,7 +42,14 @@ function managed(base) {
 function systemPython() {
   return inspect('python3') || (win && inspect('py',['-3'])) || inspect('python') || undefined
 }
-const ready = (py, lite) => !!(py?.landmarks && py.tracing && (lite || py.assembly && py.step))
+// Each larger setup includes the smaller one. Reuse an existing environment
+// when it already satisfies the request, even without a network connection.
+const profiles = new Map([
+  ['--replay', {packages:[pillow], checks:['landmarks']}],
+  ['--vision', {packages:vision, checks:['landmarks','tracing']}],
+  [undefined, {packages:full, checks:Object.keys(groups)}]
+])
+const missing = (py,checks) => checks.filter(key => !py?.[key])
 function command(file, args, env=process.env) {
   const result = spawnSync(file, args, {env, stdio:['ignore','inherit','inherit'], windowsHide:true,timeout:300000})
   if (result.error) throw result.error
@@ -74,16 +82,15 @@ async function bootstrap(dir) {
   command('tar',['-xf',archive,'-C',dir,member])
   return join(dir,member)
 }
-async function install(base,lite) {
+async function install(base,{packages,checks}) {
   const current = managed(base)
-  if (ready(current,lite)) return current
+  if (!missing(current,checks).length) return current
   mkdirSync(base,{recursive:true,mode:0o700})
   const temp = mkdtempSync(join(base,'setup-'))
   const dir = mkdtempSync(join(base,'env-'))
   const python = pyPath(dir)
   let committed = false
   try {
-    const packages = lite ? vision : full
     const host = systemPython()
     const local = host && /^3\.1[123]\./.test(host.version) && host.path
     const uv = capture('uv',['--version']) ? 'uv' : local ? null : await bootstrap(temp)
@@ -97,10 +104,8 @@ async function install(base,lite) {
     }
     console.error('Checking imports. The first run may take a minute.')
     const checked = inspect(python)
-    if (!ready(checked,lite)) {
-      const missing = Object.keys(groups).filter(k => !checked?.[k] && (!lite || ['landmarks','tracing'].includes(k)))
-      throw Error('New environment failed checks for ' + missing.join(', ') + '. Previous setup preserved.')
-    }
+    const failed = missing(checked,checks)
+    if (failed.length) throw Error('New environment failed checks for ' + failed.join(', ') + '. Previous setup preserved.')
     // Virtual environments contain absolute paths. Switch only the pointer.
     writeFileSync(join(temp,'current'),basename(dir))
     renameSync(join(temp,'current'),join(base,'current'))
@@ -115,37 +120,49 @@ async function install(base,lite) {
 export async function tools(id,args,cli,skills,previews) {
   const base = join(homedir(),'.'+id,'tools')
   const [cmd,arg,option] = args
+  const worker = [skills,join(homedir(),'.agents','skills')].map(dir =>
+    join(dir,'model-solids','scripts','replay.py')).find(path=>existsSync(path))
   if (cmd==='replay') {
-    const worker = [skills,join(homedir(),'.agents','skills')].map(dir =>
-      join(dir,'model-solids','scripts','replay.py')).find(path=>existsSync(path))
     if (!worker) throw Error('Install the matching model-solids skill to use replay.')
     const py = managed(base) || systemPython()
-    if (!py?.landmarks) throw Error('Replay needs Python 3.11+ and Pillow. Run '+id+' tools install --vision.')
+    if (!py?.landmarks) throw Error('Replay needs Python 3.11+ and Pillow. Run '+id+' tools install --replay for an isolated setup, then retry. Ordinary modeling works without Python.')
     const child = spawnSync(py.path, ['-I','-B',worker,id,JSON.stringify(cli),...args.slice(1)],
       {stdio:['ignore','inherit','inherit'],windowsHide:true})
     if (child.error) throw child.error
     if (child.status !== 0) process.exitCode = child.status ?? 1
     return
   }
-  if (cmd==='tools' && arg==='install' && (args.length===2 || args.length===3 && option==='--vision')) {
-    const py = await install(base,option==='--vision')
+  if (cmd==='tools' && arg==='install' && args.length<=3 && profiles.has(option)) {
+    const py = await install(base,profiles.get(option))
     console.log('Verified Python '+py.version+' at '+py.path)
     return
   }
   if (cmd!=='doctor' || !(args.length===1 || args.length===2 && arg==='--json'))
-    throw Error('Use '+id+' doctor [--json] or '+id+' tools install [--vision]')
+    throw Error('Use '+id+' doctor [--json] or '+id+' tools install [--replay | --vision]')
   const own = managed(base)
   const py = own || systemPython()
   const application = process.platform==='darwin' && '/Applications/Blender.app/Contents/MacOS/Blender'
   const blender = capture('blender',['--version']) || (application ? capture(application,['--version']) : null)
   const checks = Object.fromEntries(Object.keys(groups).map(k=>[k,!!py?.[k]]))
+  const encoders = capture('ffmpeg',['-hide_banner','-encoders'])
+  const libx264 = /\blibx264\b/.test(encoders || '')
+  const ffprobe = !!capture('ffprobe',['-version'])
+  const proof = !!worker && checks.landmarks
+  const replay = {worker:!!worker, pillow:checks.landmarks, ffmpeg:!!encoders, libx264, ffprobe,
+    proof, preview:proof && libx264, high:proof && libx264 && !!blender, sync:proof && !!encoders && ffprobe}
   const report = {node:process.versions.node,python:py?.path??null,version:py?.version??null,
-    managed:!!own,checks,blender:blender?.split('\n')[0]||null,ready:ready(py,false),files:previews}
+    managed:!!own,checks,blender:blender?.split('\n')[0]||null,ready:Object.values(checks).every(Boolean),replay,files:previews}
   if (arg==='--json') return console.log(JSON.stringify(report))
   console.log(id+'  /  Optional tools\nStandard modeling and exports work without Python.')
   console.log(py ? 'Python '+py.version+'  '+py.path : 'Python 3.11+ unavailable')
   for (const [k,label] of Object.entries(groups)) console.log((checks[k]?'  Ready    ':'  Missing  ')+label)
   console.log(report.blender || 'Blender unavailable · use the built-in preview')
+  console.log('Replay · '+(proof ? 'still proofs available' : 'setup needed')+
+    (replay.high ? ' · high-quality movie tools found' : replay.preview ? ' · preview movies available' : ''))
+  if (!worker) console.log('  Install the matching model-solids skill.')
+  if (!replay.pillow) console.log('  Isolated Python and Pillow setup: '+id+' tools install --replay')
+  if (!libx264) console.log('  Install FFmpeg with libx264 for MP4 output.')
+  if (!ffprobe) console.log('  Install ffprobe to synchronize recorded takes.')
   if (previews) console.log('File previews · '+previews.message)
   if (!report.ready) console.log('Optional setup: '+id+' tools install')
 }

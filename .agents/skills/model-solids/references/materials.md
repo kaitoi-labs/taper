@@ -24,8 +24,8 @@ finish metal = surface(90,28,48) |> material(patina,object) |> seed(7) |> relief
 
 Declare each field once, before using it. Use one assignment per line. Apply a declared material in a `finish` using the usual part, color or default selectors. Set the repeat or choose local 3D coordinates.
 
-- `material(name,xy,40mm,12mm)` uses a 256 × 256 tile. `u` and `v` go from 0 to 1 along the first and negative second local axes. Other projections are `xz`, `yz` and `box`. For seamless repeats, make opposite edges agree. Try `height = wave(12*v + 0.12*noise(3))` with `roughness = 0.24 + height * 0.4`.
-- `material(name,object)` evaluates the original local position `x y z` in millimeters and the interpolated local normal `nx ny nz`. `ridge` and `cavity` approximate convex and concave bends from adjacent triangles. These depend on tessellation and can spread across long faces. Treat them as visual masks. They do not measure visibility, depth or wear. The pattern moves with the part. Each distinct shape and recipe needs a packed map, 512 × 512 in GLB and 256 × 256 in quick previews. Tiny islands and fine lettering may lose detail. An additional export atlas stays on the second UV set.
+- `material(name,xy,40mm,12mm)` uses a 256 × 256 tile by default. `u` and `v` go from 0 to 1 along the first and negative second local axes. Other projections are `xz`, `yz` and `box`. For seamless repeats, make opposite edges agree. Try `height = wave(12*v + 0.12*noise(3))` with `roughness = 0.24 + height * 0.4`.
+- `material(name,object)` evaluates the original local position `x y z` in millimeters and the interpolated local normal `nx ny nz`. `ridge` and `cavity` approximate convex and concave bends from adjacent triangles. These depend on tessellation and can spread across long faces. Treat them as visual masks. They do not measure visibility, depth or wear. The pattern moves with the part. Each distinct shape and recipe needs a packed map. The default is 512 × 512 in GLB and 256 × 256 in quick previews. Tiny islands and fine lettering may lose detail. An additional export atlas stays on the second UV set.
 
 | Assignment | Value |
 | --- | --- |
@@ -41,6 +41,20 @@ Use `+ - * /` and parentheses on numbers. `mm(scale)` reads a length parameter i
 Materials have no loops, file access or host callbacks. Each takes up to 32 assignments, 96 compiled operations and 20 nesting levels. A color mix uses three scalar operations. Stay within 16 definitions and 16 distinct maps per build. Only authored channels need images. The GLB carries all of them. The interactive desktop viewers approximate the result with color and, on Mac, roughness. Check lighting in a GLB viewer. The helper remains useful for external images, custom code and higher-resolution graphics.
 
 Keep a plain preview for comparison. Inspect the cap, the seam and the reverse under a second light. Look for stretching, bleeding in small UV islands and vertex-driven streaks on broad panels. Keep the untextured version when the finish loses detail. Use the optional helper below only where the native block falls short. Never bake photographed lighting into the color.
+
+## Choose texture resolution
+
+Judge the exported GLB at the closest intended viewing distance, including any Replay close-up. Keep the camera and lighting fixed between checks. For each material, choose the smallest map that keeps the narrowest important stroke, gap or edge clear.
+
+- **Simple or distant surfaces** often need 256 px or less. Use a uniform finish for plain surfaces. Quick previews always use 256 px maps.
+- **Detailed surfaces** such as grain, enamel or a dial usually merit a first check around 512 px on the long side.
+- **Fine lettering, thin ticks and close-ups** can justify 1024 px when the smaller map blurs edges or closes gaps. Doubling both dimensions costs four times the decoded memory per image, even in a small GLB.
+
+Check the full `spec` for `detail(0.4mm)`. If supported, put `detail(stroke)` or a physical length such as `detail(0.8mm)` on its own line inside the material block. Use the smallest feature width that matters in this view. Omit the line on older engines, when scale is unknown or when preserving an existing finish.
+
+The exporter aims for three pixels across that width. One 112 × 47 mm repeat gives 512 × 256 with `detail(0.8mm)` and 1024 × 512 with `detail(0.4mm)`. Object maps depend on the packed surface. To compare sizes, change only the `detail` argument. Keep the pattern, repeat and geometry fixed. Recheck after resizing.
+
+At the 1024 px cap, consider a smaller repeating region or the optional helper. Fix stretched UVs or broken seams at the mapping stage. If the combined layouts exceed 4,194,304 pixels, increase the detail length on secondary surfaces first and recheck the GLB.
 
 ## Build a second GLB
 

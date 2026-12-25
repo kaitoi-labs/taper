@@ -22,7 +22,11 @@ impl Request {
     }
 }
 
-type TileKey = (crate::design::Recipe, Option<Arc<crate::design::Program>>);
+type TileKey = (
+    crate::design::Recipe,
+    Option<Arc<crate::design::Program>>,
+    [usize; 2],
+);
 
 struct Entry {
     solid: Arc<Solid>,
