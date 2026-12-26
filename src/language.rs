@@ -9,13 +9,20 @@ pub use brief::brief;
 mod dimension;
 pub use dimension::{check_guide, checks, seat_checks};
 mod edit;
-pub(crate) use edit::apply as edited;
+pub use edit::apply as edited;
+mod survey;
+pub(crate) use survey::explain;
+use survey::Reader;
 mod material;
 mod math;
 mod operations;
+use crate::draft::Slack;
 use crate::{design::*, Result};
 use operations::*;
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    rc::Rc,
+};
 pub type Overrides = BTreeMap<String, String>;
 mod lettering;
 mod profiles;
@@ -26,6 +33,7 @@ struct Vars {
     lengths: BTreeMap<String, Length>,
     profiles: BTreeMap<String, Vec<Length>>,
     families: BTreeMap<String, std::sync::Arc<profiles::Family>>,
+    slack: Option<Rc<Slack>>,
 }
 
 #[derive(Clone, Copy)]
@@ -613,6 +621,9 @@ fn field_args<'a>(f: &Field, text: &'a str) -> Result<Vec<&'a str>> {
     if matches!(f.kinds, [Dim]) {
         return Ok(vec![text]);
     }
+    if matches!(f.kinds, [Rgb]) {
+        return Ok(vec![text.strip_prefix('#').unwrap_or(text)]);
+    }
     if let [Id | EdgeName, Dim] = f.kinds {
         let (key, value) = text
             .split_once(char::is_whitespace)
@@ -642,6 +653,12 @@ fn parse_source(source: &str) -> Result<Design> {
     parse_recording(source, &mut |_| {})
 }
 
+/// Read a script whose rounded corners may give way.
+pub(crate) fn parse_draft(source: &str, slack: &Rc<Slack>) -> Result<Design> {
+    let mut reader = Reader::drafting(slack.clone());
+    read(&edit::statements(source)?, &mut |_| {}, &mut reader)
+}
+
 pub(crate) struct Declaration<'a> {
     pub name: &'a str,
     pub kind: &'a str,
@@ -657,27 +674,58 @@ pub(crate) fn parse_recording(
     source: &str,
     record: &mut dyn FnMut(Declaration<'_>),
 ) -> Result<Design> {
-    let lines = edit::statements(source)?;
+    read(&edit::statements(source)?, record, &mut Reader::default())
+}
+
+fn read(
+    lines: &[edit::Statement],
+    record: &mut dyn FnMut(Declaration<'_>),
+    reader: &mut Reader,
+) -> Result<Design> {
     let mut design = Design {
         name: String::new(),
         features: vec![],
     };
     let mut names = BTreeSet::new();
-    let mut vars = Vars::default();
+    let slack = reader.slack.clone();
+    let mut vars = Vars {
+        slack: slack.clone(),
+        ..Vars::default()
+    };
     let mut library = assembly::Library::default();
     let mut solids = composition::Solids::new();
     let mut materials = BTreeMap::new();
     let mut letters = 0;
     let mut it = lines.iter();
     let mut line = 0;
-    let mut parse_file = || -> Result<()> {
+    let mut parse_file = |it: &mut std::slice::Iter<'_, edit::Statement>,
+                          line: &mut usize,
+                          reader: &mut Reader|
+     -> Result<()> {
         while let Some(stmt) = it.next() {
-            line = stmt.first;
+            *line = stmt.first;
+            if let Some(slack) = &slack {
+                slack.line.set(*line);
+            }
             let text = stmt.code.as_str();
+            // Blocks read below by their own parser are checked up front.
+            let whole = text.starts_with("each ") || text.starts_with("material ");
+            let block = it.as_slice().iter().take_while(|s| whole && s.code != "}");
+            if let Some((at, e)) = std::iter::once(stmt)
+                .chain(block)
+                .find_map(|s| s.fault.clone())
+            {
+                if design.name.is_empty() {
+                    design.name = "untitled".into();
+                }
+                *line = at;
+                return Err(e);
+            }
             let (kind, rest) = text.split_once(char::is_whitespace).ok_or("missing name")?;
             let rest = rest.trim();
             if design.name.is_empty() {
                 if kind != "design" {
+                    design.name = "untitled".into();
                     return Err("start with design <name>".into());
                 }
                 design.name = id(rest)?;
@@ -687,7 +735,7 @@ pub(crate) fn parse_recording(
                 return Err(edit::LANGUAGE_POSITION.into());
             }
             if kind == "each" {
-                library.each(rest, &mut it, &mut line, &vars, &mut names, &mut design)?;
+                library.each(rest, it, line, &vars, &mut names, &mut design)?;
                 continue;
             }
             if kind == "override" {
@@ -701,8 +749,9 @@ pub(crate) fn parse_recording(
             let name = id(label)?;
             let body = body.trim();
             if !names.insert(name.clone()) {
-                return Err(format!("duplicate name {name}"));
+                reader.duplicate(&name, kind, *line)?;
             }
+            reader.declare(&name, kind, *line);
             let op = match kind {
                 finish::NAME => finish::parse(body, &vars, &materials)?,
                 "material" => {
@@ -716,7 +765,7 @@ pub(crate) fn parse_recording(
                         let field = it
                             .next()
                             .ok_or_else(|| format!("{name} missing closing brace"))?;
-                        line = field.first;
+                        *line = field.first;
                         if field.code == "}" {
                             break;
                         }
@@ -751,7 +800,7 @@ pub(crate) fn parse_recording(
                         record(Declaration {
                             name: &name,
                             kind,
-                            line,
+                            line: *line,
                             expression: expr.trim(),
                             value,
                             unit,
@@ -772,15 +821,33 @@ pub(crate) fn parse_recording(
                     let params =
                         assembly::params(body.strip_suffix('{').ok_or("expected component body")?)?;
                     let mut members = Vec::new();
+                    let mut whole = true;
                     loop {
                         let field = it
                             .next()
                             .ok_or_else(|| format!("{name} missing closing brace"))?;
-                        line = field.first;
+                        *line = field.first;
                         if field.code == "}" {
                             break;
                         }
-                        members.push(assembly::Recipe::new(&field.code, &vars, &params, true)?);
+                        let member = match &field.fault {
+                            Some((at, e)) => {
+                                *line = *at;
+                                Err(e.clone())
+                            }
+                            None => assembly::Recipe::new(&field.code, &vars, &params, true),
+                        };
+                        match member {
+                            Ok(member) => members.push(member),
+                            Err(e) => {
+                                reader.within(&name, *line, &field.code, e)?;
+                                whole = false;
+                            }
+                        }
+                    }
+                    if !whole && members.is_empty() {
+                        reader.lose(&name, kind);
+                        continue;
                     }
                     library.define(name, params, members)?;
                     continue;
@@ -806,21 +873,37 @@ pub(crate) fn parse_recording(
                         .find(|op| op.name == kind)
                         .ok_or_else(|| format!("unsupported operation {kind}"))?;
                     let mut args = Args::new();
+                    let mut whole = true;
                     loop {
                         let field = it
                             .next()
                             .ok_or_else(|| format!("{name} missing closing brace"))?;
-                        line = field.first;
+                        *line = field.first;
                         if field.code == "}" {
                             break;
                         }
-                        let (key, raw) = field
-                            .code
-                            .split_once(char::is_whitespace)
-                            .ok_or("expected field value")?;
-                        let f = op.field(key)?;
-                        let values = field_args(f, raw.trim())?;
-                        insert(&mut args, key, profiles::bind(f, &values, &vars, None)?.0)?;
+                        let mut bind = || -> Result<()> {
+                            if let Some((at, e)) = &field.fault {
+                                *line = *at;
+                                return Err(e.clone());
+                            }
+                            let (key, raw) = field
+                                .code
+                                .split_once(char::is_whitespace)
+                                .ok_or("expected field value")?;
+                            let f = op.field(key)?;
+                            let values = field_args(f, raw.trim())?;
+                            insert(&mut args, key, profiles::bind(f, &values, &vars, None)?.0)?;
+                            Ok(())
+                        };
+                        if let Err(e) = bind() {
+                            reader.within(&name, *line, &field.code, e)?;
+                            whole = false;
+                        }
+                    }
+                    if !whole {
+                        reader.lose(&name, kind);
+                        continue;
                     }
                     op.check(&name, &args)?;
                     op.bind(args)?
@@ -837,7 +920,12 @@ pub(crate) fn parse_recording(
         }
         Ok(())
     };
-    parse_file().map_err(|e| format!("line {line}: {e}"))?;
+    while let Err(e) = parse_file(&mut it, &mut line, reader) {
+        reader.resume(lines, &mut it, line, e)?;
+        if it.len() == 0 {
+            break;
+        }
+    }
     Ok(design)
 }
 /// Preserve comments and untouched statements. Validate the new source before publication.

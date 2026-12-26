@@ -36,7 +36,7 @@ pub(super) struct Family {
 }
 enum Body {
     Lists(Vec<Run>),
-    Rounded(Box<[Formula; 6]>),
+    Rounded(Box<[Formula; 6]>, Option<Rc<Slack>>),
     Wrapped(Box<Wrap>),
     Forward(Box<Call>),
     Row(Vec<Length>),
@@ -162,10 +162,14 @@ impl Family {
             Body::Wrapped(w) => return w.sample(args),
             Body::Forward(c) => return c.sample(args),
             Body::Row(points) => return Ok(points.clone()),
-            Body::Rounded(dims) => {
+            Body::Rounded(dims, slack) => {
                 let mut values = [Length::default(); 6];
                 for (v, f) in values.iter_mut().zip(dims.iter()) {
                     *v = f.value(args, 0)?;
+                }
+                if let Some(slack) = slack {
+                    let [_, _, w, h, r, _] = &mut values;
+                    slack.corner([*w, *h], r);
                 }
                 return crate::outline::rounded(values);
             }
@@ -265,7 +269,7 @@ impl Family {
             let [x, y, w, h, r, tol] = args.map(|s| Formula::compile(s, vars, params, None));
             return Ok(Self {
                 arity: params.len(),
-                body: Body::Rounded(Box::new([x?, y?, w?, h?, r?, tol?])),
+                body: Body::Rounded(Box::new([x?, y?, w?, h?, r?, tol?]), vars.slack.clone()),
             });
         }
         if !input.ends_with(']') {

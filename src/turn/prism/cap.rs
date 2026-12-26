@@ -861,11 +861,40 @@ fn flip_ear(
     }
     None
 }
+// Openings in line can be bridged along their own edges, which leaves only
+// flat ears. Retry a failed cap with bridges that turn away from both edges,
+// then from the other sides. A cap that closes at once is never changed.
 pub(super) fn triangulate(
+    mesh: &mut Mesh,
+    rings: Vec<Vec<u32>>,
+    up: bool,
+    axes: [usize; 2],
+) -> Result<()> {
+    let first = mesh.faces.len();
+    if rings.len() < 3 {
+        return clip(mesh, rings, up, axes, 0., (0, 1.));
+    }
+    let mut result = Ok(());
+    let sides = [(0, 1.), (0, -1.), (1, 1.), (1, -1.)];
+    let turned = [1e-3, 0.03].map(|turn| sides.map(|from| (turn, from)));
+    for (turn, from) in [(0., sides[0])].iter().chain(turned.iter().flatten()) {
+        let attempt = clip(mesh, rings.clone(), up, axes, *turn, *from);
+        if attempt.is_ok() {
+            return attempt;
+        }
+        mesh.faces.truncate(first);
+        // The first message describes the authored cap.
+        result = result.and(attempt);
+    }
+    result
+}
+fn clip(
     mesh: &mut Mesh,
     mut rings: Vec<Vec<u32>>,
     up: bool,
     axes: [usize; 2],
+    turn: f64,
+    from: (usize, f64),
 ) -> Result<()> {
     if rings.iter().map(Vec::len).sum::<usize>() > 4096 {
         return Err("prism cap vertex limit exceeded".into());
@@ -883,13 +912,16 @@ pub(super) fn triangulate(
     let mut bridges = vec![];
     let rightmost = |v: &Vec<u32>| {
         v.iter()
-            .map(|&i| point(i)[0])
+            .map(|&i| point(i)[from.0] * from.1)
             .fold(f64::NEG_INFINITY, f64::max)
     };
     rings.sort_by(|a, b| rightmost(b).total_cmp(&rightmost(a)));
     for mut hole in rings {
         let max = rightmost(&hole);
-        let k = hole.iter().position(|&i| point(i)[0] == max).unwrap();
+        let k = hole
+            .iter()
+            .position(|&i| point(i)[from.0] * from.1 == max)
+            .unwrap();
         hole.rotate_left(k);
         let a = hole[0];
         let p = point(a);
@@ -921,8 +953,9 @@ pub(super) fn triangulate(
         let accepts = |ring: &[u32], i: usize, target: V| {
             let n = ring.len();
             let [a, b, c] = [(i + n - 1) % n, i, (i + 1) % n].map(|j| point(ring[j]));
-            let left = side(a, b, target) > 0.;
-            let right = side(b, c, target) > 0.;
+            let reach = turn * norm(sub(target, b));
+            let left = side(a, b, target) > reach * norm(sub(b, a));
+            let right = side(b, c, target) > reach * norm(sub(c, b));
             if side(a, b, c) >= 0. {
                 left && right
             } else {

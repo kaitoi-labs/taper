@@ -4,6 +4,17 @@ pub(super) struct Statement {
     pub first: usize,
     end: usize,
     pub code: String,
+    /// The line and message of a wrong bracket, kept only by [`survey`].
+    pub fault: Option<(usize, String)>,
+}
+impl Statement {
+    pub fn opens(&self) -> bool {
+        self.code.ends_with('{')
+            && !matches!(
+                self.code.split_whitespace().next(),
+                Some("layout" | "instances")
+            )
+    }
 }
 
 pub(super) const LANGUAGE_POSITION: &str =
@@ -20,12 +31,37 @@ fn check_language(level: &str, line: usize) -> Result<()> {
 }
 
 pub(super) fn statements(source: &str) -> Result<Vec<Statement>> {
+    scan(source, false)
+}
+/// Statements of a script that failed. One with a wrong bracket ends where
+/// the next declaration, member or closing brace begins.
+pub(super) fn survey(source: &str) -> Result<Vec<Statement>> {
+    scan(source, true)
+}
+fn begins(text: &str) -> bool {
+    let mut words = text.split_whitespace();
+    let first = words.next().unwrap_or("");
+    let named = words
+        .next()
+        .is_some_and(|w| w == "=" || valid_name(w.split('(').next().unwrap()));
+    text == "}"
+        || valid_name(first) && text[first.len()..].trim_start().starts_with('=')
+        || named
+            && (survey::declares(first)
+                || matches!(
+                    first,
+                    "finish" | "group" | "stack" | "assert" | "cast" | "override"
+                ))
+}
+fn scan(source: &str, lenient: bool) -> Result<Vec<Statement>> {
     if source.len() > 262144 {
         return Err("source exceeds 256 KiB".into());
     }
     let mut out: Vec<Statement> = Vec::new();
     let mut versioned = false;
     let mut stack = vec![];
+    // Set after a wrong bracket, with the list braces still open around it.
+    let mut skipping = None;
     for (i, raw) in source.lines().enumerate() {
         let text = raw.split("//").next().unwrap().trim();
         if text.is_empty() {
@@ -43,6 +79,33 @@ pub(super) fn statements(source: &str) -> Result<Vec<Statement>> {
             versioned = true;
             continue;
         }
+        if lenient && (skipping.is_some() || !stack.is_empty()) && begins(text) {
+            let braces = skipping.unwrap_or_else(|| stack.iter().filter(|&&c| c == '}').count());
+            if text == "}" && braces > 0 {
+                if skipping.is_some() || stack.last() != Some(&'}') {
+                    skipping = (braces > 1).then_some(braces - 1);
+                    if let (Some(c), Some(prev)) = (stack.last(), out.last_mut()) {
+                        prev.fault = Some((prev.first, format!("expected {c}")));
+                    }
+                    stack.clear();
+                    continue;
+                }
+            } else {
+                if let (Some(c), Some(prev)) = (stack.last(), out.last_mut()) {
+                    prev.fault = Some((prev.first, format!("expected {c}")));
+                }
+                stack.clear();
+                skipping = None;
+            }
+        }
+        if skipping.is_some() {
+            continue;
+        }
+        // No statement starts with a point, a number or a key. An opening
+        // bracket is missing before it.
+        let keyed = text.split_whitespace().next().unwrap().contains(':');
+        let stray =
+            lenient && (keyed || !text.starts_with(|c: char| c.is_ascii_alphabetic() || c == '}'));
         let continuation = stack.is_empty()
             && out.last().is_some_and(|prev| {
                 prev.code.split_whitespace().next() == Some("profile")
@@ -50,11 +113,12 @@ pub(super) fn statements(source: &str) -> Result<Vec<Statement>> {
                         || (prev.code.ends_with(['=', '+'])
                             && (text.starts_with(['[', '@']) || text.starts_with("rounded"))))
             });
-        if stack.is_empty() && !continuation && !text.starts_with("|>") {
+        if stack.is_empty() && !continuation && !stray && !text.starts_with("|>") {
             out.push(Statement {
                 first: i + 1,
                 end: i + 1,
                 code: String::new(),
+                fault: None,
             });
         }
         let stmt = out.last_mut().ok_or("expected a statement before |>")?;
@@ -66,20 +130,29 @@ pub(super) fn statements(source: &str) -> Result<Vec<Statement>> {
         if stmt.code == "}" {
             continue;
         }
-        let block = stmt.code.ends_with('{')
-            && !matches!(
-                stmt.code.split_whitespace().next(),
-                Some("layout" | "instances")
-            );
-        let delimiters = if block { &text[..text.len() - 1] } else { text };
-        for c in delimiters.chars() {
+        let delimiters = if stmt.opens() {
+            &text[..text.len() - 1]
+        } else {
+            text
+        };
+        for (at, c) in delimiters.char_indices() {
             match c {
                 '(' => stack.push(')'),
                 '[' => stack.push(']'),
                 '{' => stack.push('}'),
-                ')' | ']' | '}' if stack.pop() != Some(c) => {
-                    return Err(format!("line {}: unexpected {c}", i + 1))
+                ')' | ']' | '}' if stack.last() != Some(&c) => {
+                    if !lenient {
+                        return Err(format!("line {}: unexpected {c}", i + 1));
+                    }
+                    stmt.fault = Some((i + 1, format!("unexpected {c}")));
+                    let rest = &delimiters[at..];
+                    let braces = stack.iter().filter(|&&c| c == '}').count();
+                    let after = rest.matches('{').count();
+                    skipping = Some((braces + after).saturating_sub(rest.matches('}').count()));
+                    stack.clear();
+                    break;
                 }
+                ')' | ']' | '}' => drop(stack.pop()),
                 _ => {}
             }
             if stack.len() > 64 {
@@ -87,8 +160,11 @@ pub(super) fn statements(source: &str) -> Result<Vec<Statement>> {
             }
         }
     }
-    if let Some(c) = stack.last() {
-        return Err(format!("line {}: expected {c}", out.last().unwrap().first));
+    if let (Some(c), Some(stmt)) = (stack.last(), out.last_mut()) {
+        if !lenient {
+            return Err(format!("line {}: expected {c}", stmt.first));
+        }
+        stmt.fault = Some((stmt.first, format!("expected {c}")));
     }
     Ok(out)
 }
@@ -117,7 +193,8 @@ fn move_sites(name: &str, at: &str, pending: &mut BTreeMap<&str, &str>) -> Resul
     }
     Ok(changed.then(|| format!("{{{}}}", fields.join(", "))))
 }
-pub(crate) fn apply(source: &str, settings: &Overrides) -> Result<String> {
+/// The source with some fields replaced, before it is parsed or built.
+pub fn apply(source: &str, settings: &Overrides) -> Result<String> {
     if settings.is_empty() {
         return Ok(source.to_owned());
     }

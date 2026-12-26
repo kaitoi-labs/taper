@@ -294,11 +294,25 @@ pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
         info["volume_mm3"] = json!(p.solid.volume());
         info
     }).collect::<Vec<_>>();
-    json!({
+    let mut report = json!({
         "design":s.name(), "collections":collections, "fits":fits,"rows":rows,"parts":parts,"groups":groups,
         "changes":{"added":c.added,"removed":c.removed,"moved":c.moved,
             "reshaped":c.reshaped,"recolored":c.recolored}
-    })
+    });
+    if !s.drafted().is_empty() {
+        report["draft"] = json!(s.drafted());
+    }
+    report
+}
+
+/// The report of an unfinished design. `changes` is null when the script as
+/// written has no draft to compare with.
+pub fn inspect_draft(s: &Scene, changes: Option<&Changes>) -> serde_json::Value {
+    let mut report = inspect(s, changes.unwrap_or(&Changes::default()));
+    if changes.is_none() {
+        report["changes"] = serde_json::Value::Null;
+    }
+    report
 }
 
 // This check never publishes files or advances a revision.

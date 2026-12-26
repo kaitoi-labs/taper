@@ -622,6 +622,9 @@ fn export(
     producer: &Producer,
     layout: StepLayout,
 ) -> crate::Result<Vec<u8>> {
+    if !scene.drafted.is_empty() {
+        return Err("STEP needs the authored sizes. Correct what the draft changed first".into());
+    }
     // Keep existing deliveries byte-stable. Only a failed, over-budget
     // export may retry with a shared definition for repeated bodies.
     match write_scene(scene, encoding, producer, layout, false) {

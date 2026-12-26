@@ -1,6 +1,7 @@
 //! Independent parametric modeling core. All front ends share the same evaluator.
 mod cast;
 pub mod design;
+mod draft;
 pub mod eval;
 pub mod fit;
 pub mod frame;

@@ -50,15 +50,19 @@ export async function createEngine(bytes) {
     })
   }
   const cameras = ['iso', 'front', 'back', 'left', 'right', 'top']
-  function views(source, selected = ['iso', 'front', 'top']) {
+  function views(source, selected) {
+    return render(source, selected, 0).images
+  }
+  function render(source, selected = ['iso', 'front', 'top'], draft) {
     if (!Array.isArray(selected) || !selected.length || new Set(selected).size !== selected.length)
       throw RangeError('Select one or more distinct views')
     const indices = selected.map(direction)
     const api = new WebAssembly.Instance(module, {}).exports
     upload(api, source)
-    const status = api.views(indices.reduce((mask, camera) => mask | (1 << camera), 0))
+    const status = api.views(indices.reduce((mask, camera) => mask | (1 << camera), draft))
     if (status) message(api, status)
-    return Object.fromEntries(indices.map(i => [cameras[i], result(api, 7 + i)]))
+    const images = Object.fromEntries(indices.map(i => [cameras[i], result(api, 7 + i)]))
+    return { images, draft: draft ? JSON.parse(message(api, status)) : [] }
   }
   function preview(source, { width = 900, height = 600, view = 'iso' } = {}) {
     if (![width, height].every(v => Number.isInteger(v) && v > 0 && v <= 2048) || width * height > 1048576)
@@ -72,6 +76,7 @@ export async function createEngine(bytes) {
   }
   return Object.assign(build, {
     preview, views,
+    draft: (source, selected) => render(source, selected, 256),
     display: (source, options) => deliver(source, options, undefined, 'display'),
     geometry: (source, options) => deliver(source, options, undefined, 'geometry'),
     params: source => analyze(3, source),
@@ -79,7 +84,7 @@ export async function createEngine(bytes) {
     edit: (source, set) => analyze(2, source, { set }),
     session,
     check: (source, options) => analyze(0, source, options),
-    inspect: (source, options) => analyze(1, source, options)
+    inspect: (source, options) => analyze(options?.draft ? 5 : 1, source, options)
   })
   function build(source, options) {
     return deliver(source, options)

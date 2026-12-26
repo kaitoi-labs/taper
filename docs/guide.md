@@ -212,6 +212,18 @@ cargo run --quiet --release -- save "$mount" "$out/wider.$ext" --set bore=8mm
 cargo run --quiet --release -- deliver "$out/wider.$ext" "$out/wider" --chord 20um
 ```
 
+### Keep an unfinished design visible
+
+A script that cannot be built lists every independent problem by line, so you can correct them together. Lines that depend on one of those problems are named separately because they have not been checked yet.
+
+Add `--draft` to see the model before every size is settled. A rounding, bevel or fillet that is too large for its part gives way to the largest one that fits, less a small margin. A cable whose bend is too tight keeps its thickness and follows a gentler path through the same points. If no gentler path fits, the draft thins the cable instead, to no less than half. The command lists each change with its line, the limit and the size it used.
+
+```sh
+cargo run --quiet --release -- views "$mount" "$out/draft" front --draft
+```
+
+Drafts are available for `views`, `preview`, `inspect` and exports to GLB, OBJ or STL. With `inspect --draft --set`, `changes` compares the draft with a draft of the script as written. It is null when that script has no draft to compare. In JavaScript use `engine.draft(source, ['front'])` or `engine.inspect(source, { draft: true })`. GLB and OBJ files record the changes. STEP refuses a design that a draft had to change, and `check`, `save` and `deliver` always use the authored sizes. Copy the reported sizes into the script or choose your own before the final export.
+
 ### Check the actual files
 
 Look 3.5 mm from the hole center. The original part has material from Z = 0 to 12 mm there. After the edit, the same line should be clear all the way through. The [optional probe](../examples/probe.rs) reads the binary STL directly.
