@@ -219,14 +219,35 @@ pub(super) fn prism_input(v: &Value, rolled: bool) -> ([Length; 2], Vec<[Length;
     };
     (pairs[0], ring)
 }
+pub(super) const SKIN: Field = field("skin", &[Space], true, "height offsets from a shared Bezier grid. Give 2 to 4 (y,@row) pairs, each row containing 2 to 4 (x,z) poles. Both axes must be evenly spaced and cover the outline");
+const DATUM: Field = field(
+    "datum",
+    &[Dim],
+    true,
+    "levels at or below this Z stay flat. The remaining levels follow skin together",
+);
+fn form(a: &Args) -> crate::turn::Form {
+    let rows = a.get("skin").map(|v| {
+        v.dims
+            .iter()
+            .copied()
+            .zip(v.rings.iter().cloned())
+            .collect()
+    });
+    crate::turn::Form {
+        rows: rows.unwrap_or_default(),
+        datum: a.get("datum").map(|v| v.dims[0]),
+        bowl: a.get("bowl").map(|v| v.ids[0].clone()),
+        print: false,
+    }
+}
 pub(super) const OPS: &[Spec] = &[
     Spec {
         name: "extrude",
         constructor: Some(("extrude", &[EXTRUDE.name])),
         fields: &[
             EXTRUDE,
-            field("skin", &[Space], true, "height offsets from a shared Bezier grid. Give 2 to 4 (y,@row) pairs, each row containing 2 to 4 (x,z) poles. Both axes must be evenly spaced and cover the outline"),
-            field("datum", &[Dim], true, "levels at or below this Z stay flat. The remaining levels follow skin together"),
+            SKIN, DATUM,
             field("bowl", &[Id], true, "replace a named blind cutCylinder floor by a hemisphere below it. The equator stays flat. With skin it sets the default datum"),
             field("fitRoll", &[Dim, Dim, Dim], true, "fit a constant rim radius between a minimum and a maximum, then chord tolerance. Use roll for a fixed size"),
             field("roll", &[Dim, Dim], true, "roll both end rims of a single outline. Supply radius and chord tolerance. Keeps planar sides and mitered corners. No added tools"),
@@ -247,15 +268,7 @@ pub(super) const OPS: &[Spec] = &[
             };
             let prisms = BTreeMap::new();
             if a.contains_key("skin") || a.contains_key("bowl") {
-                let rows = a.get("skin").map(|v| {
-                    v.dims.iter().copied().zip(v.rings.iter().cloned()).collect()
-                }).unwrap_or_default();
-                let form = crate::turn::Form {
-                    rows,
-                    datum: a.get("datum").map(|v| v.dims[0]),
-                    bowl: a.get("bowl").map(|v| v.ids[0].clone()),
-                };
-                return part(a, Profile::Panel { stock, prisms, form });
+                return part(a, Profile::Panel { stock, prisms, form: form(a) });
             }
             part(a, Profile::Extrude { stock, prisms })
         },
@@ -405,13 +418,17 @@ pub(super) const OPS: &[Spec] = &[
             field("fair",&[Flag],true,"yes for smooth rails through numeric levels (including concentric returning walls) or rising named loops with matching corner counts. Defaults to no, preserving creases"),
             field("centers",&[Points],true,"one local (x,y) area centroid per level. Strictly rising solids only"),
             field("outline",&[Points],true,"centroid-relative outline scaled to each level. Defaults to an ellipse"),
+            Field { help: "dish or tilt the top of rising named profiles with a flat base. Height offsets from a shared Bezier grid as on extrude. Match the point counts and narrow toward the top. Use for keycaps and buttons", ..SKIN },
+            Field { help: "loft levels at or below this Z stay flat, default the first. The levels above follow skin together", ..DATUM },
             AT,ON,COLOR,TINT,
         ],
         lower: |a| {
             let levels=&a["levels"];
             let points=|key| a.get(key).map(|v| v.dims.as_chunks::<2>().0.to_vec()).unwrap_or_default();
             let fair=a.get("fair").is_some_and(|v|v.flag);
-            part(a,if a.get("spline").is_some_and(|v|v.ids[0]!="no"){
+            part(a,if a.contains_key("skin"){
+                Profile::Dish{form:form(a),levels:levels.dims.iter().copied().zip(levels.rings.clone()).collect()}
+            }else if a.get("spline").is_some_and(|v|v.ids[0]!="no"){
                 Profile::Spline { net:a["spline"].ids[0]=="net", levels: levels.dims.iter().copied().zip(levels.rings.clone()).collect() }
             }else if levels.rings.is_empty(){
                 Profile::Loft{fair,rim:a.get("rim").map(|v|v.dims[0]),crown:a.get("crown").map(|v|[v.counts[0],v.counts[1]]),centers:points("centers"),levels:levels.dims.as_chunks::<3>().0.to_vec(),outline:points("outline")}

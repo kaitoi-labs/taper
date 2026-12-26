@@ -185,6 +185,11 @@ pub enum Profile {
         prisms: std::collections::BTreeMap<String, crate::turn::Prism>,
         form: crate::turn::Form,
     },
+    /// Matching outlines from a flat base to a top on a height field.
+    Dish {
+        levels: Vec<(Length, Vec<[Length; 2]>)>,
+        form: crate::turn::Form,
+    },
     Compose(Vec<(Boolean, Operand)>),
     Shell(crate::turn::wall::Plan),
     Revolve(crate::turn::Revolve),

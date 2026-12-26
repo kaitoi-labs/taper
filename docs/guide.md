@@ -607,7 +607,27 @@ Add one optional effect before `on`. For a transparent lens use `finish lens = s
 
 For bright emitters, `glow(80,4)` keeps the normal 80% color and sets a 4× linear multiplier via `KHR_materials_emissive_strength` in GLB. Use whole multipliers from 1 to 100. Omitting the multiplier or choosing 1 keeps the original output. Viewers without this extension retain the base emission. The quick preview brightens and clips the surface without lighting nearby parts. Verify the exported model under the intended exposure. An emission map and a uniform glow are mutually exclusive.
 
-`style(panel)` keeps case and uses connected 5 × 7 lettering. Without it, the original alphabet folds lowercase to capitals. A `glyph` matches the exact quoted character before folding. Its first profile is the outline and up to two more profiles open holes. Give each point in actual local lengths about the letter center. Repeat the stage for a detached dot. Set the pitch wide enough for your custom shapes.
+For printed words on a key, a nameplate or a control panel, use `style(sans)`. It has smooth curves, true lowercase and a natural width for each letter.
+
+```text
+design Nameplate
+part plate = box(60mm,24mm,2mm) |> round(0.6mm) |> color(#D8CFAE)
+label title = text("Caps Lock",5mm,0.1mm) |> style(sans) |> weight(700) |> align(left)
+  |> at(-26mm,4mm,2mm) |> color(#2B2B30)
+label note = text("~ { [ 100% \ °",3mm,0.1mm) |> style(sans) |> align(left)
+  |> at(-26mm,-5mm,2mm) |> color(#2B2B30)
+```
+
+- The height is that of a capital letter, centered on the placement. Use 0.1 mm or more.
+- `weight` takes a whole number from 300 to 700. The default is 500.
+- `align(left)` puts the left edge of the ink on the X coordinate of `at`. Choose `left`, `center` or `right`. The default is `center`.
+- `track(0.1mm)` adds space between letters. A negative length tightens them.
+- The alphabet covers all printable ASCII characters plus ° – — ⌘. Quoted text can hold any punctuation. A quote mark followed by a comma or a closing parenthesis ends the text.
+- `arc` and `glyph` work as they do with the other styles. A custom glyph takes its width from its own outline.
+
+To print on a curved surface, add `skin` with the same rows as the part below. See the [keycap](#curve-the-top-of-a-narrowing-part).
+
+The other styles place each letter on a fixed pitch. `style(panel)` keeps case and uses connected 5 × 7 lettering. Without a style, the original alphabet folds lowercase to capitals. A `glyph` matches the exact quoted character before folding. Its first profile is the outline and up to two more profiles open holes. Give each point in actual local lengths about the letter center. Repeat the stage for a detached dot. Set the pitch wide enough for your custom shapes.
 
 ### Editable material recipes
 
@@ -729,7 +749,7 @@ part handle = spline(3mm,(-38mm,31mm,39mm),(-31mm,31mm,57mm),(0mm,31mm,60mm),(31
 label band = text("FM 96",6mm,0.4mm) |> at(-19mm,7mm,39mm) |> color(#FFF4DE)
 ```
 
-A named profile can drive multiple outlines and prism cuts. The loop index measures a fraction of a turn in `polar`, `cosTurn` and `sinTurn`. Use up to 128 literal entries or repetitions. A repetition can contain several points. The resulting outline can have up to 256 vertices on extruded stock and 128 on a polygon cutter or join. Authored vertices survive mesh refinement. A round `spline` interpolates 2–9 positions using cubic spans. Labels extrude a compact uppercase alphabet, digits and simple punctuation into separate solids.
+A named profile can drive multiple outlines and prism cuts. The loop index measures a fraction of a turn in `polar`, `cosTurn` and `sinTurn`. Use up to 128 literal entries or repetitions. A repetition can contain several points. The resulting outline can have up to 256 vertices on extruded stock and 128 on a polygon cutter or join. Authored vertices survive mesh refinement. A round `spline` interpolates 2–9 positions using cubic spans. Labels extrude lettering into separate solids. Without a style they use a compact uppercase alphabet. For printed words choose [`style(sans)`](#control-reflections-and-lettering).
 
 Use `loft((width,depth,z),...)` for 2 to 64 horizontal sections with straight interpolation between levels. Each level scales a centered ellipse or the same optional polygonal outline to its full spans. Rise strictly. For a solid, use `centers` to translate each section independently in local XY. Hollow sections share one axis. Step inward once at the rim height, then descend inside the wall. Stop above the first level to keep a floor or return to its height to leave both ends open. A hollow outline must be monotone in each quadrant. See the [washstand example](../examples/profiles.taper).
 
@@ -787,6 +807,25 @@ part shell = extrude(0mm,16mm,(-30mm,-20mm),(30mm,20mm))
 Cuts and joins run along local Z. By default every height follows the grid. Add `datum(z)` to hold levels at or below z fixed. A single `bowl` requires an intact circular floor and sets the default datum at its equator. A slot can cross the wall above it. Reuse the same grid and local coordinates on a button for constant vertical clearance. Check the minimum gap separately. STEP stores spline faces with fitted trim curves and a spherical socket.
 
 Export the housing and insert together with `--layout assembly --chord 0.1mm`. Each uncut insert fully supported by one matching floor can inherit its triangles and preserve the vertical gap. This needs the same grid, frame and XY origin. Stacked parts and partial overlap can require finer independent samples. Check clearances on the delivered parts, especially for separately exported files.
+
+#### Curve the top of a narrowing part
+
+A `loft` through named profiles takes the same `skin` rows and `datum`. The [keycap](../examples/keycap.taper) narrows toward a dished top and carries print that follows the dish.
+
+```text
+design Key
+length reach = 9mm
+profile row(z) = [(-reach,z+1mm),(0mm,z-2mm),(reach,z+1mm)]
+profile plan(a) = [(-a,-a),(a,-a),(a,a),(-a,a)]
+part key = loft((0mm,@plan(9mm)),(10mm,@plan(6.5mm)))
+  |> skin((-reach,@row(0.3mm)),(reach,@row(-0.3mm))) |> datum(0mm)
+label legend = text("Shift",2.6mm,0.05mm) |> style(sans) |> weight(700)
+  |> at(0mm,3mm,10mm) |> skin((-reach,@row(0.3mm)),(reach,@row(-0.3mm))) |> color(#2B2B30)
+```
+
+Levels at or below `datum` stay flat. The default is the first level. The levels above follow the rows together, so each must be the same size as the one below it or smaller. Give every level the same number of points and make the grid cover every level that moves. Leave enough height between two levels for the surface to stay above the one below. A strong twist or lean can carry a wall through the dished top or into another wall. The build stops with an error in that case. The base is always flat. This form does not combine with other loft stages such as `fair`, `pocket`, `crown` or `centers`.
+
+Write the label rows in the coordinates of its `at`, exactly as on the part. They do not move with the letters. A label follows either `skin` or `arc`. When the label sits on an extruded or lofted top with the same rows, the mesh gives both the same triangles below the ink. Thin print stays visible at any sampling.
 
 For named profiles with matching corners, `fair(yes)` curves the rails along the part. Add `|> cage(1)` to relax the interior levels and round across the profiles. The end planes stay fixed. Each pass doubles the points around a section, up to 128. Choose one or two passes. The dimensions can change, so recheck fits. See the [control cage example](../.agents/skills/model-solids/references/shapes.md#smooth-a-control-cage).
 

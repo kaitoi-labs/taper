@@ -41,8 +41,9 @@ Each `across` entry lists visible `runs` in travel order, with inclusive start a
 
 First read the visible text. Then compare its silhouette, width, baseline, spacing, counters (enclosed gaps) and separate dots. Keep a distinctive open stroke open. If a reflection, obstruction or blur hides a stroke, consult another view or leave it unresolved. Never infer a word from a contour score.
 
-- Start with editable `text()` where it matches. For unusual marks, use `glyph` with one simple counterclockwise outer profile and up to two inner profiles. Repeat `glyph` for a detached dot. Reuse one profile for repeated characters. Keep variable spacing with individually placed labels. See the [lettering examples](shapes.md#photo-checks).
-- Without a reference, choose for legibility in the intended medium. Plain `text()` uses capitals. Use `style(panel)` for mixed-case panel printing, `style(dial)` for condensed scale numerals and `style(matrix)` for grid displays. Check similar characters such as 0/O and 1/I. Preserve existing lettering when editing unrelated features.
+- Start with `text("Caps Lock",2.4mm,0.05mm) |> style(sans)`. It covers most printed words, digits and punctuation. Measure a capital in the photo for the height. Compare stem thickness and set `weight` from 300 to 700. Place each word by its left ink edge with `align(left)`.
+- Match the size, baseline and left edge across a row of repeated keys. Average the measurements instead of fitting each letter on its own. For unusual marks, use `glyph` with one simple counterclockwise outer profile and up to two inner profiles. Repeat `glyph` for a detached dot. Reuse one profile for repeated characters. Keep variable spacing with individually placed labels. See the [lettering examples](shapes.md#photo-checks).
+- Without a reference, choose for legibility in the intended medium. Use `style(sans)` for printed words and `style(panel)` for square 5 × 7 type. Plain `text()` uses square capitals. Use `style(dial)` for condensed scale numerals and `style(matrix)` for grid displays. Check similar characters such as 0/O and 1/I. Preserve existing lettering when editing unrelated features.
 
 ### Optional outline measurement
 

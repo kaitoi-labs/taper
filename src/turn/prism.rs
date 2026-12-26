@@ -6,7 +6,7 @@ mod cap;
 pub(crate) use cap::refine_fan;
 mod panel;
 pub(crate) use arrange::{fit_roll, roll};
-pub use panel::{Form, Panel};
+pub use panel::{Dish, Form, Panel};
 pub(crate) fn planar_end(
     m: &mut crate::mesh::Mesh,
     ring: impl IntoIterator<Item = u32>,

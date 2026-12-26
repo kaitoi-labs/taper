@@ -101,6 +101,9 @@ pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
                 "kind":"panel", "poles_mm":p.poles(), "datum_mm":p.datum(),
                 "bowl":p.bowl().map(|(c,r)| json!({"center_mm":c, "radius_mm":r}))
             }),
+            Solid::Dish(d) => json!({
+                "kind":"dish", "levels_mm":d.heights().collect::<Vec<_>>(), "poles_mm":d.poles(), "datum_mm":d.datum()
+            }),
             Solid::Extrude(e) => match e.stock() {
                 crate::turn::Blank::Filleted{size,radii}=>json!({
                     "kind":"box", "size_mm":size.map(|x|x.mm()),"fillets_mm":radii.iter().map(|(k,v)|(k,v.mm())).collect::<std::collections::BTreeMap<_,_>>()

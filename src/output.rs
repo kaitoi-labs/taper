@@ -700,16 +700,19 @@ fn sample_batch(
         next.tiles = std::mem::take(&mut slot.tiles);
         *slot = next;
     }
-    if assembly && quality.chord.is_some() {
-        assembly::panels(scene, &mut batch, quality)?;
-        count = batch
-            .indices
-            .iter()
-            .map(|&i| batch.shapes[i].faces.len())
-            .sum();
-        if count > crate::mesh::MAX_TRIANGLES {
-            return Err("assembly exceeds triangle limit".into());
-        }
+    assembly::panels(
+        scene,
+        &mut batch,
+        quality,
+        assembly && quality.chord.is_some(),
+    )?;
+    count = batch
+        .indices
+        .iter()
+        .map(|&i| batch.shapes[i].faces.len())
+        .sum();
+    if count > crate::mesh::MAX_TRIANGLES {
+        return Err("assembly exceeds triangle limit".into());
     }
     if mode == Sampling::Compact {
         proximity::protect(scene, &mut batch, quality, count, assembly, lightweight)?;

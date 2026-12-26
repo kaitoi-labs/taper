@@ -1,4 +1,5 @@
 use super::*;
+use std::borrow::Cow;
 
 pub(super) struct Statement {
     pub first: usize,
@@ -28,6 +29,50 @@ fn check_language(level: &str, line: usize) -> Result<()> {
         return Err(format!("line {line}: this script requires language {level}. This reader supports up to language {LANGUAGE_VERSION}. Update the engine or viewer."));
     }
     Ok(())
+}
+
+/// Punctuation that would end a field or a statement.
+const MARKS: &str = "()[]{}|,#/\"";
+const HIDDEN: u32 = 0xe000;
+
+/// A source line without its comment. Punctuation inside a quoted text moves
+/// to a private range, so only [`reveal`] sees it again.
+pub(super) fn readable(raw: &str) -> Cow<'_, str> {
+    if !raw.contains('"') {
+        return Cow::Borrowed(raw.split("//").next().unwrap());
+    }
+    let mut out = String::new();
+    let mut rest = raw;
+    loop {
+        let code = rest.split("//").next().unwrap();
+        let Some(open) = code.find('"') else {
+            out.push_str(code);
+            return Cow::Owned(out);
+        };
+        out.push_str(&rest[..=open]);
+        rest = &rest[open + 1..];
+        // The closing quote is the first one that also ends its argument.
+        let close = rest.match_indices('"').map(|(at, _)| at).find(|at| {
+            let next = rest[at + 1..].trim_start().chars().next();
+            matches!(next, None | Some(',' | ')'))
+        });
+        if let Some(close) = close {
+            let hide = |c: char| match MARKS.contains(c) {
+                true => char::from_u32(HIDDEN + c as u32).unwrap(),
+                false => c,
+            };
+            out.extend(rest[..close].chars().map(hide));
+            out.push('"');
+            rest = &rest[close + 1..];
+        }
+    }
+}
+/// The quoted text as written.
+pub(super) fn reveal(text: &str) -> String {
+    let show = |c: char| (c as u32).checked_sub(HIDDEN).and_then(char::from_u32);
+    text.chars()
+        .map(|c| show(c).filter(|&c| MARKS.contains(c)).unwrap_or(c))
+        .collect()
 }
 
 pub(super) fn statements(source: &str) -> Result<Vec<Statement>> {
@@ -63,7 +108,8 @@ fn scan(source: &str, lenient: bool) -> Result<Vec<Statement>> {
     // Set after a wrong bracket, with the list braces still open around it.
     let mut skipping = None;
     for (i, raw) in source.lines().enumerate() {
-        let text = raw.split("//").next().unwrap().trim();
+        let line = readable(raw);
+        let text = line.trim();
         if text.is_empty() {
             continue;
         }

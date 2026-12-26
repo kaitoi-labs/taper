@@ -405,8 +405,17 @@ impl Spec {
             {
                 return Err("spline uses smooth rails and full profiles. Remove cage, cuts, slice or fair(no)".into());
             }
+            if args.contains_key("skin") {
+                let other = [
+                    "spline", "cage", "slice", "recess", "band", "pocket", "inlay", "pierce",
+                    "fair", "crown", "rim", "centers", "outline",
+                ];
+                if let Some(key) = other.iter().find(|k| args.contains_key(**k)) {
+                    return Err(format!("a loft with skin does not support {key}"));
+                }
+            }
             for key in [
-                "spline", "cage", "slice", "recess", "band", "pocket", "inlay", "pierce",
+                "spline", "cage", "slice", "recess", "band", "pocket", "inlay", "pierce", "skin",
             ] {
                 if args.contains_key(key) && args["levels"].rings.is_empty() {
                     return Err(format!("{key} needs loft stations with named profiles"));

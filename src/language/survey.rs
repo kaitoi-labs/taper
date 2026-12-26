@@ -75,7 +75,7 @@ fn missing(text: &str) -> &str {
 /// Every name that some line of the source seems to declare.
 fn named(source: &str) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
-    for line in source.lines().map(|l| l.split("//").next().unwrap()) {
+    for line in source.lines().map(edit::readable) {
         let parts: Vec<_> = line.split_whitespace().collect();
         let name = |word: &str| {
             let end = word.find(|c: char| !c.is_ascii_alphanumeric() && c != '_');

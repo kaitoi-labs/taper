@@ -18,7 +18,8 @@ pub(crate) fn display(p: &Instance) -> Finish {
             | Solid::Tube(_)
             | Solid::Sweep(_)
             | Solid::Sheet(_)
-            | Solid::Panel(_) => true,
+            | Solid::Panel(_)
+            | Solid::Dish(_) => true,
             Solid::Shell(s) => s.plan.depth.is_none(),
             Solid::Route(r) => r.corners.is_empty() || r.rolled || r.is_fair(),
             _ => false,
@@ -186,6 +187,11 @@ pub(crate) fn smooth(m: &Mesh, degrees: u8, planes: bool, solid: &Solid, adaptiv
                     }
                 }
             }
+        }
+    }
+    if let (Solid::Dish(d), true) = (solid, degrees > 0) {
+        for (&v, n) in out.mesh.vertices.iter().zip(&mut out.normals) {
+            *n = unit(d.normal(v, *n));
         }
     }
     if let Solid::Panel(p) = solid {

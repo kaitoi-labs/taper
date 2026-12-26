@@ -34,6 +34,7 @@ Run `example SLUG` with the chosen CLI to print one complete script, for example
 | A bounded side opening in a loft | `grip` | [Change the outline and the floor independently](shapes.md#cut-a-loft-side). |
 | A blade, leaf spring or pressed panel | `impeller` | [Join both sides of a cambered section](shapes.md#two-sides-of-one-section) |
 | A rocker wrapping around a curved wall | `paddle` | [Use the original rails for the seat and key](shapes.md#split-a-loft). |
+| A keycap or button with a dished top and print | `keycap` | [Change the rows on the key and its labels together](shapes.md#dished-tops-and-print) |
 | A socket or inset keys in a curved deck | `panel` | [Share a grid and form a real seat](shapes.md#fitted-panels) |
 | Recessed controls and rounded caps | `transport` | [Roll the opening](shapes.md#rolled-ends-and-openings). Inspect the flat strip and the depth behind each key. |
 | Curved housing with a displaced neck | `casting` | Trace width, depth and center at the main changes of direction. Compare `fair(yes)` with the default straight spans. |

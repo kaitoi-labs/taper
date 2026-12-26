@@ -1,14 +1,18 @@
 //! Lift the horizontal faces of a prism onto one tensor-product height
 //! field. The arrangement still owns cuts, overlaps and shared boundaries.
 use super::*;
+mod dish;
 mod follow;
 mod sample;
+pub use dish::Dish;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Form {
     pub rows: Vec<(Length, Vec<[Length; 2]>)>,
     pub datum: Option<Length>,
     pub bowl: Option<String>,
+    /// Lettering. Its mesh always follows the surface it is printed on.
+    pub print: bool,
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct Panel {
@@ -18,6 +22,7 @@ pub struct Panel {
     datum: Option<f64>,
     fixed_top: f64,
     pub(crate) seat: Option<(usize, Point, f64)>,
+    pub(crate) print: bool,
 }
 
 // de Casteljau on at most four poles (five for the antiderivative).
@@ -66,6 +71,11 @@ impl Panel {
             }
             Some((up, z, lo, hi))
         })
+    }
+    /// Height between the lowest and highest flat level.
+    pub(crate) fn thickness(&self) -> f64 {
+        let (lo, hi) = self.stock.boundary.z_range();
+        hi - lo
     }
     pub fn bowl(&self) -> Option<(Point, f64)> {
         self.seat.map(|(_, c, r)| (c, r))
@@ -182,6 +192,7 @@ impl Panel {
             datum: form.datum.map(|d| d.mm()),
             fixed_top: f64::NEG_INFINITY,
             seat: None,
+            print: form.print,
         };
         if let Some(name) = &form.bowl {
             let (i, c, r) = socket(&p.stock.boundary, name)?;

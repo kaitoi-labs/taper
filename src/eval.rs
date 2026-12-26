@@ -33,6 +33,7 @@ pub enum Solid {
     Shell(Box<crate::turn::wall::Resolved>),
     Revolve(crate::turn::Body),
     Panel(Box<crate::turn::Panel>),
+    Dish(Box<crate::turn::Dish>),
     Extrude(Box<crate::turn::Extruded>),
     Sweep(crate::sweep::Sweep),
     Sheet(Box<crate::sweep::sheet::Sheet>),
@@ -58,6 +59,7 @@ impl Solid {
             Self::Composite(c) => c.volume,
             Self::Revolve(b) => b.volume(),
             Self::Panel(b) => b.volume,
+            Self::Dish(b) => b.volume,
             Self::Extrude(b) => b.boundary.volume,
             Self::Shell(b) => b.volume,
             Self::Sweep(s) => s.volume(),
@@ -225,6 +227,9 @@ fn solid(part: &Part, rows: &BTreeMap<String, Layout>) -> Result<Solid> {
         } => Ok(Solid::Panel(Box::new(crate::turn::Panel::resolve(
             stock, prisms, form,
         )?))),
+        Profile::Dish { levels, form } => Ok(Solid::Dish(Box::new(crate::turn::Dish::resolve(
+            levels, form,
+        )?))),
         Profile::Extrude { stock, prisms } => Ok(Solid::Extrude(Box::new(
             crate::turn::Extruded::resolve(stock, prisms)?,
         ))),
@@ -384,6 +389,7 @@ fn footprint(l: &Layout, shape: &Solid, x: f64) -> Result<()> {
         Solid::Cast(_) => return Err("cast after row placement".into()),
         Solid::Composite(c) => c.extent * 2.,
         Solid::Panel(b) => b.stock.extent() * 2.,
+        Solid::Dish(b) => b.extent() * 2.,
         Solid::Extrude(b) => b.extent() * 2.,
         Solid::Shell(b) => b.extent * 2.,
         Solid::Cylinder { radius, .. } => radius * 2.,

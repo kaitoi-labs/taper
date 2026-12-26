@@ -502,7 +502,17 @@ At an angled corner the setback along each edge equals the radius times the tang
 
 ## Lettering on products
 
-For digital or retro technical lettering, start here. The slash distinguishes zero from O. A single connected outline per digit keeps the pixel steps without gaps through the stroke. The default center pitch is 6/7 of height. This style shares the panel alphabet, including lowercase. For an unslashed zero choose `style(panel)`. Leave off `style` for the original uppercase outlines.
+For printed words use `style(sans)`. It has smooth curves, true lowercase, natural letter widths and all printable ASCII punctuation plus ° – — ⌘.
+
+```text
+design Printed
+label word = text("Caps Lock",2.4mm,0.05mm) |> style(sans) |> weight(700) |> align(left)
+label marks = text("{ [ ~ %",3mm,0.05mm) |> style(sans) |> at(0mm,-5mm,0mm)
+```
+
+Height is the capital height, centered on the placement. `weight` runs from 300 to 700 with 500 by default. `align(left)`, `center` or `right` refers to the edge of the ink. `track(0.1mm)` opens the spacing. On a curved top add [the rows of the surface](#dished-tops-and-print).
+
+For digital or retro technical lettering, use a matrix. The slash distinguishes zero from O. A single connected outline per digit keeps the pixel steps without gaps through the stroke. The default center pitch is 6/7 of height. This style shares the panel alphabet, including lowercase. For an unslashed zero choose `style(panel)`. Leave off `style` for the original uppercase outlines.
 
 ```text
 design Readout
@@ -576,8 +586,8 @@ finish paint = surface(18,29,42) on *
 - Check the spacing, weight and contrast of dial ticks and lid lettering at the final camera scale. Keep visible scales even if individual words are illegible. Compare an edge-on view of each moving arm to the thickness of its fasteners.
 - Measure placed triangles by component. Multiply the cost of one screw, pole or inlay by its instance count. Reuse saves bytes. A tiny rounded edge still costs triangles in every copy. Inspect both the full frame and a close-up before simplifying. Keep the shape if the change affects the outline, reflections or fit.
 - Pick three details that identify the object even at thumbnail size. Check for a second layer through openings, the changing curvature of a grip, a loop behind a crank or contrasting marks on a key. Reserve a revision for those details. Compare what is visible before tuning small repeated fillets.
-- Use `label badge = text("FM 96",6mm,0.3mm) |> at(0mm,0mm,10mm) |> color(#DAD8CD)` on a flat surface. Text centers in XY and grows in +Z. Use a fourth length for center pitch, e.g. `text("QWER",5mm,0.2mm,19mm)` over a row of keys. Height sets the default pitch. Use a pitch strictly greater than 0.75 times the height, even on small dials. A label contains up to 48 ASCII letters (capitals by default), digits, spaces, dot, plus, minus or slash. Set the depth just enough for relief. Each connected glyph island is a separate solid with open counters. No textures, engraving, arbitrary fonts or curved decals. Do not invent unreadable writing.
-- Use the built-in type for ordinary markings. If the reference depends on a distinctive serif numeral, trace its contour with a short prism, open the counters with named prism cuts and reuse the digit as a component. A returning loft leaves a floor inside the hole. For a luminous clock use repeated thin chamfered segments and two dots for the separator. Inspect lettering at the intended viewing angle.
+- Use `label badge = text("FM 96",6mm,0.3mm) |> at(0mm,0mm,10mm) |> color(#DAD8CD)` on a flat surface. Text centers in XY and grows in +Z. Use a fourth length for center pitch, e.g. `text("QWER",5mm,0.2mm,19mm)` over a row of keys. Height sets the default pitch. Use a pitch strictly greater than 0.75 times the height, even on small dials. A label without `style(sans)` contains up to 48 letters (capitals by default), digits, spaces, dot, plus, minus or slash. Set the depth just enough for relief. Each connected glyph island is a separate solid with open counters. No textures, engraving or arbitrary fonts. Do not invent unreadable writing.
+- Use `style(sans)` for ordinary markings. If the reference depends on a distinctive serif numeral, trace its contour with a short prism, open the counters with named prism cuts and reuse the digit as a component. A returning loft leaves a floor inside the hole. For a luminous clock use repeated thin chamfered segments and two dots for the separator. Inspect lettering at the intended viewing angle.
 - For the front face at Y = −12 mm, create the label at the origin and use a group with `members badge`, `rotate 90deg 0deg 0deg` and `at 0mm -12mm 20mm` on separate lines. This rotates the glyphs and their baseline together. Check for floating or buried strokes from the side.
 
 - Match the camera first. If the image shows a machine in a workshop, frame only the requested assembly. A stand, workpiece or cloth can hide the actual opening. Compare image-space landmarks as fractions of a stable distance such as wheel diameter or axle spacing. Check each side of the main opening, where a pivot meets its housing, and how far a foot or handle extends. Preserve visible air between parts.
@@ -764,7 +774,7 @@ For a tilted control, draw the cap and its gap in the plane perpendicular to tra
 
 For a 5 mm radius projected to half height, use `profile socket = [(sinTurn(5mm,2*i+1,64),20mm-cosTurn(2.5mm,2*i+1,64)) for i in range(32)]`. The half step gives flat top and bottom edges for the pocket.
 
-For a printed scale, sight along the baseline. Centering an entire flat legend on the tangent can leave both ends in the air. Shorten the span of each group or use `skin` on long strokes. When the parent is rotated or translated, compare the final world positions of both parts.
+For a printed scale, sight along the baseline. Centering an entire flat legend on the tangent can leave both ends in the air. Use `skin` on the label with the rows of the surface, or shorten the span of each group. When the parent is rotated or translated, compare the final world positions of both parts.
 
 Start with a complete example (`example grip`). At each level follow the actual curvature across the opening. Several adjacent edges can carry a single opening. A rounded rectangle begins at the left end of its bottom edge. Keep corner counts and seam positions aligned. For rounded profiles keep the radius and chord error the same across levels, or count the vertices. Reuse the same profile at multiple levels if the section is constant.
 
@@ -843,6 +853,17 @@ Open the console (`example panel`) or run the bundled `example panel`. Use this 
 - Deliver the pair together with `--layout assembly --chord 0.1mm` for a first inspection. One or more uncut inserts can borrow the floor triangulation if each sits fully over one matching floor in the same frame. A concave insert adds diagonals across the footprint. This costs some perimeter triangles and can leave thin slivers. Inspect both the lip and the underside. Separate files, fixed segments, stacked parts and explicit fit constraints can take different sampling paths. Check the actual pair again at final resolution.
 - A single `seat = cutCylinder(14mm,23mm,-18mm,0mm,22mm) |> bowl(seat)` replaces an intact blind floor with a hemisphere of radius 11 mm below Z = 14 mm. Leave stock below Z = 3 mm. The equator sets the default datum. Keep cuts clear of the whole bowl below the equator. A rotor needs its own radial gap. Check it with the rotor removed.
 - Inspect the underside, side profile and wireframe. A dark patch on a solid deck fails a cutaway. A hidden stem still needs a seat. Keep a narrow highlight on each seam. Use a chord target below half the smallest meaningful gap and check the STEP readback before promising fit.
+
+### Dished tops and print
+
+Run `example keycap`. Use this for keycaps, buttons and grips that narrow toward a curved top. A `loft` through named profiles takes `skin` and `datum` with the same rows as a fitted panel.
+
+- From the photo, measure the top and the base separately. The gap between two keys is wider at the top than at the base. Then read the front edge of the top. If its middle sits lower than its corners, the top is dished from left to right.
+- Give each level the same number of points. Every level above the datum must be the same size as the one below or smaller. Add one or two levels just below the top, slightly larger than it, for a rounded edge.
+- Three poles make a simple trough. With poles at −r, 0 and r, heights p, q and p put the middle at (p + q) ÷ 2. The poles pull the surface, so the middle pole sits well below the lowest point.
+- Tilt the top by giving the front and back rows different heights. Cover every moving level with the grid.
+- Copy the same rows onto each label and set `at` to the undisplaced top. The rows stay in the coordinates of `at`. With components, use the coordinates before the instance placement or shift the rows by it.
+- Keep a clear difference in height between two levels. If the skin pushes one level through the next, spread them or lower the relief. If a wall would pass through the top or another wall, reduce the twist or lean between levels.
 
 ### Fit relief to a curved support
 

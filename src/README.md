@@ -15,9 +15,9 @@ Follow a part from its script to its files. The most useful dividing line is bet
 
 ## Follow a display export
 
-1. [Field decoding](language/fields.rs) and [profile binding](language/profiles.rs) lower the source to typed data. [Lettering](language/lettering.rs) emits ordinary extrusions. [Finish rules](language/finish.rs) apply after instance colors resolve.
+1. [Field decoding](language/fields.rs) and [profile binding](language/profiles.rs) lower the source to typed data. [Lettering](language/lettering.rs) emits ordinary extrusions. For printed words, [outlines](language/lettering/sans.rs) are set with kerning in a [line](language/lettering/line.rs). On a curved surface each letter becomes a [fitted panel](turn/prism/panel.rs). [Finish rules](language/finish.rs) apply after instance colors resolve.
 2. [Ruled sections](sweep/route/sections.rs) validate correspondence between heights. The [route sampler](sweep/route/sample.rs) and [STEP writer](step/turn/sweep.rs) use the same section coordinates.
-3. [Resolution](mesh/quality.rs) determines the target. The [assembly planner](output/assembly.rs) shares mating grids. [Transported windings](sweep/rail/wind.rs) and [plain rails](sweep/rail.rs) share a [continuous clearance check](sweep/rail/clearance.rs). [Wire clearance](output/proximity.rs) can require finer sampling around a connection.
+3. [Resolution](mesh/quality.rs) determines the target. The [assembly planner](output/assembly.rs) shares mating grids. It [cuts print and inserts](turn/prism/panel/follow.rs) along the triangles of the curved surface below. [Transported windings](sweep/rail/wind.rs) and [plain rails](sweep/rail.rs) share a [continuous clearance check](sweep/rail/clearance.rs). [Wire clearance](output/proximity.rs) can require finer sampling around a connection.
 4. [Display normals](mesh/shading.rs) feed [GLB](output/glb.rs) and [preview](preview.rs). [OBJ](output/obj.rs) and the manufacturing writers use the original topology.
 
 [Edit sessions](../docs/guide.md#rebuild-after-an-edit) can reuse [local samples](output/reuse.rs) before clearance corrections. [Atlas packing](output/atlas.rs) compares the resulting charts and placements' handedness before reusing UVs.
@@ -28,6 +28,12 @@ Follow a part from its script to its files. The most useful dividing line is bet
 2. [Bore resolution](turn/prism/compose/drill.rs) aligns the intersecting cylinders and accounts for their shared volume. [Exterior trimming](turn/prism/compose/drill/exit.rs) splits a rim where it meets another face. The crossing needs a continuous band of material clear of both ends. For a [round hub](../examples/hub.taper), the outer cylinder keeps the material around a passage. The drill keeps only the span between its intersections with the stock. Both writers consume the same roles.
 3. The [mesh sampler](turn/prism/compose/drill/sample.rs) shares transverse coordinates across the bores. The [STEP writer](step/turn/prism/drill.rs) uses the same openings to build analytic faces and fitted crossing curves.
 4. Vary the wall, offset and cutter order. Check both the change in volume and the rejected boundary cases.
+
+## Follow a dished key
+
+1. The [keycap example](../examples/keycap.taper) puts a `skin` on a loft. [Level resolution](turn/prism/panel/dish.rs) checks that the lifted levels stay in order and measures the volume from the lifted walls. [Clearance](turn/prism/panel/dish/clearance.rs) then proves that no wall passes through the top or another wall.
+2. The same file samples the solid. It takes the top from a [fitted panel](turn/prism/panel.rs) and follows its rim down to the flat base. The [STEP writer](step/turn/prism/dish.rs) writes the exact Bézier walls and trims the top surface with them.
+3. Vary the rows, the datum and the number of levels. Check the print on the top at a coarse and a fine chord.
 
 ## Extending the modeler
 

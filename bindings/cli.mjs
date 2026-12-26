@@ -162,7 +162,7 @@ async function checkInstalled(from, to, existing, updates) {
         join('scripts', 'swatch.py'),
         join('references', 'replay.md'), join('scripts', 'report.mjs'), join('scripts', 'recover.py'), join('scripts', 'trace_mark.py'),
         join('references', 'photo-fit.md'), join('examples', 'parting.' + id),
-        join('examples', 'sculpt.' + id)].includes(file)) return
+        join('examples', 'sculpt.' + id), join('examples', 'keycap.' + id)].includes(file)) return
       const { dir, name, ext } = parse(file)
       if (dir !== 'examples' || !['.md', '.' + id].includes(ext)
         || !files.has(join(dir, name + (ext === '.md' ? '.' + id : '.md')))) throw conflict
