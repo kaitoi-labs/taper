@@ -26,13 +26,19 @@ const help = `${name} ${version}
   ${id} example [name]
   ${id} check INPUT [--set name=value ...] [--against BASE] [--expect kind=path ...] [--checks RULES]
     With --set or --against, declare each intended change with --expect or check expects no changes.
-  ${id} inspect INPUT [--set name=value ...]
+  ${id} inspect INPUT [--draft] [--set name=value ...]
   ${id} seats INPUT [--set name=value ...]  Suggest checks for concentric fits.
   ${id} params INPUT  List named dimensions and angles without building solids.
   ${id} save INPUT NEW_FILE.${id} [--set name=value ...]
-  ${id} views INPUT NEW_DIRECTORY [iso front top ...] [--set name=value ...]  PNGs only. Also back, left, right.
+  ${id} views INPUT NEW_DIRECTORY [iso front top ...] [--draft] [--set name=value ...]  PNGs only. Also back, left, right.
+    --draft uses the largest rounding that fits, or opens a bend, where the authored one cannot be built, and lists each change. Deliver needs the authored sizes.
   ${id} view INPUT.step NEW.html
   ${id} deliver INPUT NEW_DIRECTORY [auto|1-1000] [assembly|lightweight|compact|rings|shared] [iso|front|back|left|right|top] [auto|separate|grouped] [--atlas SIZE]`
+function reportDraft(changes) {
+  if (!changes?.length) return
+  for (const change of changes) console.error(change)
+  console.error('Draft only. Put these sizes or your own in the script before the final delivery.')
+}
 // Check every destination before copying any skill. A repeat installation
 // can reuse identical files, but must never replace an agent's local edits.
 async function installSkills(target) {
@@ -90,7 +96,8 @@ const previousFiles = new Map([
   [join('tools', 'check_fit.py'), ['7a17cadadefe70cd912cc88a84d0762f22f91482d9eef24d3c8bbd92b40ef9d2']],
   [join('references', 'photo-fit.md'), [
     '986a162e0c63b533bc0c10d264ea614303426e827f43a55445fe58bbbcc35057',
-    'bfb6f6a4a7b6fdfe4a3fe30865360d37d66a8a20aff8c736bec020740f072d12']],
+    'bfb6f6a4a7b6fdfe4a3fe30865360d37d66a8a20aff8c736bec020740f072d12',
+    '49ccb767828c318a44b435398d9e4a87ab84e410419de0ef79d3afde55cc4cec']],
   [join('scripts', 'render_glb.py'), ['c4dfeda3b41650ece18a6c6ba57889abc16a1f19c4205f0fa273b9624e1643f7']],
   [join('scripts', 'replay.py'), [
     'eca21ac0d53bf126a0be1ea3a989f2757d16f690ee68e0362538e2c85b781972',
@@ -110,7 +117,11 @@ const previousFiles = new Map([
     '2d94fa8d6a6f7b81082441fc10ced949d9c66bea085a16552230a613471891a7',
     'c24498cf792f378b3fdb19efaae81e108bacc7a04938ca747ba78f831d5c738c',
     '15bb7152d5ca9110242bf9ca5b64bd09cf1d9b44f5054a70d2688fcd3889c44e',
-    'd5b4673e530bafd3b3468157eb8411e7972c950ff9129ba93bae9524c409bd1b']],
+    'd5b4673e530bafd3b3468157eb8411e7972c950ff9129ba93bae9524c409bd1b',
+    'e99a4daf8411619d00618446c083fee5d8953e9246c91bf0c4fda95d4bdfe874']],
+  [join('references', 'catalog.md'), ['3457e03594de109373f449f9c9e1045c57e38722f57fea214bd6455d5882d37d']],
+  [join('references', 'construction.md'), ['e7fc7a8f5bf7fbca297bcfcc221d89d09cf475385d5250e58112d041f6aae5ff']],
+  [join('references', 'workflow.md'), ['b85d9d278a9ca80af717f4d3bb8783bc19efe88c9ecf85b4d505824d567e8764']],
   [join('scripts', 'report.mjs'), ['adc8c468d7b988cc23c695cd5c4fe5cafc4c215db274c3f855b28481a55db37e', '27c7caea115408d134aea65444c4a52e243045db55b61582d3cdbabb889834a8']],
   [join('scripts', 'depth.py'), ['da0fd3fc6c449980effd0fe8b3bae01da0c6c3018c8a9b2b4b6909752870f7d9']],
   ['USAGE.md', ['ccce3e0998fe865834d8d03e7645009b3d30ef820ebfd5e307aff7995ba89e5a', '4af8ae64db64d95631d7035847337e793ea1370dcd3b45babdd69f3b70d5f883', '9edfe281df199f9f4a304d526bcc7d40e80805668f36cb0679ff480bbf1769ab', 'e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
@@ -125,7 +136,8 @@ const previousFiles = new Map([
     '4aaffb62ae7a82036dfd3ece4f87b015f7de777993615d0e5244c4c25ea42b98','5b5924ba799a5fb466cb06d0d53ecbf501c0ff0e8b9196f5e11f13a587a253bb',
     '5a12d610a2d33b21f39622a42c6fd12b4683e4dfc5bd4ae6f934e79a06145c58',
     'ece9673844bda4b52c99a80b7ac188b8769f1b3f796714f43207d7bebf8129c2',
-    '85b68f639df523f478c4a5f77a6859dba5c930c572ecda1ef2b616226fd3fa14'
+    '85b68f639df523f478c4a5f77a6859dba5c930c572ecda1ef2b616226fd3fa14',
+    '8bf44d70550aeac7d42d845944c6ef16cbe0d7dd82c92d52021192890b85f3de'
   ]]
 ])
 
@@ -150,7 +162,7 @@ async function checkInstalled(from, to, existing, updates) {
         join('scripts', 'swatch.py'),
         join('references', 'replay.md'), join('scripts', 'report.mjs'), join('scripts', 'recover.py'), join('scripts', 'trace_mark.py'),
         join('references', 'photo-fit.md'), join('examples', 'parting.' + id),
-        join('examples', 'sculpt.' + id)].includes(file)) return
+        join('examples', 'sculpt.' + id), join('examples', 'keycap.' + id)].includes(file)) return
       const { dir, name, ext } = parse(file)
       if (dir !== 'examples' || !['.md', '.' + id].includes(ext)
         || !files.has(join(dir, name + (ext === '.md' ? '.' + id : '.md')))) throw conflict
@@ -201,6 +213,11 @@ try {
     const load = async file => new TextDecoder('utf-8', {fatal: true}).decode(await readFile(file))
     const opts = {set: [], expect: []}
     for (let i = 4; i < process.argv.length; i += 2) {
+      if (cmd === 'inspect' && process.argv[i] === '--draft' && !opts.draft) {
+        opts.draft = true
+        i -= 1
+        continue
+      }
       const flag = process.argv[i], value = process.argv[i+1]
       if (!value) throw Error('Missing value for ' + flag)
       if (flag === '--set') opts.set.push(value)
@@ -211,6 +228,8 @@ try {
     }
     const engine = await createEngine()
     const report = engine[cmd](await load(arg), opts)
+    if (opts.draft) reportDraft(report.draft)
+    if (report.changes === null) console.error('The script without --set has no draft to compare, so changes are unknown.')
     if (cmd === 'seats') process.stdout.write(report)
     else console.log(JSON.stringify(report))
     if (cmd === 'check' && !report.ok) {
@@ -222,11 +241,13 @@ try {
     console.log(JSON.stringify((await createEngine()).params(source)))
   } else if ((cmd === 'views' || cmd === 'save') && arg && dest) {
     const set = [], cameras = []
+    let draft = false
     for (let i = 3; i < args.length; ++i) {
       if (args[i] === '--set') {
         if (!args[++i]) throw Error('Missing value for --set')
         set.push(args[i])
-      } else if (cmd === 'views') cameras.push(args[i])
+      } else if (cmd === 'views' && args[i] === '--draft' && !draft) draft = true
+      else if (cmd === 'views') cameras.push(args[i])
       else throw Error('Unknown save option ' + args[i])
     }
     const original = new TextDecoder('utf-8', {fatal:true}).decode(await readFile(arg))
@@ -241,7 +262,9 @@ try {
       await writeFile(dest, source, {flag: 'wx'})
       console.log(dest)
     } else {
-      const images = engine.views(source, cameras.length ? cameras : undefined)
+      const selected = cameras.length ? cameras : undefined
+      const { images, draft: changes } = draft ? engine.draft(source, selected) : { images: engine.views(source, selected) }
+      reportDraft(changes)
       await mkdir(dest)
       for (const [view, png] of Object.entries(images).sort(([a],[b]) => a.localeCompare(b))) {
         const file = join(dest, view + '.png')

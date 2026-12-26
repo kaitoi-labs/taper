@@ -118,22 +118,30 @@ impl Node {
 pub(crate) fn resolve(d: &Design, s: &mut Scene) -> Result<()> {
     let mut nodes = BTreeMap::new();
     let mut parents = BTreeMap::new();
+    let mut lines = BTreeMap::new();
     let mut targets = BTreeSet::new();
     for f in &d.features {
         if let Operation::Group(g) = &f.op {
             if g.members.is_empty() || nodes.len() >= 256 {
-                return Err(format!("{}: empty group or group budget exceeded", f.name));
+                return Err(format!(
+                    "line {} ({}): empty group or group budget exceeded",
+                    f.line, f.name
+                ));
             }
             nodes.insert(f.name.clone(), s.nodes.len());
             s.nodes.push(Node {
                 name: f.name.clone(),
                 parent: None,
-                local: Frame::new(g).map_err(|e| format!("{}: {e}", f.name))?,
+                local: Frame::new(g).map_err(|e| format!("line {} ({}): {e}", f.line, f.name))?,
             });
             for m in &g.members {
                 if !valid_name(m) || parents.insert(m.clone(), f.name.clone()).is_some() {
-                    return Err(format!("{m}: invalid or multiple group memberships"));
+                    return Err(format!(
+                        "line {} ({}): {m}: invalid or multiple group memberships",
+                        f.line, f.name
+                    ));
                 }
+                lines.insert(m, f);
             }
         }
         if matches!(
@@ -145,7 +153,11 @@ pub(crate) fn resolve(d: &Design, s: &mut Scene) -> Result<()> {
     }
     for key in parents.keys() {
         if !targets.contains(key) {
-            return Err(format!("unknown group member {key}"));
+            let f = lines[key];
+            return Err(format!(
+                "line {} ({}): unknown group member {key}",
+                f.line, f.name
+            ));
         }
     }
     for n in &mut s.nodes {

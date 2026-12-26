@@ -1,4 +1,5 @@
 //! Prismatic boundaries, lifted trim curves and spherical seats.
+mod dish;
 mod drill;
 use super::{
     radial::{Graph, Trace},

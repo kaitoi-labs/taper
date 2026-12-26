@@ -3,7 +3,7 @@
 mod pad;
 pub(crate) mod prism;
 pub use prism::compose::Composite;
-pub use prism::{Blank, Extruded, Footprint, Form, Panel, Prism};
+pub use prism::{Blank, Dish, Extruded, Footprint, Form, Panel, Prism};
 use std::collections::BTreeMap;
 pub(crate) mod radial;
 mod tube;

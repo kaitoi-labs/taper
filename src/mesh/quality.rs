@@ -125,7 +125,11 @@ impl Resolution {
                     adaptive |= r > 0. || e.boundary.rounding.is_some();
                     r
                 }
-                Solid::Sweep(_) | Solid::Tube(_) | Solid::Sheet(_) | Solid::Route(_) => {
+                Solid::Sweep(_)
+                | Solid::Tube(_)
+                | Solid::Sheet(_)
+                | Solid::Route(_)
+                | Solid::Dish(_) => {
                     adaptive = true;
                     continue;
                 }

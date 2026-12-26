@@ -7,7 +7,36 @@ use crate::{
 use std::{collections::BTreeMap, sync::Arc};
 
 pub(crate) fn resolve(source: &str) -> Result<Scene> {
-    evaluate(&parse(source, &Overrides::new())?)
+    parse(source, &Overrides::new())
+        .and_then(|design| evaluate(&design))
+        .map_err(|e| crate::language::explain(source, e, false))
+}
+
+/// A scene to look at while a design is unfinished. A rounding or bend that
+/// is too large gives way, and [`Scene::drafted`] lists what was changed.
+pub fn draft(source: &str) -> Result<Scene> {
+    let slack = std::rc::Rc::default();
+    let mut notes = vec![];
+    let mut scene = crate::language::parse_draft(source, &slack)
+        .and_then(|mut design| crate::draft::evaluate(&mut design, &mut notes))
+        .map_err(|e| crate::language::explain(source, e, true))?;
+    scene.drafted = slack.notes.take();
+    scene.drafted.extend(notes);
+    Ok(scene)
+}
+
+/// A draft with some fields replaced, and how it differs from the draft of
+/// the script as written. No changes are known when that one fails.
+pub fn draft_edit(source: &str, settings: &Overrides) -> Result<(Scene, Option<Changes>)> {
+    let scene = draft(&crate::language::edited(source, settings)?)?;
+    let changes = if settings.is_empty() {
+        Some(Changes::default())
+    } else {
+        draft(source)
+            .ok()
+            .map(|base| Changes::between(&base, &scene))
+    };
+    Ok((scene, changes))
 }
 
 // The same allocation rule applies to saved projects and in-memory edits.

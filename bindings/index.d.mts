@@ -63,18 +63,32 @@ export interface Build extends Display {
   }
   /** PNG images from one sampled model. Defaults to iso, front and top. */
   views(source: string, selected?: ReadonlyArray<NonNullable<Options['view']>>): Partial<Record<NonNullable<Options['view']>, Uint8Array>>
+  /** Views of unfinished work. Uses the largest rounding that fits, or opens a bend, where the authored one cannot be built. */
+  draft(source: string, selected?: ReadonlyArray<NonNullable<Options['view']>>): {
+    images: Partial<Record<NonNullable<Options['view']>, Uint8Array>>
+    /** One line for each size that was changed. Empty when the script builds as written. */
+    draft: string[]
+  }
   /** Create an isolated edit session for successive versions of one design. */
   session(): EditSession
   (source: string, options?: Options): Delivery
   check(source: string, options?: CheckOptions): CheckResult
   /** Candidate clearance assertions for the selected geometry. Review before use. */
   seats(source: string, options?: Pick<CheckOptions, 'set'>): string
-  inspect(source: string, options?: Pick<CheckOptions, 'set'>): {
-    design: string
-    parts: Record<string, unknown>[]
-    groups: Record<string, unknown>[]
-    changes: Record<string, string[]>
-    [field: string]: unknown
+  inspect(source: string, options?: Pick<CheckOptions, 'set'> & { draft?: false }): Inspection
+  /** Inspect unfinished work and list each changed size in the draft field. */
+  inspect(source: string, options: Pick<CheckOptions, 'set'> & { draft: boolean }): SceneReport & {
+    /** Null when the script without `set` has no draft to compare. */
+    changes: Inspection['changes'] | null
   }
+}
+export interface SceneReport {
+  design: string
+  parts: Record<string, unknown>[]
+  groups: Record<string, unknown>[]
+  [field: string]: unknown
+}
+export interface Inspection extends SceneReport {
+  changes: Record<string, string[]>
 }
 export function createEngine(bytes?: ArrayBuffer | Uint8Array): Promise<Build>

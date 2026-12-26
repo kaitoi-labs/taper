@@ -34,6 +34,57 @@ pub(crate) fn interpolate(knots: &[[Length; 3]]) -> Result<Vec<Length>> {
     }
     Ok(out)
 }
+// The same joints with every handle moved a fraction of the way to the
+// spline through them. On one span that spline is the straight line.
+pub(crate) fn ease(points: &[[Length; 3]], t: f64) -> Result<Vec<[Length; 3]>> {
+    let joints: Vec<_> = points.iter().step_by(3).copied().collect();
+    let calm = interpolate(&joints)?;
+    let calm = calm.as_chunks::<3>().0;
+    let last = points.len() - 1;
+    if points.len() != calm.len() {
+        return Err("rail expects cubic spans".into());
+    }
+    let nm = |p: [Length; 3]| p.map(|v| v.nm() as f64);
+    let handle = |i: usize, j: usize| {
+        let (a, b) = (
+            sub(nm(points[i]), nm(points[j])),
+            sub(nm(calm[i]), nm(calm[j])),
+        );
+        add(a.map(|v| v * (1. - t)), b, t)
+    };
+    // Whole micrometres are easier to copy into a script.
+    let grid = |v: Point, size: f64| {
+        let unit = if size >= 50_000. { 1000. } else { 1. };
+        v.map(|x| (x / unit).round() * unit)
+    };
+    let mut out = points.to_vec();
+    let mut place = |i: usize, j: usize, v: Point, n: f64| -> Result<()> {
+        let [x, y, z] = add(nm(points[j]), v, n).map(|v| Length::nanometres(v as i64));
+        out[i] = [x?, y?, z?];
+        Ok(())
+    };
+    place(1, 0, grid(handle(1, 0), f64::MAX), 1.)?;
+    place(last - 1, last, grid(handle(last - 1, last), f64::MAX), 1.)?;
+    for j in (3..last).step_by(3) {
+        let (back, ahead) = (handle(j - 1, j), handle(j + 1, j));
+        let lengths = [norm(back), norm(ahead)];
+        let along = unit(sub(unit(ahead), unit(back)));
+        // Whole multiples of one step keep both sides exactly in line.
+        let size = lengths[0].min(lengths[1]) / 20.;
+        let step = grid(along.map(|v| v * size), size);
+        let [a, b] = lengths.map(|l| (l / norm(step)).round());
+        place(j - 1, j, step, -a)?;
+        place(j + 1, j, step, b)?;
+    }
+    Ok(out)
+}
+/// Largest sampled distance between two rails with the same spans.
+pub(crate) fn departure(a: &[[Length; 3]], b: &[[Length; 3]]) -> f64 {
+    let at = |p: &[[Length; 3]], i: usize| cubic(&p[i / 32 * 3..], (i % 32) as f64 / 32.).0;
+    (0..(a.len() - 1) / 3 * 32)
+        .map(|i| norm(sub(at(a, i), at(b, i))))
+        .fold(0., f64::max)
+}
 pub(crate) const MAX_POLES: usize = 3 * SPANS + 1;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

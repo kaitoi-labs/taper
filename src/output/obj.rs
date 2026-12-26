@@ -216,6 +216,9 @@ pub(super) fn obj(
 
     let mut out = String::from("# Units mm, Z up\n");
     writeln!(out, "# {}", Producer::default().credit()).unwrap();
+    for note in scene.drafted() {
+        writeln!(out, "# Draft: {note}").unwrap();
+    }
     let mut start = 1;
     for (i, (part, &index)) in scene.parts().iter().zip(&batch.indices).enumerate() {
         let m = &batch.shapes[index];

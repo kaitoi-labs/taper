@@ -33,6 +33,7 @@ pub enum Solid {
     Shell(Box<crate::turn::wall::Resolved>),
     Revolve(crate::turn::Body),
     Panel(Box<crate::turn::Panel>),
+    Dish(Box<crate::turn::Dish>),
     Extrude(Box<crate::turn::Extruded>),
     Sweep(crate::sweep::Sweep),
     Sheet(Box<crate::sweep::sheet::Sheet>),
@@ -58,6 +59,7 @@ impl Solid {
             Self::Composite(c) => c.volume,
             Self::Revolve(b) => b.volume(),
             Self::Panel(b) => b.volume,
+            Self::Dish(b) => b.volume,
             Self::Extrude(b) => b.boundary.volume,
             Self::Shell(b) => b.volume,
             Self::Sweep(s) => s.volume(),
@@ -114,8 +116,13 @@ pub struct Scene {
     pub(crate) instances: Vec<Instance>,
     fits: Vec<crate::fit::CheckedFit>,
     materials: Vec<Arc<Program>>,
+    pub(crate) drafted: Vec<String>,
 }
 impl Scene {
+    /// Sizes that gave way in a draft. Empty for a design built as authored.
+    pub fn drafted(&self) -> &[String] {
+        &self.drafted
+    }
     pub(crate) fn material(&self, recipe: Recipe) -> Option<&Arc<Program>> {
         if let Motif::Field(id) | Motif::Object(id) = recipe.motif {
             self.materials.get(usize::from(id))
@@ -144,6 +151,7 @@ impl Scene {
             collections: BTreeMap::new(),
             fits: Vec::new(),
             materials: self.materials.clone(),
+            drafted: self.drafted.clone(),
         }
     }
     pub fn collections(&self) -> &BTreeMap<String, Collection> {
@@ -218,6 +226,9 @@ fn solid(part: &Part, rows: &BTreeMap<String, Layout>) -> Result<Solid> {
             form,
         } => Ok(Solid::Panel(Box::new(crate::turn::Panel::resolve(
             stock, prisms, form,
+        )?))),
+        Profile::Dish { levels, form } => Ok(Solid::Dish(Box::new(crate::turn::Dish::resolve(
+            levels, form,
         )?))),
         Profile::Extrude { stock, prisms } => Ok(Solid::Extrude(Box::new(
             crate::turn::Extruded::resolve(stock, prisms)?,
@@ -362,12 +373,23 @@ fn solid(part: &Part, rows: &BTreeMap<String, Layout>) -> Result<Solid> {
         }
     }
 }
+pub(crate) fn layouts(d: &Design) -> BTreeMap<String, Layout> {
+    let rows = d.features.iter().filter_map(|f| match &f.op {
+        Operation::Row(r) => Some((f.name.clone(), layout(r).ok()?)),
+        _ => None,
+    });
+    rows.collect()
+}
+pub(crate) fn builds(part: &Part, rows: &BTreeMap<String, Layout>) -> bool {
+    solid(part, rows).is_ok()
+}
 fn footprint(l: &Layout, shape: &Solid, x: f64) -> Result<()> {
     let w = match shape {
         Solid::Revolve(b) => b.extent() * 2.,
         Solid::Cast(_) => return Err("cast after row placement".into()),
         Solid::Composite(c) => c.extent * 2.,
         Solid::Panel(b) => b.stock.extent() * 2.,
+        Solid::Dish(b) => b.extent() * 2.,
         Solid::Extrude(b) => b.extent() * 2.,
         Solid::Shell(b) => b.extent * 2.,
         Solid::Cylinder { radius, .. } => radius * 2.,
@@ -440,6 +462,7 @@ pub fn evaluate(d: &Design) -> Result<Scene> {
         instances: vec![],
         fits: vec![],
         materials: vec![],
+        drafted: vec![],
     };
     let mut seen = BTreeSet::new();
     for f in &d.features {

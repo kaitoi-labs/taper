@@ -226,7 +226,11 @@ pub fn orbit_preview(
     Ok((still, mesh))
 }
 
-fn prepare_preview(source: &str, cancelled: &dyn Fn() -> bool) -> Result<(Scene, Batch)> {
+fn prepare_preview(
+    source: &str,
+    resolve: fn(&str) -> Result<Scene>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(Scene, Batch)> {
     if source.is_empty() || source.len() > 262144 {
         return Err("expected 1–262144 UTF-8 bytes".into());
     }
@@ -238,7 +242,7 @@ fn prepare_preview(source: &str, cancelled: &dyn Fn() -> bool) -> Result<(Scene,
         }
     };
     check()?;
-    let scene = crate::revision::resolve(source)?;
+    let scene = resolve(source)?;
     check()?;
     let batch = Target::from(&scene).build(
         Resolution::automatic(&scene)?,
@@ -272,6 +276,24 @@ pub fn views_with(
     mask: u32,
     settings: &crate::language::Overrides,
 ) -> Result<BTreeMap<&'static str, Vec<u8>>> {
+    render_views(source, mask, settings, crate::revision::resolve).map(|(files, _)| files)
+}
+
+/// Views of a draft, with the sizes that gave way. See [`crate::revision::draft`].
+pub fn draft_views(
+    source: &str,
+    mask: u32,
+    settings: &crate::language::Overrides,
+) -> Result<(Files, Vec<String>)> {
+    render_views(source, mask, settings, crate::revision::draft)
+}
+
+fn render_views(
+    source: &str,
+    mask: u32,
+    settings: &crate::language::Overrides,
+    resolve: fn(&str) -> Result<Scene>,
+) -> Result<(Files, Vec<String>)> {
     if mask == 0 || mask >= 1 << VIEWS.len() {
         return Err("invalid view selection".into());
     }
@@ -282,7 +304,7 @@ pub fn views_with(
         edited = crate::language::edited(source, settings)?;
         &edited
     };
-    let (scene, batch) = prepare_preview(source, &|| false)?;
+    let (scene, batch) = prepare_preview(source, resolve, &|| false)?;
     let mut files = Files::new();
     let (w, h) = (900, 600);
     for (index, file) in VIEWS.into_iter().enumerate() {
@@ -306,7 +328,7 @@ pub fn views_with(
         }
         files.insert(file, glb::tile::rgb(w, h, rows, true));
     }
-    Ok(files)
+    Ok((files, scene.drafted))
 }
 
 fn snapshot_impl(
@@ -322,7 +344,7 @@ fn snapshot_impl(
     if !size.iter().all(|v| (1..=2048).contains(v)) || size[0] * size[1] > 1_048_576 {
         return Err("preview requires 1–2048 pixels per side and at most 1048576 pixels".into());
     }
-    let (scene, batch) = prepare_preview(source, cancelled)?;
+    let (scene, batch) = prepare_preview(source, crate::revision::resolve, cancelled)?;
     let (ppm, size_mm) = crate::preview::raster(
         &scene,
         &batch,
@@ -678,16 +700,19 @@ fn sample_batch(
         next.tiles = std::mem::take(&mut slot.tiles);
         *slot = next;
     }
-    if assembly && quality.chord.is_some() {
-        assembly::panels(scene, &mut batch, quality)?;
-        count = batch
-            .indices
-            .iter()
-            .map(|&i| batch.shapes[i].faces.len())
-            .sum();
-        if count > crate::mesh::MAX_TRIANGLES {
-            return Err("assembly exceeds triangle limit".into());
-        }
+    assembly::panels(
+        scene,
+        &mut batch,
+        quality,
+        assembly && quality.chord.is_some(),
+    )?;
+    count = batch
+        .indices
+        .iter()
+        .map(|&i| batch.shapes[i].faces.len())
+        .sum();
+    if count > crate::mesh::MAX_TRIANGLES {
+        return Err("assembly exceeds triangle limit".into());
     }
     if mode == Sampling::Compact {
         proximity::protect(scene, &mut batch, quality, count, assembly, lightweight)?;

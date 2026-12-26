@@ -177,10 +177,14 @@ pub extern "C" fn display(chord_um: u32, layout: u32, size: u32, direct: u32) ->
 #[no_mangle]
 pub extern "C" fn views(mask: u32) -> u32 {
     execute(|raw| {
-        output::views(
-            std::str::from_utf8(raw).map_err(|_| "expected UTF-8")?,
-            mask,
-        )
+        let source = std::str::from_utf8(raw).map_err(|_| "expected UTF-8")?;
+        // The ninth bit asks for a draft. Its message lists what gave way.
+        if mask & 256 == 0 {
+            return output::views(source, mask);
+        }
+        let (mut files, notes) = output::draft_views(source, mask ^ 256, &Default::default())?;
+        files.insert(KEYS[0], serde_json::json!(notes).to_string().into_bytes());
+        Ok(files)
     })
 }
 
@@ -252,6 +256,14 @@ pub extern "C" fn analyze(mode: u32) -> u32 {
             return Ok(output::Files::from([(
                 KEYS[0],
                 serde_json::json!(edited).to_string().into_bytes(),
+            )]));
+        }
+        if mode == 5 && against.is_empty() && rules.is_empty() {
+            let (scene, changes) = revision::draft_edit(source, &settings)?;
+            let value = report::inspect_draft(&scene, changes.as_ref());
+            return Ok(output::Files::from([(
+                KEYS[0],
+                value.to_string().into_bytes(),
             )]));
         }
         let doc = Document::open(source)?;

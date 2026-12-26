@@ -254,6 +254,7 @@ pub(crate) fn sampled(s: &Solid, quality: Resolution, mode: Sampling) -> Result<
         Solid::Shell(s) => b.mesh = s.mesh(n, mode)?,
         Solid::Revolve(r) => b.mesh = r.sample(quality, mode)?,
         Solid::Panel(p) => b.mesh = p.mesh(quality)?,
+        Solid::Dish(d) => b.mesh = d.mesh(quality)?,
         Solid::Extrude(r) => {
             let compact = matches!(mode, Sampling::Compact | Sampling::Assembly)
                 && r.boundary.rounding.is_none()

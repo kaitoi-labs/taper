@@ -630,8 +630,13 @@ pub(super) fn streams(
     let credit = if producer.legacy {
         String::new()
     } else {
+        let draft = if scene.drafted.is_empty() {
+            String::new()
+        } else {
+            format!(r#","draft":{}"#, serde_json::json!(scene.drafted))
+        };
         format!(
-            r#","generator":"{}","extras":{{"website":"{}"}}"#,
+            r#","generator":"{}","extras":{{"website":"{}"{draft}}}"#,
             producer.label(),
             producer.url()
         )

@@ -101,6 +101,9 @@ pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
                 "kind":"panel", "poles_mm":p.poles(), "datum_mm":p.datum(),
                 "bowl":p.bowl().map(|(c,r)| json!({"center_mm":c, "radius_mm":r}))
             }),
+            Solid::Dish(d) => json!({
+                "kind":"dish", "levels_mm":d.heights().collect::<Vec<_>>(), "poles_mm":d.poles(), "datum_mm":d.datum()
+            }),
             Solid::Extrude(e) => match e.stock() {
                 crate::turn::Blank::Filleted{size,radii}=>json!({
                     "kind":"box", "size_mm":size.map(|x|x.mm()),"fillets_mm":radii.iter().map(|(k,v)|(k,v.mm())).collect::<std::collections::BTreeMap<_,_>>()
@@ -294,11 +297,25 @@ pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
         info["volume_mm3"] = json!(p.solid.volume());
         info
     }).collect::<Vec<_>>();
-    json!({
+    let mut report = json!({
         "design":s.name(), "collections":collections, "fits":fits,"rows":rows,"parts":parts,"groups":groups,
         "changes":{"added":c.added,"removed":c.removed,"moved":c.moved,
             "reshaped":c.reshaped,"recolored":c.recolored}
-    })
+    });
+    if !s.drafted().is_empty() {
+        report["draft"] = json!(s.drafted());
+    }
+    report
+}
+
+/// The report of an unfinished design. `changes` is null when the script as
+/// written has no draft to compare with.
+pub fn inspect_draft(s: &Scene, changes: Option<&Changes>) -> serde_json::Value {
+    let mut report = inspect(s, changes.unwrap_or(&Changes::default()));
+    if changes.is_none() {
+        report["changes"] = serde_json::Value::Null;
+    }
+    report
 }
 
 // This check never publishes files or advances a revision.

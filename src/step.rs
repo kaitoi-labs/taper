@@ -392,6 +392,7 @@ impl Writer {
             | Solid::Shell(_)
             | Solid::Revolve(_)
             | Solid::Panel(_)
+            | Solid::Dish(_)
             | Solid::Extrude(_)
             | Solid::Sweep(_)
             | Solid::Sheet(_)
@@ -529,7 +530,7 @@ impl Encoding {
                 }
                 Solid::Cast(c) if c.skin.is_some() => result = Delivery::Fitted,
                 Solid::Cast(_) => faceted = true,
-                Solid::Panel(_) => result = Delivery::Fitted,
+                Solid::Panel(_) | Solid::Dish(_) => result = Delivery::Fitted,
                 Solid::Revolve(body) if body.pull.is_some() => result = Delivery::Fitted,
                 Solid::Sheet(_) | Solid::Sweep(_) | Solid::Tube(_) | Solid::Route(_) => {
                     result = Delivery::Fitted
@@ -622,6 +623,9 @@ fn export(
     producer: &Producer,
     layout: StepLayout,
 ) -> crate::Result<Vec<u8>> {
+    if !scene.drafted.is_empty() {
+        return Err("STEP needs the authored sizes. Correct what the draft changed first".into());
+    }
     // Keep existing deliveries byte-stable. Only a failed, over-budget
     // export may retry with a shared definition for repeated bodies.
     match write_scene(scene, encoding, producer, layout, false) {
@@ -677,6 +681,7 @@ fn write_scene(
                 | Solid::Shell(_)
                 | Solid::Extrude(_)
                 | Solid::Panel(_)
+                | Solid::Dish(_)
         ) {
             // Keep STEP frames right-handed. Asymmetric local features
             // reflect their own Y coordinates inside the body writer.
@@ -729,6 +734,7 @@ fn write_scene(
                 matches!(encoding, Encoding::Shared),
             )?,
             Solid::Panel(p) => w.panel(&instance.path, &p.stock.boundary, sign < 0., Some(p))?,
+            Solid::Dish(d) => w.dish(&instance.path, d, sign < 0.)?,
             Solid::Extrude(e) => w.prisms(&instance.path, &e.boundary, sign < 0.)?,
             Solid::Revolve(body) => {
                 if let Some(p) = &body.pull {

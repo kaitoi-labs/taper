@@ -1,0 +1,21 @@
+design Keycap
+// Height offsets for the top. The middle pole pulls without being reached. Here
+// the center line sits about 0.8 mm below the left and right edges.
+length reach = 9mm
+profile row(z) = [(-reach,z+1mm),(0mm,z-2mm),(reach,z+1mm)]
+// The same number of points at every level, with its own corner radius.
+profile cap(a,b,r) = [
+  (-a+r,-b),(a-r,-b),cubic((a-scale(r,45,100),-b),(a,-b+scale(r,45,100)),(a,-b+r),40um),
+  (a,b-r),cubic((a,b-scale(r,45,100)),(a-scale(r,45,100),b),(a-r,b),40um),
+  (-a+r,b),cubic((-a+scale(r,45,100),b),(-a,b-scale(r,45,100)),(-a,b-r),40um),
+  (-a,-b+r),cubic((-a,-b+scale(r,45,100)),(-a+scale(r,45,100),-b),(-a+r,-b),40um)
+]
+// Three levels: a flat base, then the edge of the top, then the top itself.
+part key = loft((0mm,@cap(9mm,9mm,1.6mm)),(9.3mm,@cap(6.9mm,6.9mm,1.9mm)),(10mm,@cap(6.5mm,6.5mm,1.6mm)))
+  |> skin((-reach,@row(0.3mm)),(reach,@row(-0.3mm))) |> datum(0mm) |> color(#968D77)
+// Print uses the same rows as the key and keeps the coordinates of at.
+label legend = text("Shift",2.6mm,0.05mm) |> style(sans) |> weight(700) |> align(left)
+  |> at(-5.2mm,3.4mm,10mm) |> skin((-reach,@row(0.3mm)),(reach,@row(-0.3mm))) |> color(#2B2B30)
+label marks = text("{ [",2.8mm,0.05mm) |> style(sans)
+  |> at(0mm,-2.6mm,10mm) |> skin((-reach,@row(0.3mm)),(reach,@row(-0.3mm))) |> color(#2B2B30)
+finish matte = surface(0,55,35) on part key
