@@ -51,7 +51,7 @@ Keep plain faces uniform. Long triangles can stretch vertex colors into false hi
 - **Try one meaningful edit on a copy.** For example, `save INPUT TRIAL --set pitch=46mm`, then `views TRIAL trial-views top iso`. Check what moves, the mating features and one fixed dimension. Repair a broken relationship at its source. Deliver the requested values. State what you tested and which edits still require a generator.
 - For revisions, preserve the original. Both `check --set` and `check --against` expect no change unless you list each intended `--expect kind=path`. Use `inspect INPUT --set name=value` to explore freely. Save a verified repair before further refinement. See [quality gates](references/quality.md).
 
-Use `deliver INPUT NEW_FOLDER` for final GLB, STEP and STL. Sample commands for a fresh folder, only when trying the keyboard:
+Use `deliver INPUT NEW_FOLDER` for final GLB, STEP and STL. Add OBJ with `export INPUT OUT.obj --chord auto`. Sample commands for a fresh folder, only when trying the keyboard:
 
 ```sh
 taper example synth > synth.taper
@@ -59,4 +59,4 @@ taper inspect synth.taper
 taper deliver synth.taper ./synth-output
 ```
 
-Check the actual exports. A preview cannot certify assembly fit. For functional work [check contacts and clearances](references/delivery.md#screen-an-assembly) and disclose unresolved overlaps. Follow [inspection and mesh guidance](references/inspection.md) for native OBJ or budget checks. Update the report before optional [Cycles and CAD captures](references/preview.md), then finish it with the checks actually performed. Share the source, GLB, STEP, comparison and report within the requested scope.
+Check the actual exports. A preview cannot certify assembly fit. For functional work [check contacts and clearances](references/delivery.md#screen-an-assembly) and disclose unresolved overlaps. Follow [inspection and mesh guidance](references/inspection.md) for native OBJ or budget checks. Update the report before optional [Cycles and CAD captures](references/preview.md), then finish it with the checks actually performed. Share the source, GLB, STEP, OBJ, comparison and report within the requested scope. Link all four files in the report.

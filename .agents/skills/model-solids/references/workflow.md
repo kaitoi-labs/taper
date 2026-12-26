@@ -19,13 +19,13 @@ For multi-step builds, share one local report link early and update it as you wo
 
 1. Run `node scripts/report.mjs start REPORT --title "…" --photo PHOTO` and link `REPORT/index.html`. Omit missing inputs. Include `--model` only when known. Use `--portrait` for tall objects.
 2. Show a draft inline as soon as the shape is recognizable and again after meaningful changes. Save separate captures. Run `node scripts/report.mjs update REPORT --preview preview.ppm --script SOURCE --capture VIEW --note "…"` at each checkpoint. The native preview can be the capture. Say what changed, what the comparison showed and what needs fixing. Keep going unless the user requested a pause.
-3. Update with the final native preview and `--script SOURCE --glb GLB --step STEP` **before** starting [Blender](preview.md). If available, render the unchanged GLB with Cycles. Run `node scripts/report.mjs finish REPORT` with `--cycles PNG` only on success. Otherwise keep the native preview. Include `--obj OBJ --wire PNG` for a real OBJ wireframe and `--cad PNG` for actual STEP edges when available. Note limitations in `--summary`.
+3. Export GLB, STEP and OBJ from the final source. `deliver` leaves out OBJ, so also run `export SOURCE OUT.obj --chord auto`, or repeat the GLB's own `--chord`. Without a chord, OBJ can be many times larger. Update with the final native preview and `--script SOURCE --glb GLB --step STEP --obj OBJ` **before** starting [Blender](preview.md). If available, render the unchanged GLB with Cycles. Run `node scripts/report.mjs finish REPORT` with `--cycles PNG` only on success. Otherwise keep the native preview. Include `--wire PNG` for a real wireframe of that OBJ and `--cad PNG` for actual STEP edges when available. **Before finishing, open the report and check that Script, GLB, STEP and OBJ all have links.** If an export fails, keep the other links and name the missing one in `--checks`. Note limitations in `--summary`.
 
 On the final report update or finish, pass `--checks "…"` with the checks actually performed and any important omissions. For example, `--checks "Matched front and side previews by eye. STEP interference unverified."` An available helper alone is no evidence that a check passed. Leave out local paths and machine details.
 
 Post a visible capture or a direct image link at each milestone, even if the host also has a board. Check that the report link opens and points to the files from this revision. On a later edit, leave a finished report intact, start a new report folder and share its new link. If a helper reports an error, check the result before presenting it.
 
-Use the same revision throughout the final views. Share the source, GLB and STEP directly for preview along with the report and reference comparison. If the helper cannot run, still share the images and files. Never wait on a render to show progress.
+Use the same revision throughout the final views. Share the source, GLB, STEP and OBJ directly for preview along with the report and reference comparison. If the helper cannot run, still share the images and files. Never wait on a render to show progress.
 
 ## Make a replay when requested
 
