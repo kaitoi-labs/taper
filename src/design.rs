@@ -367,6 +367,8 @@ pub struct Casting {
     pub member_blends: std::collections::BTreeMap<String, Length>,
     pub subdivide: u8,
     pub adapt: Length,
+    /// Accuracy of curved faces. Zero keeps facets.
+    pub smooth: Length,
     pub color: Option<Color>,
 }
 

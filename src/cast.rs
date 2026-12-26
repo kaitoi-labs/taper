@@ -2,6 +2,7 @@
 //! use the same closed boundary, independently of display tessellation.
 mod field;
 mod net;
+pub(crate) mod skin;
 use crate::{
     design::{Casting, Length, Point},
     eval::{Instance, Scene, Solid},
@@ -17,6 +18,7 @@ pub struct Body {
     pub(crate) facets: Vec<[u32; 3]>,
     pub(crate) decisions: usize,
     pub(crate) volume: f64,
+    pub(crate) skin: Option<skin::Skin>,
 }
 impl Body {
     pub(crate) fn surface(&self) -> Mesh {
@@ -65,8 +67,12 @@ pub(crate) fn resolve(
             "cast adapt needs subdivision and a flatness threshold up to a quarter pitch".into(),
         );
     }
+    if plan.smooth.nm() != 0 && plan.smooth.nm() < 10_000 {
+        return Err("cast smooth must be at least 10um, or zero for facets".into());
+    }
     let mut used = BTreeSet::new();
     let mut parts = vec![];
+    let mut exact = vec![];
     let mut color = plan.color;
     let mut faces = 0;
     // The source sampling accuracy is local. Unrelated objects and the
@@ -88,6 +94,14 @@ pub(crate) fn resolve(
                     return Err("cast exceeds 128 inputs".into());
                 }
                 color.get_or_insert(p.color);
+                if plan.smooth.nm() > 0 {
+                    let fine = Resolution::by_chord(&scene.isolate(p), Length::nanometres(4_000)?)?;
+                    let mut src = mesh::sampled(&p.solid, fine, mesh::Sampling::Assembly)?;
+                    for v in &mut src.vertices {
+                        *v = p.frame.point(add(*v, p.at))
+                    }
+                    exact.push((src, cut, width.map_or(plan.blend, |w| *w).mm()));
+                }
                 let quality = Resolution::by_chord(&scene.isolate(p), chord)?;
                 let mut src = mesh::sampled(&p.solid, quality, mesh::Sampling::Assembly)?;
                 faces += src.faces.len();
@@ -109,7 +123,21 @@ pub(crate) fn resolve(
             }
         }
     }
-    let (surface, decisions) = field::sample(parts, step, blend)?.extract(plan.subdivide, adapt)?;
+    let (mut surface, decisions) =
+        field::sample(parts, step, blend)?.extract(plan.subdivide, adapt)?;
+    let skin = match plan.smooth.nm() > 0 {
+        true => {
+            let skin = skin::wrap(
+                &skin::Shape::new(&exact),
+                &exact,
+                &surface,
+                plan.smooth.mm(),
+            )?;
+            surface = skin.mesh();
+            Some(skin)
+        }
+        false => None,
+    };
     surface.validate()?;
     for face in &surface.faces {
         let [a, b, c] = face.map(|j| surface.vertices[j as usize]);
@@ -126,6 +154,7 @@ pub(crate) fn resolve(
         decisions,
         plan: plan.clone(),
         volume,
+        skin,
         points: surface.vertices,
         facets: surface.faces,
     };

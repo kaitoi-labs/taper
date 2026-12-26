@@ -288,6 +288,102 @@ impl Writer {
         let shell = self.entity(format!("CLOSED_SHELL('',({}))", refs(&faces)));
         Ok(self.entity(format!("FACETED_BREP('{label}',#{shell})")))
     }
+    // Curved faces of a joined shape. Two faces meet on one edge curve.
+    fn skin(&mut self, label: &str, s: &crate::cast::skin::Skin) -> crate::Result<Id> {
+        let knots = |n: usize| {
+            let m: Vec<_> = (0..=n)
+                .map(|i| if i % n == 0 { "4" } else { "1" })
+                .collect();
+            let k: Vec<_> = (0..=n).map(|i| format!("{i}.")).collect();
+            (m.join(","), k.join(","))
+        };
+        let mut vertices = std::collections::BTreeMap::new();
+        let mut edges: Vec<Option<Id>> = vec![None; s.edges.len()];
+        let mut find = std::collections::HashMap::new();
+        for (k, (line, _)) in s.edges.iter().enumerate() {
+            let n = line.len() - 1;
+            find.insert((line[0], line[1]), (k, 1, line[n]));
+            find.insert((line[n], line[n - 1]), (k, -1, line[0]));
+        }
+        let mut trace = |w: &mut Self, side: &[u32]| -> crate::Result<Ring> {
+            let mut ring = vec![];
+            let mut i = 0;
+            while i + 1 < side.len() {
+                let &(k, sign, end) = find
+                    .get(&(side[i], side[i + 1]))
+                    .ok_or("missing skin edge")?;
+                let id = match edges[k] {
+                    Some(id) => id,
+                    None => {
+                        let (line, poles) = &s.edges[k];
+                        let n = line.len() - 1;
+                        let [a, b] = [line[0], line[n]].map(|i| {
+                            *vertices
+                                .entry(i)
+                                .or_insert_with(|| w.vertex(s.points[i as usize]))
+                        });
+                        let ids: Vec<_> = poles.iter().map(|&p| w.point(p)).collect();
+                        let (m, k2) = knots(n);
+                        let curve = w.entity(format!("B_SPLINE_CURVE_WITH_KNOTS('',3,({}),.UNSPECIFIED.,.F.,.F.,({m}),({k2}),.UNSPECIFIED.)",refs(&ids)));
+                        let e = w.edge(a, b, curve);
+                        edges[k] = Some(e);
+                        e
+                    }
+                };
+                ring.push(sign * id);
+                i += side[i..]
+                    .iter()
+                    .position(|&v| v == end)
+                    .ok_or("open skin edge")?;
+            }
+            Ok(ring)
+        };
+        let lid = |f: usize| s.caps.iter().any(|c| c.face.facet == f);
+        let mut faces = vec![];
+        let plain = s
+            .patches
+            .iter()
+            .filter(|p| !lid(p.facet))
+            .map(|p| (p, None));
+        for (p, cap) in plain.chain(s.caps.iter().map(|c| (&c.face, Some(&c.loops)))) {
+            let [n, m] = p.n;
+            let ids: Vec<_> = p.poles.iter().map(|&p| self.point(p)).collect();
+            let rows: Vec<_> = (0..n + 3)
+                .map(|i| {
+                    let row: Vec<_> = (0..m + 3).map(|j| ids[j * (n + 3) + i]).collect();
+                    format!("({})", refs(&row))
+                })
+                .collect();
+            let ((mu, ku), (mv, kv)) = (knots(n), knots(m));
+            let surface = self.entity(format!("B_SPLINE_SURFACE_WITH_KNOTS('',3,3,({}),.UNSPECIFIED.,.F.,.F.,.F.,({mu}),({mv}),({ku}),({kv}),.UNSPECIFIED.)",rows.join(",")));
+            let mut rings = vec![];
+            match cap {
+                None => {
+                    let mut ring = vec![];
+                    for side in p.sides() {
+                        ring.extend(trace(self, &side)?);
+                    }
+                    rings.push(ring);
+                }
+                Some(loops) => {
+                    for l in loops {
+                        // Start where a curve starts.
+                        let k = (0..l.len() - 1)
+                            .find(|&k| find.contains_key(&(l[k], l[k + 1])))
+                            .ok_or("missing skin loop")?;
+                        let mut l = l[..l.len() - 1].to_vec();
+                        l.rotate_left(k);
+                        l.push(l[0]);
+                        rings.push(trace(self, &l)?);
+                    }
+                }
+            }
+            faces.push(self.face(surface, &rings, true));
+            self.check_size()?;
+        }
+        let shell = self.entity(format!("CLOSED_SHELL('',({}))", refs(&faces)));
+        Ok(self.entity(format!("MANIFOLD_SOLID_BREP('{label}',#{shell})")))
+    }
     fn body(&mut self, label: &str, at: Point, solid: &Solid, sign: f64) -> Id {
         let [x, y, z] = at;
         let (boundary, h, holes) = match solid {
@@ -431,6 +527,7 @@ impl Encoding {
                 {
                     return Delivery::Unsupported
                 }
+                Solid::Cast(c) if c.skin.is_some() => result = Delivery::Fitted,
                 Solid::Cast(_) => faceted = true,
                 Solid::Panel(_) => result = Delivery::Fitted,
                 Solid::Revolve(body) if body.pull.is_some() => result = Delivery::Fitted,
@@ -613,7 +710,10 @@ fn write_scene(
             StepLayout::Grouped => true,
         };
         let body = match instance.solid.as_ref() {
-            Solid::Cast(c) => w.casting(&instance.path, c)?,
+            Solid::Cast(c) => match &c.skin {
+                Some(s) => w.skin(&instance.path, s)?,
+                None => w.casting(&instance.path, c)?,
+            },
             Solid::Composite(c) => w.composite(&instance.path, c, sign < 0.)?,
             Solid::Shell(s) => w.enclosure(&instance.path, s)?,
             Solid::Sweep(s) => w.swept(&instance.path, s, sign)?,
@@ -653,7 +753,7 @@ fn write_scene(
         let kind = if scene
             .parts()
             .iter()
-            .all(|p| matches!(*p.solid, Solid::Cast(_)))
+            .all(|p| matches!(&*p.solid, Solid::Cast(c) if c.skin.is_none()))
         {
             "FACETED_BREP_SHAPE_REPRESENTATION"
         } else if matches!(encoding.delivery(scene), Delivery::Faceted) {
