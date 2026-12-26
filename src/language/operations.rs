@@ -286,6 +286,7 @@ pub(super) const OPS: &[Spec] = &[
             field("blend", &[Dim], true, "width of the smooth union in distance space. Zero for a hard union. May bridge gaps or swell fine features"),
             field("adapt", &[Dim], true, "reduce the final subdivision on flat regions. Local flatness threshold up to a quarter pitch. Zero keeps every facet"),
             field("subdivide", &[Count], true, "one or two Catmull-Clark refinements of the whole shell. Rounds edges and may shrink features. Omit for no subdivision"),
+            field("smooth", &[Dim], true, "store the result as a few curved faces within this distance of the joined shape, 10um or more. Replaces the facets in every format. Zero keeps them"),
             COLOR,
         ],
         lower: |a| Operation::Cast(Casting {
@@ -295,6 +296,7 @@ pub(super) const OPS: &[Spec] = &[
             pitch:a["pitch"].dims[0],
             blend:a.get("blend").map_or(Length::default(),|v|v.dims[0]),
             adapt:a.get("adapt").map_or(Length::default(),|v|v.dims[0]),
+            smooth:a.get("smooth").map_or(Length::default(),|v|v.dims[0]),
             subdivide:a.get("subdivide").map_or(0,|v|v.counts[0]),
             color:a.get("color").map(|v|v.color),
         }),

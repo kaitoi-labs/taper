@@ -19,8 +19,10 @@ impl<'a> Parts<'a> {
         if index < self.names.len() {
             return false;
         }
-        self.names
-            .push((&part.path, matches!(*part.solid, Solid::Cast(_))));
+        self.names.push((
+            &part.path,
+            matches!(&*part.solid, Solid::Cast(c) if c.skin.is_none()),
+        ));
         true
     }
     pub(super) fn connect(

@@ -24,7 +24,19 @@ cast handle {
 - The width acts wherever the incoming part meets the body built so far. Use separate incoming parts for distinct roots and keep their order fixed. Shared or close contacts can still influence one another. Change one width, compare the other root and probe the tightest gap. Check `member_blends_mm` in `inspect` when using overrides. With older CLIs, keep the global width small enough to preserve openings and shape the larger shoulder in its source profile.
 - Check the coarse result first. Optional `subdivide 1` or `2` smooths the entire shell, quadrupling facets per pass. It can shrink edges. Recheck holes, highlights and contact. Look at `resolved_cells` in `inspect` for ambiguous samples. If a branch pinches or a gap disappears, decrease pitch or change the overlap and check again. Increase pitch for a grid budget error only if the features still resolve.
 - If the subdivided cast makes STEP too large, try a separate line such as `adapt 50um` for a 1 mm pitch. This removes samples on locally flat regions of the last subdivision in **every** format. The threshold is at most a quarter pitch, with zero as the default. It tests local flatness and does not bound total surface error. Compare the reduced version with the full one at the same pitch. Check narrow passages, joints and highlights before keeping it. Keep precision fits analytic.
-- The result is approximate. All exports use the same facets, including STEP. Changing the export chord cannot restore lost detail. Check the atlas for seams. For precise bores, mating surfaces and editable CAD faces, prefer analytic operations and `combine` where supported.
+- **For curved CAD faces instead of facets, try `smooth 50um`** when the full `spec` lists it.
+
+  ```
+  cast handset {
+    members grip earpiece mouthpiece
+    pitch 1mm
+    blend 8mm
+    smooth 50um
+  }
+  ```
+
+  Every export then carries a few curved faces within that distance of the joined shape. It suits rounded parts with soft joins, such as a grip flowing into two cups. Round the sharp ends of each member first. `subdivide` and `adapt` are not needed. Cutters, holes, hard joins and sharp-edged parts usually stop with a message. Remove the line to return to facets. Read `curved_faces` and `max_error_mm` in `inspect`, then compare the highlights with the faceted version.
+- The result is approximate. Without `smooth`, all exports use the same facets, including STEP. Changing the export chord cannot restore lost detail. Check the atlas for seams. For precise bores, mating surfaces and editable CAD faces, prefer analytic operations and `combine` where supported.
 
 ## Interpolate crossing curves
 

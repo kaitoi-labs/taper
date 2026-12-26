@@ -82,6 +82,12 @@ pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
         let mut info = match &*p.solid {
             Solid::Cast(c)=>{
                 let mut cast=json!({"kind":"cast","pitch_mm":c.plan.pitch.mm(),"blend_mm":c.plan.blend.mm(),"subdivide":c.plan.subdivide,"adapt_mm":c.plan.adapt.mm(),"members":c.plan.members,"cutters":c.plan.cutters,"resolved_cells":c.decisions,"facets":c.facets.len(),"step":"faceted"});
+                if let Some(s)=&c.skin{
+                    cast["step"]=json!("curved");
+                    cast["curved_faces"]=json!(s.count());
+                    cast["rms_error_mm"]=json!(s.error[0]);
+                    cast["max_error_mm"]=json!(s.error[1]);
+                }
                 if !c.plan.member_blends.is_empty(){
                     cast["member_blends_mm"]=c.plan.member_blends.iter().map(|(key,w)|(key.clone(),json!(w.mm()))).collect::<serde_json::Map<_,_>>().into();
                 }
