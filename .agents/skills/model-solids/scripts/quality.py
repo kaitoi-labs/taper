@@ -90,8 +90,8 @@ def sheet(plan, root, path):
                 box = tuple(round(v*s) for v, s in zip(item["box"], img.size*2))
                 if box[2] <= box[0] or box[3] <= box[1]:
                     raise ValueError(f"{key}: empty crop")
-                crop = ImageOps.contain(img.crop(box), (344, 228), Image.Resampling.LANCZOS)
-                board.paste(crop, (186 + 354*i - crop.width//2, y + 27))
+                crop = ImageOps.contain(img.crop(box).convert("RGBA"), (344, 228), Image.Resampling.LANCZOS)
+                board.paste(crop, (186 + 354*i - crop.width//2, y + 27), crop)
     with path.open("xb") as out:
         board.save(out, format="PNG")
 

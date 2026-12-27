@@ -1,0 +1,18 @@
+// Two mounting ears and their holes follow the hub diameter.
+// Leave the bore fixed when changing the outside diameter or blend radius.
+design Collar
+param diameter = 30mm
+param bore = 21mm
+param height = 20mm
+param width = 8mm
+param root = 3mm
+param bolt = 3mm
+length reach = diameter/2+11mm
+length offset = reach-4mm
+layout bolts = {left:(-offset,0mm),right:(offset,0mm)}
+part hub = cylinder(diameter,height)
+  |> left = joinWeb(3mm,height-2mm,-reach,0mm,width,root)
+  |> right = joinWeb(3mm,height-2mm,reach,0mm,width,root)
+  |> shaft = cutCylinder(-1mm,height+1mm,0mm,0mm,bore)
+  |> holes = cutCylinder(-1mm,height+1mm,@bolts,bolt)
+  |> color(#708D94)

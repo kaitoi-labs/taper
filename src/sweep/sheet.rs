@@ -4,6 +4,7 @@
 use super::*;
 mod fair;
 pub(crate) mod guides;
+mod seat;
 mod trim;
 pub(crate) use trim::TrimEdge;
 type Block<const D: usize> = [[[Point; D]; D]; 2];
@@ -69,7 +70,21 @@ impl Grid {
     }
 }
 #[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Fit {
+    Rib {
+        host: String,
+        rise: Length,
+        embed: Length,
+    },
+    Seat {
+        host: String,
+        gap: Length,
+        samples: [f64; 2],
+    },
+}
+#[derive(Clone, Debug, PartialEq)]
 pub struct Sheet {
+    pub(crate) fit: Option<Box<Fit>>,
     pub(crate) span: Option<[u8; 2]>,
     windows: Vec<[u8; 5]>,
     tiles: u8,
@@ -106,6 +121,21 @@ impl Sheet {
         }
         Ok(self)
     }
+    /// Evaluate the same front patch used for export. Percentages refer
+    /// to the whole parameter grid, independent of adaptive subdivision.
+    pub(crate) fn attachment(&self, u: u8, v: u8) -> Result<[Point; 3]> {
+        if !self.fair || !self.windows.is_empty() || self.span.is_some() || self.fit.is_some() {
+            return Err("patch needs a full fair sheet without openings".into());
+        }
+        if !(1..100).contains(&u) || !(1..100).contains(&v) {
+            return Err("patch coordinates must each be 1 to 99".into());
+        }
+        let x = f64::from(u) * self.grid.spans() as f64 / 100.;
+        let y = f64::from(v) * (self.grid.rows - 1) as f64 / 100.;
+        let b = self.block(x as usize, y as usize);
+        Ok(fair::evaluate(&b[0], x.fract(), y.fract()))
+    }
+
     pub fn tiles(&self) -> u8 {
         self.tiles
     }
@@ -224,6 +254,7 @@ impl Sheet {
             .map(|o| trim::normalize(o))
             .collect::<Result<_>>()?;
         let mut sheet = Self {
+            fit: None,
             span: None,
             windows: windows.to_vec(),
             tiles,
@@ -237,7 +268,45 @@ impl Sheet {
             fair,
         };
         sheet.check_windows()?;
-        if fair {
+        Self::validated(sheet, base[0])
+    }
+    /// A sampled strip already has its two normal offsets. Recomputing
+    /// normals from its corners would change the fit along a bent trace.
+    pub(crate) fn strip(
+        cols: usize,
+        rows: usize,
+        closed: bool,
+        plan: &crate::design::Rib,
+        points: Vec<Point>,
+    ) -> Result<Self> {
+        let grid = Grid { cols, rows, closed };
+        debug_assert_eq!(points.len(), 2 * grid.size());
+        let origin = points[0];
+        Self::validated(
+            Self {
+                fit: Some(Box::new(Fit::Rib {
+                    host: plan.host.clone(),
+                    rise: plan.rise,
+                    embed: plan.embed,
+                })),
+                span: None,
+                windows: vec![],
+                tiles: 1,
+                contours: vec![],
+                origin: 0,
+                split: cols / 2,
+                grid,
+                points,
+                thickness: plan.rise.mm() + plan.embed.mm(),
+                volume: 0.,
+                fair: false,
+            },
+            origin,
+        )
+    }
+    fn validated(mut sheet: Self, origin: Point) -> Result<Self> {
+        let g = sheet.grid;
+        if sheet.fair {
             sheet.volume = validate(g, |x, y| sheet.block(x, y), fair::volume)?;
             sheet.volume -= sheet.removed();
             return Ok(sheet);
@@ -258,7 +327,7 @@ impl Sheet {
         let volume = g
             .patches()
             .map(|q| {
-                let [a, b, c, d] = q.map(|i| sub(points[i], base[0]));
+                let [a, b, c, d] = q.map(|i| sub(points[i], origin));
                 (dot(a, cross(b, c))
                     + dot(a, cross(c, d))
                     + dot(a, cross(b, d))
@@ -722,7 +791,9 @@ impl Sheet {
                 self.points.as_slice().into(),
                 self.grid.nets(
                     self.split,
-                    if bounded {
+                    // Long, bent strips can lose mass accuracy in CAD readers
+                    // that integrate across internal knots, even in grouped mode.
+                    if bounded || self.fit.is_some() {
                         2
                     } else {
                         self.grid.cols.max(self.grid.rows)

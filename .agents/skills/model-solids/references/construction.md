@@ -20,10 +20,13 @@ Compare the silhouette, openings and ground contact in both views before detaili
 
 **Separate pose from viewpoint.** If the photos show different states, draw the parts closed and group everything that moves. Add `pivot 0mm 25mm 14mm` at the pin center before `rotate -60deg 0deg 0deg` for a rear X hinge. Track which face ends up inside. Match button, well and clearance positions from above before adding labels. Check [both poses](shapes.md#photo-checks) from the side and above. A forward lean and a backward lean can look identical from the front.
 
+**Measure moving parts in their own frames.** Check the closed, intermediate and open positions. Use `height(foot,foot)` for stock and `gap(base,foot,base)` for separation along the base’s local +Z (see `example tilt`). A projection alone cannot prove a fit. Check each adjacent pin and sleeve with `clearance(host,pin,z)` inside a straight band away from rounded ends, then inspect the solids for collisions.
+
 **[Check how parts meet](photo-fit.md#how-parts-meet).** Before repeating a detail, trace across its joint in the photo and the export. Is there a gap, a seam, one continuous surface or too little evidence? Follow the highlight in another view. Keep moving pieces separate and carry a molded transition through one surface. [Save the exterior before fitting the joint](photo-fit.md#repair-a-joint). Look inside and behind for an extra wall, a buried opening or overlap even when the picture looks right.
 
 | What the views show | Try first |
 | --- | --- |
+| A lug or flat rib blends into a round sleeve | Use `example collar` and [join a tab to the wall](shapes.md#join-a-tab-to-a-cylindrical-wall). Recheck both sides under grazing light after changing the diameter. |
 | One casting with branching forms, such as a leg flowing into a torso | Try `example sculpt` and [cast the connected mass](shapes.md#blend-a-branching-solid). If one root is soft and another crisp, vary their widths independently. Check the untouched root and nearby gaps from a second angle. STEP is faceted unless [`smooth`](shapes.md#blend-a-branching-solid) works for the shape. Try it on rounded parts with soft joins. |
 | Hollow wall with one side rising, pinching or projecting | Run `example throat`. Use two end loops and [closed guides](shapes.md#guide-a-closed-wall) to drive the changing section. |
 | Open arch, ribs or a curved panel | `example canopy` or `example crest` for [crossing curves](shapes.md#interpolate-crossing-curves). Cut [windows](shapes.md#trim-a-skin) in the host. |

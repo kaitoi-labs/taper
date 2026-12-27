@@ -87,6 +87,7 @@ async function installSkills(target) {
 
 // Only replace byte-for-byte known versions. Preserve local instructions.
 const previousFiles = new Map([
+  [join('scripts', 'quality.py'), ['3397e1c80abd1fa9492e5d7dbd2241a52e1d559ab0105688e44a6f2e0c77d0af']],
   [join('scripts', 'replay_views.py'), ['55b374216873537bf19de7d4e6da80b4e2b5d17da0e30b5eafdefca0ea7105e5']],
   [join('scripts', 'replay_film.py'), [
     'abc6c1c857b7891d14371c20e4b4ac6087a1757bde00f1bb8a9815f7dfb77be5','94c8522ff9830d166cebaf5d605c86d6adf7a00e59d5e9efd6f7da516a8566ab']],
@@ -95,6 +96,7 @@ const previousFiles = new Map([
   [join('references', 'materials.md'), ['7bd82a5eb97e2866e127ff6b1c8955ec3d03778def463437702f43a0a3c153b8', 'b2223fa2b85d7e8a5d25d7d167523a948dd2f7247fa0888b1e17af8a58977487']],
   [join('tools', 'check_fit.py'), ['7a17cadadefe70cd912cc88a84d0762f22f91482d9eef24d3c8bbd92b40ef9d2']],
   [join('references', 'photo-fit.md'), [
+    'c4342e13a0566d0296db8d42c68dd09e35be1c31b22652c55fa8d8cbc2da1884',
     '986a162e0c63b533bc0c10d264ea614303426e827f43a55445fe58bbbcc35057',
     'bfb6f6a4a7b6fdfe4a3fe30865360d37d66a8a20aff8c736bec020740f072d12',
     '49ccb767828c318a44b435398d9e4a87ab84e410419de0ef79d3afde55cc4cec']],
@@ -109,6 +111,7 @@ const previousFiles = new Map([
     'f0c1e1c062e625ad2b33b2b762a7e10c37904410e8289c9a25c4ee2ec0a0d6c8',
     '72182bf3a9783f6df9e6395478be220c725f277c16ec2b2ddd029e067eb30082']],
   [join('references', 'delivery.md'), [
+    '378b5f883ee7ac5cbfd5a6dfb3800bf6e3f86a77b5bb3e0a1a76ec36726845c3',
     '2244b0d239f15a1ab34a50266ada06f56c3cc0b316e698beff2f57e27badcbd7',
     '3b93ee16b6b29e562aed424a9e4cf2ff7ffd837f09490332e95ab5bde03ef2f4',
     '97ec3d241197962ed1c43e7725f95202c65d7c1fb98c3d1bc385632fa4af7475',
@@ -126,6 +129,7 @@ const previousFiles = new Map([
   [join('scripts', 'depth.py'), ['da0fd3fc6c449980effd0fe8b3bae01da0c6c3018c8a9b2b4b6909752870f7d9']],
   ['USAGE.md', ['ccce3e0998fe865834d8d03e7645009b3d30ef820ebfd5e307aff7995ba89e5a', '4af8ae64db64d95631d7035847337e793ea1370dcd3b45babdd69f3b70d5f883', '9edfe281df199f9f4a304d526bcc7d40e80805668f36cb0679ff480bbf1769ab', 'e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
   ['SKILL.md', [
+    '61b433f384054d9e02b3391684c84bab613ba0a45844ff8d92bce77e6b4c074e',
     'f7233a7761563a06f606ae3de5bfcc1bd81366bcee53d245d005337bb5a79a83',
     '04bd402bea5e12c6417015159d2eddc217a5feeebb5d55d532231640a0b3380a',
     '35676a4349b89e499ba9737035472cc72911778d477d3693a070214d9c5fabf7',

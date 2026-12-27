@@ -359,7 +359,7 @@ pub(super) fn assemble(
         .map(|p| [p[0] - centers[0][0], p[1] - centers[0][1]])
         .collect();
     Ok(Route {
-        spline: false,
+        spline: None,
         rolled,
         planar_caps,
         grid: None,

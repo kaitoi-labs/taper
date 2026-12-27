@@ -8,7 +8,7 @@ type Row = Vec<[Length; 3]>;
 // A uniform cubic at an interior knot has weights 1:4:1. The two
 // linearly continued ends pass through their samples. Solve for all
 // coordinates at once, keeping the end controls fixed.
-fn controls(q: &mut [Point]) {
+pub(super) fn controls(q: &mut [Point]) {
     let last = q.len() - 1;
     let mut upper = vec![0.; last];
     for i in 1..last {

@@ -68,7 +68,7 @@ fn offset(m: &Mesh, rings: &[Vec<u32>], index: usize) -> Option<Vec<Point>> {
     Some(out)
 }
 pub(super) fn add(m: &mut Mesh, rings: &[Vec<u32>], up: bool, support: bool) -> bool {
-    if rings.iter().map(Vec::len).sum::<usize>() > 4096 {
+    if rings.iter().map(Vec::len).sum::<usize>() > MAX_CAP_VERTICES {
         return false;
     }
     let (start, base) = (m.vertices.len(), m.faces.len());

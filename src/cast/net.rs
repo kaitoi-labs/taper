@@ -70,8 +70,8 @@ impl field::Grid {
         Err("ambiguous cast cells. Decrease pitch".into())
     }
 
-    pub(super) fn extract(mut self, levels: u8, adapt: f64) -> Result<(Mesh, usize)> {
-        let affected = self.regularize()?;
+    pub(super) fn extract(&mut self, levels: u8, adapt: f64) -> Result<(Mesh, usize)> {
+        self.resolved += self.regularize()?;
         let [w, h, d] = self.size;
         let delta = [1, w, w * h];
         let mut ids = vec![u32::MAX; self.values.len()];
@@ -89,6 +89,8 @@ impl field::Grid {
                     if v.iter().all(|s| *s >= 0.) || v.iter().all(|s| *s < 0.) {
                         continue;
                     }
+                    let cell = [x, y, z];
+                    let cap = self.rim.as_ref().and_then(|r| r.plane(cell));
                     let mut sum = [0.; 3];
                     let mut edges = 0;
                     ids[i] = net.v.len() as u32;
@@ -100,8 +102,12 @@ impl field::Grid {
                             }
                             let mut p = std::array::from_fn(|k| ((j >> k) & 1) as f64);
                             p[a] = (v[j] / (v[j] - v[j + mask])).clamp(0.001, 0.999);
-                            sum = add(sum, p);
-                            edges += 1;
+                            // At a cut, normal edges only locate the plane. Mixing
+                            // them into the section centroid rounds the corner.
+                            if cap.map(|(axis, _)| axis) != Some(a) {
+                                sum = add(sum, p);
+                                edges += 1;
+                            }
                             if j == 0 {
                                 let u = delta[(a + 1) % 3];
                                 let b = delta[(a + 2) % 3];
@@ -122,10 +128,17 @@ impl field::Grid {
                             }
                         }
                     }
-                    let center = add(
-                        [x as f64, y as f64, z as f64],
-                        scale(sum, 1. / edges as f64),
-                    );
+                    let local = if edges == 0 {
+                        [0.5; 3]
+                    } else {
+                        scale(sum, 1. / edges as f64)
+                    };
+                    let mut center = add(cell.map(|v| v as f64), local);
+                    if let Some((axis, level)) = cap {
+                        center[axis] = level;
+                    } else if let Some(rim) = &self.rim {
+                        rim.rescale(cell, &mut center);
+                    }
                     net.v.push(add(self.origin, scale(center, self.step)));
                 }
             }
@@ -135,7 +148,7 @@ impl field::Grid {
         for _ in 0..levels {
             net = net.refine()
         }
-        Ok((net.surface(adapt), affected))
+        Ok((net.surface(adapt), self.resolved))
     }
 }
 impl Net {

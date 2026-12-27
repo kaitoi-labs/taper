@@ -12,12 +12,54 @@ enum Op {
     Value(i64),
     Param(usize),
     Index,
+    Enter(usize),
+    Local(usize),
+    Leave,
+    IfLess,
+    Min,
+    Max,
     Negate,
     Sine,
     Cosine,
     RaisedCos,
     Scale,
     Binary(u8),
+}
+
+pub(super) const GUIDE:&str = "fn span(r,margin) = max(1mm,cosDeg(r,tilt)-margin)\nDefine before use. Length functions accept length arguments and return one length. sinDeg(r,angle) and cosDeg(r,angle) take a degree literal or angle parameter. min(a,b), max(a,b) and ifLess(a,b,lower,otherwise) evaluate all length arguments. Calls expand within the 256 operation limit.\n";
+
+pub(super) struct Function {
+    arity: usize,
+    body: Formula,
+}
+impl Function {
+    pub fn compile(name: &str, body: &str, vars: &Vars) -> Result<Self> {
+        if matches!(
+            name,
+            "cosTurn"
+                | "sinTurn"
+                | "raisedCos"
+                | "scale"
+                | "min"
+                | "max"
+                | "ifLess"
+                | "cosDeg"
+                | "sinDeg"
+        ) {
+            return Err(format!("reserved function name {name}"));
+        }
+        let (head, expr) = body
+            .split_once('=')
+            .ok_or("use fn name(x,y) = length expression")?;
+        let params = super::assembly::params(head.trim())?;
+        if params.is_empty() {
+            return Err("use length for a constant".into());
+        }
+        Ok(Self {
+            arity: params.len(),
+            body: Formula::compile(expr, vars, &params, None)?,
+        })
+    }
 }
 
 #[derive(Clone)]
@@ -50,6 +92,7 @@ impl Formula {
     }
     pub fn value(&self, args: &[Argument], index: i64) -> Result<Length> {
         let mut stack: Vec<i64> = Vec::with_capacity(8);
+        let mut bases = Vec::new();
         for (op, unit) in &self.0 {
             let n = match op {
                 Op::Value(x) => *x,
@@ -58,6 +101,35 @@ impl Formula {
                     Argument::Color(_) => return Err("color parameter used as a length".into()),
                 },
                 Op::Index => index,
+                Op::Enter(count) => {
+                    bases.push(stack.len() - count);
+                    continue;
+                }
+                Op::Local(i) => stack[bases.last().expect("function arguments") + i],
+                Op::Leave => {
+                    let value = stack.pop().expect("function result");
+                    stack.truncate(bases.pop().expect("function arguments"));
+                    value
+                }
+                Op::IfLess => {
+                    let [a, b, yes, no] =
+                        stack[stack.len() - 4..].try_into().expect("four lengths");
+                    stack.truncate(stack.len() - 4);
+                    if a < b {
+                        yes
+                    } else {
+                        no
+                    }
+                }
+                Op::Min | Op::Max => {
+                    let b = stack.pop().expect("second length");
+                    let a = stack.pop().expect("first length");
+                    if matches!(op, Op::Min) {
+                        a.min(b)
+                    } else {
+                        a.max(b)
+                    }
+                }
                 Op::Scale => {
                     // An explicit rounded ratio. Ordinary division stays exact.
                     let d = i128::from(stack.pop().expect("scale denominator"));
@@ -158,6 +230,68 @@ impl Parser<'_> {
         self.code.push((op, unit));
         Ok(unit)
     }
+    // Expand previous declarations through push() to bound work even when a
+    // function calls another one many times. Evaluate each argument once.
+    fn call(&mut self, name: &str, depth: usize) -> Result<Unit> {
+        use Unit::Length;
+        if matches!(name, "sinDeg" | "cosDeg") {
+            self.rest = &self.rest[1..];
+            if self.parse(0, depth + 1)? != Length || self.peek() != Some(b',') {
+                return Err(format!("use {name}(length, angle)"));
+            }
+            let (angle, tail) = self.rest[1..]
+                .split_once(')')
+                .ok_or("missing angle or closing parenthesis")?;
+            let angle = super::fields::rotation_angle(angle.trim(), self.vars)?;
+            self.rest = tail;
+            self.push(Op::Value(i64::from(angle)), Unit::Integer)?;
+            self.push(Op::Value(360_000), Unit::Integer)?;
+            return self.push(
+                if name == "sinDeg" {
+                    Op::Sine
+                } else {
+                    Op::Cosine
+                },
+                Length,
+            );
+        }
+        let count = match name {
+            "ifLess" => 4,
+            "min" | "max" => 2,
+            _ => {
+                self.vars
+                    .functions
+                    .get(name)
+                    .ok_or_else(|| format!("unknown length function {name}. Define it before use"))?
+                    .arity
+            }
+        };
+        for i in 0..count {
+            self.rest = &self.rest[1..];
+            let sep = if i + 1 == count { b')' } else { b',' };
+            if self.parse(0, depth + 1)? != Length || self.peek() != Some(sep) {
+                return Err(format!("{name} expects {count} lengths"));
+            }
+        }
+        self.rest = &self.rest[1..];
+        match name {
+            "ifLess" => self.push(Op::IfLess, Length),
+            "min" => self.push(Op::Min, Length),
+            "max" => self.push(Op::Max, Length),
+            _ => {
+                self.push(Op::Enter(count), Length)?;
+                for (op, unit) in &self.vars.functions[name].body.0 {
+                    let op = match op {
+                        Op::Param(i) => Op::Local(*i),
+                        _ => op.clone(),
+                    };
+                    self.push(op, *unit)?;
+                }
+                self.push(Op::Leave, Length)
+            }
+        }
+    }
+
     fn parse(&mut self, min: u8, depth: usize) -> Result<Unit> {
         use Unit::*;
         if depth > 32 {
@@ -213,6 +347,8 @@ impl Parser<'_> {
                     }
                     self.rest = &self.rest[1..];
                     self.push(op, Length)?
+                } else if self.peek() == Some(b'(') {
+                    self.call(token, depth)?
                 } else if Some(token) == self.index {
                     self.push(Op::Index, Integer)?
                 } else if let Some(i) = self.params.iter().position(|s| s == token) {

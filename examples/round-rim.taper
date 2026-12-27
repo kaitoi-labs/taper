@@ -1,0 +1,11 @@
+design RoundRim
+param diameter = 40mm
+param boss = 30mm
+param bore = 15mm
+param blend = 1.5mm
+param shift = 0mm
+solid bar = cylinder(diameter,52mm)
+solid barrel = cylinder(boss,72mm) |> rotate(0deg,90deg,0deg) |> at(-36mm,0mm,26mm)
+solid drill = cylinder(bore,72mm) |> rotate(0deg,90deg,0deg) |> at(-36mm,shift,26mm)
+part bearing = combine(bar) |> intersect(barrel) |> subtract(drill) |> fillet(drill,exit,blend) |> color(#147879)
+finish metal = surface(65,34,42) on *

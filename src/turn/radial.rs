@@ -873,6 +873,7 @@ impl Pattern {
         })
     }
 }
+pub(super) const KEY_SCALE: f64 = 1e8;
 pub(crate) fn key(p: Point) -> [i64; 3] {
-    p.map(|v| (v * 1e8).round() as i64)
+    p.map(|v| (v * KEY_SCALE).round() as i64)
 }

@@ -1,0 +1,27 @@
+design Rocker
+param shoulder = 46mm
+param bearing = -78deg
+param level = 30mm
+param width = 23mm
+param rise = 2.4mm
+param clearance = 0mm
+part housing = loft((40mm,40mm,0mm),(shoulder,42mm,13mm),(34mm,29mm,43mm),(30mm,30mm,51mm))
+  |> centers((0mm,0mm),(0mm,0mm),(2mm,2mm),(2mm,2mm))
+  |> fair(yes) |> color(#216264)
+part heel = cylinder(40mm,3mm) |> round(0.7mm) |> at(0mm,0mm,-3mm) |> color(#1D272A)
+part band = cylinder(30mm,2mm) |> at(2mm,2mm,51mm) |> color(#BBB5A7)
+part crown = cylinder(30mm,6mm) |> round(1mm) |> at(2mm,2mm,53mm) |> color(#1D272A)
+part lens = cylinder(24mm,1.5mm) |> round(0.45mm) |> at(2mm,2mm,59mm) |> color(#EDE4CD)
+
+part base = box(width,19mm,rise) |> color(#263337)
+part bezel = cylinder(17mm,1.8mm) |> round(0.42mm) |> at(0mm,0mm,rise) |> color(#C2BCB0)
+part seal = cylinder(14.2mm,0.6mm) |> at(0mm,0mm,rise+1.8mm) |> color(#111416)
+part key = cylinder(12mm,3.6mm) |> round(1mm) |> at(0mm,0mm,rise+2.4mm) |> color(#F05A1A)
+group control {
+  members base bezel seal key
+  wall housing bearing level
+  seat base clearance
+}
+finish enamel = surface(10,32,15) on #216264 #F05A1A
+finish metal = surface(83,30,5) on #C2BCB0 #BBB5A7
+finish matte = surface(0,46,18) on #263337

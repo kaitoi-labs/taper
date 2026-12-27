@@ -398,6 +398,7 @@ pub fn commit(
         Some((Encoding::Shared, &producer)),
     )?;
     let cad = match delivery(&scene) {
+        Delivery::Faceted if crate::step::has_grooves(&scene) => "includes faceted grooves",
         Delivery::Faceted => "includes faceted casts",
         Delivery::Analytic => "analytic",
         Delivery::Trimmed => "analytic with fitted trims",

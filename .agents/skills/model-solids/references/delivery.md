@@ -13,6 +13,7 @@ If the visibility check exhausts its pixel budget on a detailed assembly, rerun 
 - After a fixed-segment diagnostic, retry `--chord auto` and a finer local target. Compare the hand grip, wire bends and smallest openings in both shaded and wire views. A tiny tight bend can multiply a fixed section count across an entire path. Retain the full detail and verify every edit under the final export settings.
 
 - A row of round holes follows the largest bore. Sockets keep their six flats. A declared fit can raise the shared count above the visual target. If export rejects a fit after rounding, inspect the tolerance and placement before changing it.
+- On a curved housing, fit the plain mounting box with `seat member clearance`. For GLB or preview, export the parts together with `--layout assembly --chord auto` so the underside can follow the housing mesh. Check sections through the center and corners after edits. A tighter chord on each part separately can leave different triangles on either side. Use STEP to check the design and measure any required clearance in the delivered files.
 - For a freeform `joinPath` handle, use `--chord auto` for the display, then compare a denser fixed grid at the roots and tightest bend. An explicit length target is unsupported on this path.
 
 ## Display quality and surface finish

@@ -136,9 +136,15 @@ pub(super) fn split_pair(grids: &mut [Grid], (i, r): (usize, f64), (j, s): (usiz
     }
     for (g, a, b, sign) in [(i, r, s, 1.), (j, s, r, -1.)] {
         let theta = (sign * d[1]).atan2(sign * d[0]);
-        let half = (((a - b) * (a + b) + dist * dist) / (2. * a * dist))
-            .clamp(-1., 1.)
-            .acos();
+        // At exact external contact, roundoff in acos can turn one
+        // tangent into two spurious crossings on either side of it.
+        let half = if (dist - (a + b)).abs() <= 8. * f64::EPSILON * dist {
+            0.
+        } else {
+            (((a - b) * (a + b) + dist * dist) / (2. * a * dist))
+                .clamp(-1., 1.)
+                .acos()
+        };
         for angle in [theta - half, theta + half, theta, theta + TAU / 2.] {
             grids[g].angles.push(angle.rem_euclid(TAU));
         }

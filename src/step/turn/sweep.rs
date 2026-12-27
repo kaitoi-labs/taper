@@ -205,7 +205,12 @@ impl Writer {
                 return w.spline_rim(r, sign, z as usize);
             }
             let (center, axes, normal) = basis(z);
-            let curve = oval.then(|| {
+            // An ellipse's angular parameter disagrees with the two rational
+            // quadrants on the wall. Some readers approximate the missing
+            // pcurve by enough to split an otherwise exact rim. Match both
+            // parameterizations on fair oval lofts, including circular stations.
+            let matched = oval && fair;
+            let curve = (oval && !matched).then(|| {
                 let [a, b] = axes.map(|v| {
                     scale
                         * match kind {
@@ -240,6 +245,13 @@ impl Writer {
                             vertices[j],
                             q[i].iter().map(|&[x, y]| at(z, x, y)).collect(),
                         );
+                    }
+                    if matched {
+                        let s = if i == 0 {scale} else {-scale};
+                        let poles = HALF_OVAL.map(|(q,v,_)| w.point(at(z,-s*v,s*q)));
+                        let weights = HALF_OVAL.map(|(_,_,w)|real(w)).join(",");
+                        let c = w.entity(format!("(BOUNDED_CURVE() B_SPLINE_CURVE(2,({}),.UNSPECIFIED.,.F.,.F.) B_SPLINE_CURVE_WITH_KNOTS((3,2,3),(0.,1.,2.),.UNSPECIFIED.) CURVE() GEOMETRIC_REPRESENTATION_ITEM() RATIONAL_B_SPLINE_CURVE(({weights})) REPRESENTATION_ITEM(''))",refs(&poles)));
+                        return w.edge(vertices[i],vertices[j],c);
                     }
                     let c = curve.unwrap_or_else(|| w.line(pts[i], unit(sub(pts[j], pts[i]))));
                     w.edge(vertices[i], vertices[j], c)

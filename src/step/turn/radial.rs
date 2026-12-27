@@ -9,7 +9,8 @@ pub(super) struct Graph {
     vertices: BTreeMap<Node, Id>,
     edges: BTreeMap<(Id, Id, Node), Id>,
 }
-pub(super) enum Trace {
+pub(super) enum Trace<'a> {
+    Fitted(&'a [Id]),
     Line,
     Arc(Point),
     Trim(Point),
@@ -21,7 +22,7 @@ impl Graph {
         &mut self,
         w: &mut Writer,
         at: impl Fn(f64) -> Point,
-        trace: Trace,
+        trace: Trace<'_>,
     ) -> Result<Option<Id>> {
         let [a, b] = [at(0.), at(1.)];
         let [i, j] = [a, b].map(|p| *self.vertices.entry(key(p)).or_insert_with(|| w.vertex(p)));
@@ -58,6 +59,7 @@ impl Graph {
                 let curve = w.entity(format!("ELLIPSE('',#{axis},{},{})", real(r), real(s)));
                 w.edge(i, j, curve)
             }
+            Trace::Fitted(ids) => w.spline_ids(i, j, ids, fit::DEG),
             Trace::Smooth => {
                 let [poles] = controls::<1>(|_, t| at(t))?;
                 w.spline(i, j, poles)

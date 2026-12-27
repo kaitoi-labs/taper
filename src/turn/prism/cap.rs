@@ -2,6 +2,9 @@
 use super::*;
 use crate::mesh::{quad, Mesh, Sampling};
 mod collar;
+mod perforated;
+
+const MAX_CAP_VERTICES: usize = 4096;
 impl Edge {
     pub(super) fn demand(self, scale: V) -> f64 {
         if self.angle == 0. {
@@ -249,11 +252,17 @@ impl Boundary {
         } else {
             (None, 0.)
         };
+        let pattern = self.tools.len() > MAX_TOOLS;
         let samples = |e: Edge| {
             let grid = scales
                 .iter()
                 .find(|(p, _, _)| e.angle != 0. && *p == e.center);
             let (n, refine) = match grid {
+                // The center bore shares the stock axis, but its wall is
+                // independent. Use the same chord tolerance as its peers.
+                Some(&([0., 0.], _, false)) if pattern => {
+                    (quality.for_radius(norm(xy(e.a))), false)
+                }
                 Some(&(_, r, b)) => (quality.for_radius(r), b),
                 None if e.angle != 0. => (
                     independent_grid.map_or(quality.radial, |grid| {
@@ -281,8 +290,15 @@ impl Boundary {
         let mut mesh = Mesh::default();
         let mut index = BTreeMap::new();
         let mut vertex = |m: &mut Mesh, p: Point| {
-            *index.entry(key(p)).or_insert_with(|| {
-                m.vertices.push(p);
+            let id = key(p);
+            *index.entry(id).or_insert_with(|| {
+                // Resolve trigonometric ties on the existing weld grid so native
+                // and WebAssembly choose the same supports in symmetric patterns.
+                m.vertices.push(if pattern {
+                    id.map(|v| v as f64 / KEY_SCALE)
+                } else {
+                    p
+                });
                 m.vertices.len() as u32 - 1
             })
         };
@@ -378,12 +394,20 @@ impl Boundary {
                     {
                         continue;
                     }
+                    let dense = face.cap.is_some()
+                        && rings.len() > 1
+                        && rings.iter().map(Vec::len).sum::<usize>() > MAX_CAP_VERTICES;
+                    if dense {
+                        perforated::bridge(&mut mesh, &mut rings, outlines, up)?;
+                    }
+                    let perforated = pattern || dense;
                     let base = mesh.faces.len();
                     triangulate(&mut mesh, rings, up, axes)?;
                     // A locally valid ear can collapse when STL rounds its
                     // translated vertices. Improve thin caps before placement.
                     if face.cap.is_some()
-                        && (independent_grid.is_some()
+                        && (perforated
+                            || independent_grid.is_some()
                             || mesh.faces[base..].iter().any(|ids| {
                                 let [a, b, c] = ids.map(|i| xy(mesh.vertices[i as usize]));
                                 let (u, v) = (sub(b, a), sub(c, a));
@@ -391,7 +415,9 @@ impl Boundary {
                             }))
                     {
                         finish_cap(&mut mesh, base, up, support);
-                        if mode == Some(Sampling::Assembly) && panel.is_none() {
+                        if (mode == Some(Sampling::Assembly) || perforated && mode.is_none())
+                            && panel.is_none()
+                        {
                             balance_cap(&mut mesh, base, up);
                         } else if mode == Some(Sampling::Detail) {
                             // One pass at a mean ratio of 0.5. Shorter rim
@@ -826,6 +852,24 @@ fn crosses(a: V, b: V, c: V, d: V) -> bool {
             || dot(sub(c, a), sub(c, b)) < 0.
             || dot(sub(d, a), sub(d, b)) < 0.)
 }
+// A drill can rotate the sampling frame after the cap was planned.
+// Retest the final XY coordinates, changing only unstable diagonals.
+pub(super) fn stabilize(faces: &mut [[u32; 3]], vertices: &[Point], up: bool) -> bool {
+    let point = |i: u32| xy(vertices[i as usize]);
+    let orient = |[a, b, c]: [u32; 3]| if up { [a, b, c] } else { [c, b, a] };
+    for i in 0..faces.len() {
+        let ids = orient(faces[i]);
+        if !stable(ids.map(point)) {
+            if let Some(f) = flip_ear(faces, ids, point, orient) {
+                faces[i] = f;
+            } else {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 // An ear can invert when rounded to one of the two export
 // scales. Exchange a diagonal with an adjacent triangle of this cap only.
 // Both replacements must lie inside the pair and survive both scales.
@@ -896,7 +940,7 @@ fn clip(
     turn: f64,
     from: (usize, f64),
 ) -> Result<()> {
-    if rings.iter().map(Vec::len).sum::<usize>() > 4096 {
+    if rings.iter().map(Vec::len).sum::<usize>() > MAX_CAP_VERTICES {
         return Err("prism cap vertex limit exceeded".into());
     }
     let point = |i: u32| axes.map(|axis| mesh.vertices[i as usize][axis]);

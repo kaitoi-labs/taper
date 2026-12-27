@@ -19,6 +19,133 @@ impl Station {
 }
 
 impl Writer {
+    pub(super) fn clipped_faces(
+        &mut self,
+        c: &crate::turn::prism::compose::drill::clip::Clip,
+        mirror: bool,
+        graph: &mut Graph,
+        faces: &mut Vec<Id>,
+    ) -> Result<()> {
+        use crate::turn::prism::compose::drill::clip::Face::*;
+        let flip = |[x, y, z]: Point| [x, if mirror { -y } else { y }, z];
+        let [x, y, z] = c.frame.axes.map(flip);
+        let at = |p| flip(c.frame.point(p));
+        let edges = c.edges();
+        let mut ids = vec![];
+        for e in &edges {
+            let trace = if e.line() {
+                Trace::Line
+            } else {
+                match e.faces {
+                    [Side(_), Cap(k)] => Trace::Arc(at([0., 0., c.ends[k as usize]])),
+                    [Drill(_), Cap(k)] => {
+                        let h = c.ends[k as usize];
+                        Trace::Ellipse(
+                            at([c.d, (h - c.h) / c.slope, h]),
+                            y,
+                            c.r * c.stretch / c.slope.abs(),
+                            c.r,
+                        )
+                    }
+                    _ => Trace::Smooth,
+                }
+            };
+            ids.push(
+                graph
+                    .edge(self, |t| flip(e.at(c, t)), trace)?
+                    .ok_or("collapsed cap crossing")?,
+            );
+        }
+        let mut cylinders = [None; 2];
+        for skin in c.skins(&edges)? {
+            let mut loops = vec![];
+            for wire in skin.loops {
+                let ring = wire
+                    .iter()
+                    .map(|&(i, along)| if along { ids[i] } else { -ids[i] })
+                    .collect::<Ring>();
+                loops.push(if mirror { reverse(&ring) } else { ring });
+            }
+            let (surface, sense) = match skin.face {
+                Cap(k) => (self.plane(at([0., 0., c.ends[k as usize]]), z, x), k),
+                face => {
+                    let drill = matches!(face, Drill(_));
+                    let surface = *cylinders[drill as usize].get_or_insert_with(|| {
+                        let (p, n, r) = if drill {
+                            (
+                                at([c.d, 0., c.h]),
+                                unit(std::array::from_fn(|j| y[j] + z[j] * c.slope)),
+                                c.r,
+                            )
+                        } else {
+                            (at([0.; 3]), z, c.radius)
+                        };
+                        let axis = self.axis(p, n, x);
+                        self.entity(format!("CYLINDRICAL_SURFACE('',#{axis},{})", real(r)))
+                    });
+                    (surface, !drill || c.common)
+                }
+            };
+            faces.push(self.face(surface, &loops, sense))
+        }
+        Ok(())
+    }
+
+    // Fit both trims together. The band and its two neighbors
+    // reference the same boundary curves, including their endpoints.
+    fn lead_in(
+        &mut self,
+        graph: &mut Graph,
+        faces: &mut Vec<Id>,
+        at: impl Fn(f64, f64) -> Point,
+        rounded: bool,
+        forward: bool,
+    ) -> Result<[Id; 2]> {
+        let net = if rounded {
+            fit::round_net(&at)?
+        } else {
+            Vec::from(controls::<2>(|row, t| at(t, row as f64))?)
+        };
+        let poles: Vec<Vec<Id>> = net
+            .into_iter()
+            .map(|row| row.into_iter().map(|p| self.point(p)).collect())
+            .collect();
+        let mut rim = [0; 2];
+        let mut seam = [0; 2];
+        for i in 0..2 {
+            let curve = &poles[i * (poles.len() - 1)];
+            rim[i] = graph
+                .edge(self, |t| at(t, i as f64), Trace::Fitted(curve))?
+                .ok_or("collapsed trim")?;
+            let across = poles
+                .iter()
+                .map(|row| row[i * (row.len() - 1)])
+                .collect::<Vec<_>>();
+            let trace = if rounded {
+                Trace::Fitted(&across)
+            } else {
+                Trace::Line
+            };
+            seam[i] = graph
+                .edge(self, |u| at(i as f64, u), trace)?
+                .ok_or("collapsed rim seam")?;
+        }
+        let band = if rounded {
+            let ids = poles
+                .iter()
+                .map(|row| format!("({})", refs(row)))
+                .collect::<Vec<_>>()
+                .join(",");
+            self.knot_surface(&ids, &knots(poles.len()), &knots(poles[0].len()))
+        } else {
+            self.ruled_strip(&poles[0], &poles[1])
+        };
+        let wire = vec![rim[0], seam[1], -rim[1], -seam[0]];
+        let boundary = if forward { reverse(&wire) } else { wire };
+        faces.push(self.face(band, &[boundary], forward));
+        Ok(rim)
+    }
+
     pub(super) fn drill_faces(
         &mut self,
         bores: &[Bore],
@@ -39,8 +166,18 @@ impl Writer {
             let axis = self.axis(flip(b.frame.origin), n, u);
             let surface = self.entity(format!("CYLINDRICAL_SURFACE('',#{axis},{})", real(b.r)));
             // Each station is a closed wire of two half-turns.
-            let outside = b.role == WallRole::Stock;
-            let passage = b.role == WallRole::Passage;
+            let outside = b.role.outside();
+            let passage = b.role.between();
+            if b.role == WallRole::EndWall {
+                // The barrel's intersection is the outer boundary of
+                // each patch. Neither flat cap of the stock survives.
+                for half in 0..2 {
+                    let loops: Vec<Ring> =
+                        windows.remove(&(i, half)).ok_or("missing curved end")?;
+                    faces.push(self.face(surface, &loops, true));
+                }
+                continue;
+            }
             let mut stations = vec![];
             if let Some(pair) = openings.pop() {
                 stations.extend(pair)
@@ -78,6 +215,7 @@ impl Writer {
             }
             if let Some(j) = b.trunk.filter(|_| b.notch.is_none()) {
                 let main = &bores[j];
+                let mouth = b.mouth(main);
                 for k in 0..2 {
                     let mut pair = vec![];
                     // Each arc spans the retained angle from the exposed
@@ -94,12 +232,33 @@ impl Writer {
                             },
                         ))
                     };
+                    let mut outer = vec![];
                     for half in 0..2 {
-                        pair.push(
-                            graph
-                                .edge(self, |t| at(half, t), Trace::Smooth)?
-                                .ok_or("collapsed crossing")?,
-                        );
+                        if let Some((_, wide)) = mouth.as_ref().filter(|(end, _)| *end == k) {
+                            let rim = b.finish.ok_or("missing drill finish")?;
+                            let [inner, lip] = self.lead_in(
+                                graph,
+                                faces,
+                                |t, u| {
+                                    let angle = PI * (half as f64 + t);
+                                    if rim.round {
+                                        flip(b.roll(main, rim, angle).point(u))
+                                    } else {
+                                        flip((if u == 0. { b } else { wide }).joint(main, k, angle))
+                                    }
+                                },
+                                rim.round,
+                                (k == 1) != mirror,
+                            )?;
+                            pair.push(inner);
+                            outer.push(lip);
+                        } else {
+                            pair.push(
+                                graph
+                                    .edge(self, |t| at(half, t), Trace::Smooth)?
+                                    .ok_or("collapsed crossing")?,
+                            );
+                        }
                     }
                     let side = usize::from((k == 0) == (dot(b.axis(), main.frame.axes[1]) > 0.));
                     let mut station = Station::simple(&pair, |angle| flip(b.joint(main, k, angle)));
@@ -112,10 +271,19 @@ impl Writer {
                             (link, station.seam[1 - k][0], station.seam[k][0]),
                         );
                     } else {
-                        windows
-                            .entry((j, side))
-                            .or_default()
-                            .push(orient(if k == 0 { reverse(&pair) } else { pair }));
+                        let loops = windows.entry((j, side)).or_default();
+                        if !outer.is_empty() {
+                            pair = outer;
+                        }
+                        let wire = orient(if k == 0 { reverse(&pair) } else { pair });
+                        if outside {
+                            // The barrel bounds the outside of the patch.
+                            loops.insert(0, wire);
+                        } else if main.role == WallRole::EndWall {
+                            loops.push(reverse(&wire));
+                        } else {
+                            loops.push(wire);
+                        }
                     }
                     stations.insert(k + usize::from(!passage), station);
                 }

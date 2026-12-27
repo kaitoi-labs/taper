@@ -21,7 +21,8 @@ impl<'a> Parts<'a> {
         }
         self.names.push((
             &part.path,
-            matches!(&*part.solid, Solid::Cast(c) if c.skin.is_none()),
+            matches!(&*part.solid, Solid::Cast(c) if c.skin.is_none())
+                || matches!(&*part.solid, Solid::Grooved(b) if b.seam.is_none()),
         ));
         true
     }

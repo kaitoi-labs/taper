@@ -403,10 +403,16 @@ impl Pocket {
                     return true;
                 }
                 let a = normal(f);
-                let b = normal(mapped(f));
+                let tri = mapped(f);
+                let b = normal(tri);
+                // A contraction onto a straight rim can leave a rounding-sized
+                // normal pointing the right way. Keep its support point.
+                let [p, q, r] = tri.map(|u| m.vertices[u as usize]);
+                let scale = dot(sub(q, p), sub(q, p)) + dot(sub(r, p), sub(r, p));
                 let facing = |x| self.local(x)[1];
                 let span = |n| dot(n, n).sqrt();
-                dot(a, b) > 0.94 * span(a) * span(b)
+                span(b) > 16. * f64::EPSILON * scale
+                    && dot(a, b) > 0.94 * span(a) * span(b)
                     && (k < front || facing(a) * facing(b) > 0.02 * span(a) * span(b))
             }) && count == 2
             {

@@ -3,10 +3,14 @@
 use super::*;
 use crate::mesh::{Sampling, MAX_TRIANGLES};
 use loft::Cubic;
+mod refine;
 
 fn block(r: &Route, level: usize, j: usize) -> [Cubic; 4] {
     let n = r.corners.len();
     let [a, b, c, d] = [n - 1, 0, 1, 2].map(|i| &r.curves[((i + j) % n) * r.spans() + level]);
+    if !r.spline_widths().is_empty() {
+        return refine::patch([a, b, c, d], r.spline_widths(), j);
+    }
     let weighted = |p: &Cubic, q: &Cubic, s: &Cubic, w: f64| {
         let mut out = q.clone();
         for (k, v) in out.0.iter_mut().enumerate() {
@@ -112,7 +116,9 @@ fn control_net(r: &mut Route) {
     }
 }
 
-pub(crate) fn spline(levels: &[(Length, Vec<[Length; 2]>)], net: bool) -> Result<Route> {
+type Station = (Length, Vec<[Length; 2]>);
+
+fn rails(levels: &[Station], net: bool) -> Result<Route> {
     if levels.windows(2).any(|w| w[0].0 >= w[1].0)
         || levels
             .iter()
@@ -126,11 +132,79 @@ pub(crate) fn spline(levels: &[(Length, Vec<[Length; 2]>)], net: bool) -> Result
     } else {
         match_lands(&mut r)
     }
+    r.spline = Some(Box::default());
+    Ok(r)
+}
+
+// Build each wall in isolation. Extend its endpoint Bezier handles in
+// physical Z so the two partial derivatives agree at both boundaries.
+// The periodic transverse conversion is linear, so this holds between
+// rails too. The normal spline certification below checks the new span.
+fn connect(left: &mut Route, right: Route) -> Result<()> {
+    let (n, m) = (left.spans(), right.spans());
+    let (Source::Sections(a), Source::Sections(b)) = (&mut left.source, right.source) else {
+        unreachable!()
+    };
+    let gap = b[0][0][2] - a[n][0][2];
+    if gap <= 0. {
+        return Err("blendTo needs a positive gap in Z".into());
+    }
+    debug_assert_eq!(left.corners.len(), right.corners.len());
+    let lower = gap / (a[n][0][2] - a[n - 1][0][2]);
+    let upper = gap / (b[1][0][2] - b[0][0][2]);
+    let mut curves = Vec::with_capacity((n + m + 1) * left.corners.len());
+    for (lo, hi) in left
+        .curves
+        .chunks_exact(n)
+        .zip(right.curves.chunks_exact(m))
+    {
+        let [_, _, before, start] = lo[n - 1].0;
+        let [end, after, ..] = hi[0].0;
+        let p: [f64; 4] = std::array::from_fn(|k| start[k] + lower * (start[k] - before[k]));
+        let q = std::array::from_fn(|k| end[k] + upper * (end[k] - after[k]));
+        // Almost coincident stations can extrapolate far outside the
+        // model even though all authored coordinates are in range.
+        if [p, q]
+            .iter()
+            .any(|v| v[..2].iter().any(|x| x.abs() > Length::MAX.mm()))
+        {
+            return Err(
+                "blendTo control outside the length range. Ease the end slopes or shorten the gap"
+                    .into(),
+            );
+        }
+        left.extent = left.extent.max(p[0].abs()).max(q[0].abs());
+        curves.extend_from_slice(lo);
+        curves.push(Cubic([start, p, q, end], lo[n - 1].1));
+        curves.extend_from_slice(hi);
+    }
+    left.curves = curves;
+    a.extend(b);
+    left.centers.extend(right.centers);
+    left.sizes[1] = right.sizes[1];
+    left.extent = left.extent.max(right.extent);
+    left.planar_caps |= right.planar_caps;
+    Ok(())
+}
+
+pub(crate) fn spline(levels: &[Station], net: bool, upper: Option<&[Station]>) -> Result<Route> {
+    let mut r = rails(levels, net)?;
+    if let Some(other) = upper {
+        if levels.len() + other.len() > crate::turn::MAX_POINTS {
+            return Err("blendTo accepts at most 64 levels in total".into());
+        }
+        let mut top = rails(other, net)?;
+        refine::align(&mut r, &mut top);
+        connect(&mut r, top)?;
+    }
+    let Source::Sections(rows) = &r.source else {
+        unreachable!()
+    };
     let mut volume = 0.;
     let mut budget = 1_000_000;
-    for (i, pair) in levels.windows(2).enumerate() {
+    for (i, pair) in rows.windows(2).enumerate() {
         let mut fan = true;
-        let dz = pair[1].0.mm() - pair[0].0.mm();
+        let dz = pair[1][0][2] - pair[0][0][2];
         for j in 0..r.corners.len() {
             let patch = block(&r, i, j);
             // Positive angular order of all four controls about the moving
@@ -155,6 +229,9 @@ pub(crate) fn spline(levels: &[(Length, Vec<[Length; 2]>)], net: bool) -> Result
                 .map(|j| block(&r, i, j).map(|c| c.0.map(|[x, y, ..]| [x, y])))
                 .collect();
             if !separation::arcs(&strip, &mut budget) {
+                if upper.is_some() && i + 1 == levels.len() {
+                    return Err("cannot verify blendTo. Align the seams, ease the end slopes or shorten the gap".into());
+                }
                 return Err(format!(
                     "cannot verify spline span {}. Spread the controls or add a station",
                     i + 1
@@ -164,7 +241,6 @@ pub(crate) fn spline(levels: &[(Length, Vec<[Length; 2]>)], net: bool) -> Result
         }
     }
     r.volume = volume;
-    r.spline = true;
 
     Ok(r)
 }
@@ -244,7 +320,10 @@ fn spacing(patches: &[[Cubic; 4]], tol: f64, upper: usize) -> usize {
 
 impl Route {
     pub fn is_spline(&self) -> bool {
-        self.spline
+        self.spline.is_some()
+    }
+    pub(crate) fn spline_widths(&self) -> &[u16] {
+        self.spline.as_deref().unwrap_or_default()
     }
     // Returns one transverse cubic at a specified height control.
     pub(crate) fn transverse(&self, i: usize, j: usize, pole: usize) -> [Point; 4] {

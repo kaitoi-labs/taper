@@ -37,15 +37,17 @@ fn deviation(b: &Bore, sectors: &[exit::Wall], other: Option<&Bore>, a: f64, z: 
 // would exceed the requested angular step.
 fn grids(
     bores: &[Bore],
+    mouth: Option<&Bore>,
     walls: &[exit::Wall],
     quality: Resolution,
     compact: bool,
 ) -> Result<Vec<Vec<f64>>> {
-    let mut out = vec![vec![]; bores.len()];
+    let mut out = vec![vec![]; bores.len() + usize::from(mouth.is_some())];
     for (i, root) in bores.iter().enumerate().filter(|(_, b)| b.trunk.is_none()) {
         let members = || {
             bores
                 .iter()
+                .chain(mouth)
                 .enumerate()
                 .filter(|(j, b)| *j == i || b.trunk == Some(i))
         };
@@ -65,6 +67,11 @@ fn grids(
         let group = members().collect::<Vec<_>>();
         for &(_, b) in group.iter().rev() {
             let h = offset(b);
+            // Leave tolerance for the diagonals across the sloping band.
+            let sag = quality.adaptive.map(|s| match mouth {
+                Some(wide) if wide.name == b.name => 0.55 * s,
+                _ => s,
+            });
             let n = quality.for_grid(b.r, if compact { 2 } else { 4 }) / 2;
             let mut extra = vec![];
             if !compact && b.sectors.is_empty() {
@@ -83,7 +90,7 @@ fn grids(
                 while z - low > 1e-9 {
                     let count = ((z - low) / step - 1e-8).ceil().max(1.);
                     let mut high = low + (z - low) / count;
-                    if let Some(sag) = quality.adaptive {
+                    if let Some(sag) = sag {
                         for _ in 0..8 {
                             let err = deviation(b, &walls[b.sectors.clone()], other, low, high);
                             if err <= sag {
@@ -249,19 +256,35 @@ impl Sample {
         sign: f64,
         rings: bool,
     ) -> Result<()> {
+        // On a trimmed end wall the barrel supplies the two limits
+        // of each generator. The remaining spans are holes as usual.
+        let (barrel, other) = if b.role == WallRole::EndWall {
+            (Some(other[0]), &other[1..])
+        } else {
+            (None, other)
+        };
         let point = |t| advance(b.frame.origin, b.lateral(t), 1.);
         for (i, w) in angles.windows(2).enumerate() {
             let mid = point(sign * (w[0] + w[1]) * 0.5);
+            if barrel.is_some_and(|o| !o.spans(mid)) {
+                continue;
+            }
             let angle = (sign * (w[0] + w[1]) * 0.5).rem_euclid(TAU);
             let sector = sectors.get(sectors.partition_point(|s| s.range[1] < angle));
             let mut sides = [w[0], w[1]].map(|theta| {
                 let t = sign * theta;
                 let p = point(t);
-                if b.role == WallRole::Passage {
+                if b.finish.is_some_and(|r| r.round) {
+                    return vec![(0..2)
+                        .map(|k| self.vertex(b.joint(other[0], k, t)))
+                        .collect()];
+                }
+                if b.role.between() {
                     return vec![b
                         .heights(other[0], p)
                         .into_iter()
-                        .map(|z| self.vertex(advance(p, b.axis(), z)))
+                        .enumerate()
+                        .map(|(k, z)| self.vertex(advance(p, b.axis(), b.trim_depth(k, z))))
                         .collect()];
                 }
                 let mut spans = vec![];
@@ -274,7 +297,10 @@ impl Sample {
                 spans.sort_by(|x, y| x.0.total_cmp(&y.0));
                 let mut cols = vec![];
                 let at = angle + sign * (theta - (w[0] + w[1]) * 0.5);
-                let mut rim = |k| {
+                let mut rim = |k: usize| {
+                    if let Some(o) = barrel {
+                        return vec![self.vertex(advance(p, b.axis(), b.heights(o, p)[k]))];
+                    }
                     if let Some(s) = sector {
                         if let Some(side) = s.range.iter().position(|u| (at - u).abs() <= 1e-9) {
                             return s
@@ -298,6 +324,10 @@ impl Sample {
                     }
                 }
                 col.extend(last);
+                // At the two poles a trimmed generator is just one point.
+                if barrel.is_some() {
+                    col.dedup();
+                }
                 cols.push(col);
                 cols
             });
@@ -342,9 +372,25 @@ pub(in super::super) fn mesh(
     compact: bool,
     rings: bool,
 ) -> Result<Mesh> {
+    if let Some(clip) = &c.clip {
+        return clipped(clip, quality, rings);
+    }
     let walls = c.exit.as_ref().map_or(&[][..], |x| x.walls.as_slice());
     let mut sample = Sample::default();
-    let grids = grids(&c.bores, walls, quality, compact)?;
+    // The inner and outer trim curves use different radii. Include both
+    // in the shared transverse grid, but only widen the selected opening.
+    let lip = c
+        .bores
+        .iter()
+        .enumerate()
+        .find_map(|(i, b)| b.mouth(&c.bores[0]).map(|(k, wide)| (i, k, wide)));
+    let grids = grids(
+        &c.bores,
+        lip.as_ref().map(|x| &x.2),
+        walls,
+        quality,
+        compact,
+    )?;
     for (i, b) in c.bores.iter().enumerate() {
         let other = c
             .bores
@@ -355,31 +401,128 @@ pub(in super::super) fn mesh(
         let grid = &grids[i];
         let start = sample.mesh.faces.len();
         for sign in [1., -1.] {
+            if let Some((j, k, wide)) = &lip {
+                let drill = &c.bores[*j];
+                if i == 0 && (sign * dot3(drill.axis(), b.frame.axes[1]) > 0.) == (*k == 1) {
+                    let mut branch = other.clone();
+                    let target = branch
+                        .iter_mut()
+                        .find(|x| std::ptr::eq(**x, drill))
+                        .ok_or("missing rim drill")?;
+                    *target = wide;
+                    sample.wall(b, &branch, grid, &[], sign, rings)?;
+                    continue;
+                }
+                if i == *j {
+                    let angles = &grids[c.bores.len()];
+                    let wall = &c.bores[0];
+                    let rolls = b.finish.filter(|r| r.round).map(|rim| {
+                        angles
+                            .iter()
+                            .map(|&t| b.roll(wall, rim, sign * t))
+                            .collect::<Vec<_>>()
+                    });
+                    let rows = if let Some(arcs) = &rolls {
+                        let span = arcs.iter().map(|arc| arc.span).fold(0., f64::max);
+                        let step = quality.adaptive.map_or(TAU / quality.radial as f64, |s| {
+                            (3. * s / (wide.minor - b.r)).sqrt()
+                        });
+                        ((span / step).ceil() as usize).max(3)
+                    } else {
+                        // Straight rulings only need to bound the diagonal.
+                        let width = wide.r - b.r;
+                        quality
+                            .adaptive
+                            .map_or(1, |s| (width / (4. * wide.r * s).sqrt()).ceil() as usize)
+                    };
+                    if rows.saturating_mul(angles.len()) > 250_000 {
+                        return Err("too many rim samples".into());
+                    }
+                    let mut prev = grid
+                        .iter()
+                        .map(|&t| (sample.vertex(b.joint(wall, *k, sign * t)), t))
+                        .collect::<Vec<_>>();
+                    for row in 1..=rows {
+                        let f = row as f64 / rows as f64;
+                        let next = angles
+                            .iter()
+                            .enumerate()
+                            .map(|(i, &t)| {
+                                if let Some(arcs) = &rolls {
+                                    return (sample.vertex(arcs[i].point(f)), t);
+                                }
+                                let q = wide.joint(wall, *k, sign * t);
+                                let p = b.joint(wall, *k, sign * t);
+                                let pt = if row == rows {
+                                    q
+                                } else {
+                                    advance(p, sub3(q, p), f)
+                                };
+                                (sample.vertex(pt), t)
+                            })
+                            .collect::<Vec<_>>();
+                        crate::turn::preview::zipper(
+                            &mut sample.mesh,
+                            &prev,
+                            &next,
+                            (*k == 1) != (sign < 0.),
+                        );
+                        prev = next;
+                    }
+                }
+            }
             sample.wall(b, &other, grid, &walls[b.sectors.clone()], sign, rings)?;
             if sample.mesh.faces.len() > 1_000_000 {
                 return Err("too many bore triangles".into());
             }
         }
-        if c.exit.is_some() || b.role == WallRole::Passage {
-            continue;
-        }
-        for k in 0..2 {
-            let mut ring = grid
-                .iter()
-                .copied()
-                .chain(grid[1..grid.len() - 1].iter().rev().map(|t| -t))
-                .map(|a| b.rim(k, a))
-                .collect::<Vec<_>>();
-            if k == 1 {
-                ring.reverse()
+        if c.exit.is_none() && matches!(b.role, WallRole::Stock | WallRole::Hole) {
+            for k in 0..2 {
+                let mut ring = grid
+                    .iter()
+                    .copied()
+                    .chain(grid[1..grid.len() - 1].iter().rev().map(|t| -t))
+                    .map(|a| b.rim(k, a))
+                    .collect::<Vec<_>>();
+                if k == 1 {
+                    ring.reverse()
+                }
+                if let Some(id) = b.ends[k].face {
+                    sample.openings.entry(id).or_default().push(ring)
+                } else {
+                    let cap_start = sample.mesh.faces.len();
+                    let boundary = sample.mesh.vertices.len();
+                    sample.plane(b.frame, k == 0, vec![ring], rings)?;
+                    let up = (k == 0) == (b.axis()[2] > 0.);
+                    if norm(xy(b.axis())) < 1e-12
+                        && !cap::stabilize(
+                            &mut sample.mesh.faces[cap_start..],
+                            &sample.mesh.vertices,
+                            up,
+                        )
+                    {
+                        // If neighboring ears both invert in export coordinates,
+                        // pair opposite rim samples across the disk instead.
+                        sample.mesh.faces.truncate(cap_start);
+                        for p in sample.mesh.vertices.drain(boundary..) {
+                            sample.ids.remove(&key(p));
+                        }
+                        let mut prev = vec![];
+                        for &t in grid {
+                            let mut col =
+                                vec![sample.vertex(b.rim(k, t)), sample.vertex(b.rim(k, -t))];
+                            col.dedup();
+                            if !prev.is_empty() {
+                                sample.strip(&prev, &col, k == 0)
+                            }
+                            prev = col;
+                        }
+                        cap::finish_cap(&mut sample.mesh, cap_start, up, rings);
+                    }
+                }
             }
-            if let Some(id) = b.ends[k].face {
-                sample.openings.entry(id).or_default().push(ring)
-            } else {
-                sample.plane(b.frame, k == 0, vec![ring], rings)?
-            }
         }
-        if b.role == WallRole::Stock {
+        if b.role.outside() {
             for f in &mut sample.mesh.faces[start..] {
                 f.swap(1, 2);
             }
@@ -479,6 +622,139 @@ fn breakout(
             outlines.push(points)
         }
         sample.plane(*frame, true, outlines, rings)?;
+    }
+    Ok(sample.mesh)
+}
+
+// Both cylinders and the end caps sample the same X values.
+fn clipped(c: &clip::Clip, quality: Resolution, rings: bool) -> Result<Mesh> {
+    use clip::Face::*;
+    let edges = c.edges();
+    let mut sample = Sample::default();
+    let mut grid = vec![c.knots[0]];
+
+    // Opposite cap crossings can be almost exactly aligned. Group
+    // their sample columns, retaining each arc's own exact endpoint.
+    let mut knots = c.knots.clone();
+    let tolerance = quality.adaptive.unwrap_or(0.01).min(0.001) * 0.1;
+    knots.dedup_by(|a, b| {
+        *a - *b < tolerance
+            && ![c.d - c.r, c.d + c.r].iter().any(|v| v == a || v == b)
+            && !edges
+                .iter()
+                .any(|e| e.ends[0][0] == *b && e.ends[1][0] == *a)
+    });
+    let station = |x: f64| knots[knots.partition_point(|&v| v <= x) - 1];
+    let visible = |x: f64| {
+        edges
+            .iter()
+            .filter(move |e| station(e.ends[0][0]) < x && x < station(e.ends[1][0]))
+    };
+    let at = |e: &clip::Edge, x: f64| {
+        for p in e.ends {
+            if station(p[0]) == x {
+                return c.frame.point(p);
+            }
+        }
+        e.at_x(c, x)
+    };
+    for interval in knots.windows(2) {
+        let mid = (interval[0] + interval[1]) * 0.5;
+        let (d, r) = if (mid - c.d).abs() < c.r {
+            (c.d, c.r)
+        } else {
+            (0., c.radius)
+        };
+        let ang = |x: f64| ((x - d) / r).clamp(-1., 1.).acos();
+        let sag = quality
+            .adaptive
+            .unwrap_or_else(|| r * (1. - (PI / quality.radial as f64).cos()));
+        let mut left = interval[0];
+        let mut pending = vec![interval[1]];
+        while let Some(right) = pending.pop() {
+            let x = d + r * ((ang(left) + ang(right)) * 0.5).cos();
+            let refine = visible(mid).any(|e| {
+                let p = at(e, left);
+                let chord = sub3(at(e, right), p);
+                let v = sub3(e.at_x(c, x), p);
+                magnitude(cross3(chord, v)) > sag * magnitude(chord)
+            });
+            if refine {
+                if pending.len() > 32 || x <= left || x >= right {
+                    return Err("unstable sampling at the cap".into());
+                }
+                pending.extend([right, x])
+            } else {
+                if grid.len() >= 2048 {
+                    return Err("too many shared bore samples".into());
+                }
+                grid.push(right);
+                left = right;
+            }
+        }
+    }
+    // A cap uses the same columns as the cylinder and tool. In particular
+    // avoid forming ears from three almost collinear samples near a pole.
+    for face in [
+        Cap(false),
+        Cap(true),
+        Side(false),
+        Side(true),
+        Drill(false),
+        Drill(true),
+    ] {
+        let start = sample.mesh.faces.len();
+        let (axis, reverse) = match face {
+            Cap(upper) => (1, upper),
+            Side(positive) => (2, !positive),
+            Drill(upper) => (1, upper == c.common),
+        };
+        for w in grid.windows(2) {
+            let x = 0.5 * (w[0] + w[1]);
+            let mut hits = visible(x)
+                .filter(|e| e.faces.contains(&face))
+                .collect::<Vec<_>>();
+            let value = |e: &clip::Edge| local(c.frame, e.at_x(c, x))[axis];
+            hits.sort_by(|a, b| value(a).total_cmp(&value(b)));
+            let (pairs, extra) = hits.as_chunks::<2>();
+            if !extra.is_empty() {
+                return Err("unpaired cap boundary".into());
+            }
+            for pair in pairs {
+                let [a, b] = [w[0], w[1]].map(|x| {
+                    let [p, q] = [pair[0], pair[1]].map(|e| at(e, x));
+                    let mut col = vec![sample.vertex(p)];
+                    // A full generator on the other side of either drill
+                    // pole needs the same split as the two adjacent strips.
+                    if ((x - c.d).abs() - c.r).abs() < EPS {
+                        let mut pole = local(c.frame, p);
+                        let level = match face {
+                            Side(_) => Some(c.h + c.slope * pole[1]),
+                            Cap(_) if c.slope != 0. => Some((pole[2] - c.h) / c.slope),
+                            _ => None,
+                        };
+                        if let Some(v) = level {
+                            if v > pole[axis] + EPS && v < local(c.frame, q)[axis] - EPS {
+                                pole[axis] = v;
+                                col.push(sample.vertex(c.frame.point(pole)))
+                            }
+                        }
+                    }
+                    col.push(sample.vertex(q));
+                    col.dedup();
+                    col
+                });
+                sample.strip(&a, &b, reverse);
+            }
+        }
+        if let Cap(up) = face {
+            cap::finish_cap(
+                &mut sample.mesh,
+                start,
+                up == (c.frame.axes[2][2] > 0.),
+                rings,
+            );
+        }
     }
     Ok(sample.mesh)
 }

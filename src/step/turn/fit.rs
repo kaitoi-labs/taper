@@ -10,13 +10,36 @@ fn weight(n: usize, j: usize, t: f64) -> f64 {
     choose(n, j) * (1. - t).powi((n - j) as i32) * t.powi(j as i32)
 }
 fn solve(n: usize, at: &impl Fn(f64) -> P) -> Vec<P> {
-    let mut mat = vec![vec![0.; n + 4]; n + 1];
+    interpolate(n, |t, row| row.extend(at(t)))
+        .iter()
+        .map(|v| [v[n + 1], v[n + 2], v[n + 3]])
+        .collect()
+}
+fn node(i: usize, n: usize) -> f64 {
+    (1. - (std::f64::consts::PI * i as f64 / n as f64).cos()) * 0.5
+}
+
+/// Fit the longitudinal curves together, then interpolate the circular
+/// section across their shared control columns in one solve.
+pub(super) fn round_net(at: impl Fn(f64, f64) -> P) -> Result<Vec<Vec<P>>> {
+    let mut rows = controls::<{ DEG + 1 }>(|i, t| at(t, node(i, DEG)))?.into_iter();
+    let net = interpolate(DEG, |_, row| {
+        row.extend(rows.next().unwrap().into_iter().flatten())
+    });
+    Ok(net
+        .into_iter()
+        .map(|row| row[DEG + 1..].as_chunks::<3>().0.to_vec())
+        .collect())
+}
+/// Interpolate all columns of a control net in a single elimination.
+pub(super) fn interpolate(n: usize, mut append: impl FnMut(f64, &mut Vec<f64>)) -> Vec<Vec<f64>> {
+    let mut mat = vec![vec![0.; n + 1]; n + 1];
     for (i, row) in mat.iter_mut().enumerate() {
-        let t = (1. - (std::f64::consts::PI * i as f64 / n as f64).cos()) * 0.5;
+        let t = node(i, n);
         for (j, a) in row[..=n].iter_mut().enumerate() {
             *a = weight(n, j, t);
         }
-        row[n + 1..].copy_from_slice(&at(t));
+        append(t, row);
     }
     for k in 0..=n {
         let pivot = (k..=n)
@@ -37,7 +60,7 @@ fn solve(n: usize, at: &impl Fn(f64) -> P) -> Vec<P> {
             }
         }
     }
-    mat.iter().map(|v| [v[n + 1], v[n + 2], v[n + 3]]).collect()
+    mat
 }
 pub(super) const DEG: usize = 9;
 pub(super) fn controls<const K: usize>(at: impl Fn(usize, f64) -> P) -> crate::Result<[Vec<P>; K]> {

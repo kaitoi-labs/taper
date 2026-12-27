@@ -2,7 +2,10 @@
 //! span adjacent planes. Shorter wall strips end on a larger bore instead.
 //! Each crossing uses one common perpendicular as a sweep coordinate.
 use super::*;
+mod chamfer;
+pub(crate) mod clip;
 pub(crate) mod exit;
+mod fillet;
 mod sample;
 pub(super) use sample::mesh;
 use std::f64::consts::PI;
@@ -21,6 +24,24 @@ pub(crate) enum WallRole {
     Hole,
     Stock,
     Passage,
+    // For an intersection, the larger wall survives only inside the
+    // smaller cylinder. The barrel spans the two resulting end patches.
+    EndWall,
+    Barrel,
+}
+impl WallRole {
+    pub fn between(self) -> bool {
+        matches!(self, Self::Passage | Self::Barrel)
+    }
+    pub fn outside(self) -> bool {
+        matches!(self, Self::Stock | Self::Barrel | Self::EndWall)
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Rim {
+    pub side: usize,
+    pub size: f64,
+    pub round: bool,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Bore {
@@ -32,7 +53,11 @@ pub(crate) struct Bore {
     pub notch: Option<usize>,
     pub sectors: std::ops::Range<usize>,
     pub clip: f64,
-    name: String,
+    pub finish: Option<Rim>,
+    // The stock contact of a round projects to an ellipse in the
+    // transverse sampling plane. On all actual cylinders this equals r.
+    minor: f64,
+    pub(super) name: String,
 }
 
 impl Bore {
@@ -52,6 +77,8 @@ impl Bore {
             name: l.name.clone(),
             sectors: 0..0,
             clip: 0.,
+            finish: None,
+            minor: l.radius,
         }
     }
     pub fn axis(&self) -> Point {
@@ -62,7 +89,7 @@ impl Bore {
     }
     fn lateral(&self, angle: f64) -> Point {
         let (s, c) = angle.sin_cos();
-        self.frame.vector([self.r * c, self.r * s, 0.])
+        self.frame.vector([self.r * c, self.minor * s, 0.])
     }
     pub fn rim(&self, k: usize, angle: f64) -> Point {
         let d = self.lateral(angle);
@@ -87,6 +114,11 @@ impl Bore {
         } else {
             (gap * (other.r + x.abs())).sqrt()
         };
+        let h = if other.r == other.minor {
+            h
+        } else {
+            h * (other.minor / other.r)
+        };
         let slope = dot3(self.axis(), other.frame.axes[1]);
         let mut z = [(-h - y) / slope, (h - y) / slope];
         z.sort_by(f64::total_cmp);
@@ -96,8 +128,15 @@ impl Bore {
         [0, 1].map(|k| self.joint(other, k, if side == 0 { self.clip } else { -self.clip }))
     }
     pub fn joint(&self, other: &Self, k: usize, angle: f64) -> Point {
+        if let Some(rim) = self.finish.filter(|r| r.round && r.side == k) {
+            return self.roll(other, rim, angle).point(0.);
+        }
         let p = advance(self.frame.origin, self.lateral(angle), 1.);
-        advance(p, self.axis(), self.heights(other, p)[k])
+        advance(
+            p,
+            self.axis(),
+            self.trim_depth(k, self.heights(other, p)[k]),
+        )
     }
     // Follow the shared saddle from the interrupted seam to the
     // opposite cylinder's seam. Cosine spacing removes both root poles.
@@ -316,6 +355,53 @@ fn overlap(large: f64, small: f64, d: f64, sin: f64, top: f64) -> f64 {
         .sum()
 }
 
+// Keep the overlap of two crossing cylinders. Subsequent, disjoint
+// drills inside the barrel contribute their own spans on the same wall.
+pub(super) fn barrel(mut model: Composite, leaves: &[Leaf]) -> Result<Composite> {
+    let (mut wall, mut barrel) = (&leaves[0], &leaves[1]);
+    if wall.radius < barrel.radius {
+        std::mem::swap(&mut wall, &mut barrel);
+    }
+    let axis = barrel.frame.axes[2];
+    let center = barrel.frame.origin;
+    if norm(xy(wall.frame.axes[2])) > 1e-12 || axis[2].abs() > 1e-12 && leaves.len() > 2 {
+        return Err("intersect a larger upright cylinder with a smaller horizontal barrel".into());
+    }
+    let normal = normalized(cross3(wall.frame.axes[2], axis));
+    let offset = dot3(normal, sub3(center, wall.frame.origin)).abs();
+    if offset + barrel.radius >= wall.radius - EPS {
+        return Err("keep the barrel radius plus lateral offset below the upright radius".into());
+    }
+    model.radius = wall.radius;
+    model.height = [center[2] - barrel.radius, center[2] + barrel.radius];
+    model.extent = wall.frame.origin[0].abs() + wall.radius;
+    model.bores.push(Bore::cylinder(wall, WallRole::EndWall));
+    model.bores.push(Bore::cylinder(barrel, WallRole::Barrel));
+    if leaves.len() == 2 && clip::Clip::resolve(&mut model, wall, barrel, true)? {
+        return Ok(model);
+    }
+    for drill in &leaves[2..] {
+        let shift = magnitude(cross3(sub3(drill.frame.origin, center), axis));
+        if magnitude(cross3(drill.frame.axes[2], axis)) > 1e-12
+            || shift + drill.radius >= barrel.radius - EPS
+        {
+            return Err(format!(
+                "{}: keep each through drill parallel to and strictly inside the barrel",
+                drill.name
+            ));
+        }
+        model.bores.push(Bore::cylinder(drill, WallRole::Passage));
+    }
+    // The barrel contains the drills by construction. Only the end
+    // wall clips them. Check the drills against one another as usual.
+    model.volume = cross_pair(&mut model.bores, 0, 1, false, &mut [[0.; 2]; 2])?;
+    model.volume -= connect(&mut model.bores, |i, j| i != 1 && j != 1)?.0;
+    if model.bores[1..].iter().any(|b| b.trunk != Some(0)) {
+        return Err("extend the barrel and drills through both sides, clear of the ends".into());
+    }
+    Ok(model)
+}
+
 pub(super) fn round_stock(mut model: Composite, leaves: &[Leaf]) -> Result<Composite> {
     let stock = Bore::cylinder(&leaves[0], WallRole::Stock);
     let clear = "extend each smaller cross drill through both sides of the cylinder, clear of the ends and outer tangencies";
@@ -336,6 +422,9 @@ pub(super) fn round_stock(mut model: Composite, leaves: &[Leaf]) -> Result<Compo
             return Err(clear.into());
         }
         model.bores.push(Bore::cylinder(l, WallRole::Passage));
+    }
+    if leaves.len() == 2 && clip::Clip::resolve(&mut model, &leaves[0], &leaves[1], false)? {
+        return Ok(model);
     }
     model.volume -= connect(&mut model.bores, |_, _| true)?.0;
     if model.bores[1..]

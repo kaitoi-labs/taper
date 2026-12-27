@@ -254,25 +254,8 @@ impl Panel {
             }
         }
         let masks = masks(original, &rim)?;
-        let bounds = |points: &mut dyn Iterator<Item = V>| {
-            let start = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
-            points.fold(start, |(lo, hi), p| {
-                let pick = |f: fn(f64, f64) -> f64, a: V| [f(a[0], p[0]), f(a[1], p[1])];
-                (pick(f64::min, lo), pick(f64::max, hi))
-            })
-        };
-        let apart = |a: (V, V), b: (V, V)| (0..2).any(|k| a.1[k] < b.0[k] || a.0[k] > b.1[k]);
-        let boxes: Vec<_> = masks
-            .iter()
-            .map(|m| bounds(&mut m.iter().map(|e| e.0)))
-            .collect();
         *budget = budget.checked_sub(base.faces.len())?;
-        rim.clear();
-        let mut mesh = Mesh::default();
-        let mut ids = BTreeMap::new();
-        let mut poly = vec![];
-        let mut tmp = vec![];
-        for face in &base.faces {
+        let support = base.faces.iter().filter_map(|face| {
             let mut tri = face.map(|i| base.vertices[i as usize]);
             if shift != [0.; 2] {
                 for p in &mut tri {
@@ -285,65 +268,19 @@ impl Panel {
                     .iter()
                     .any(|&p| (p[2] - self.value(xy(p), false) - level).abs() > EPS)
             {
-                continue;
+                return None;
             }
-            let near = bounds(&mut tri.iter().map(|&p| xy(p)));
-            for (edges, limits) in masks.iter().zip(&boxes) {
-                if apart(near, *limits) {
-                    continue;
-                }
-                *budget = budget.checked_sub(edges.len())?;
-                poly.clear();
-                poly.extend(tri);
-                for &(a, b) in edges {
-                    clip(&mut poly, &mut tmp, a, b);
-                    if poly.len() < 3 {
-                        break;
-                    }
-                }
-                let mut index = |mut p: Point| {
-                    p[2] += hi - level;
-                    *ids.entry(key(p)).or_insert_with(|| {
-                        let i = mesh.vertices.len() as u32;
-                        mesh.vertices.push(p);
-                        p[2] -= hi - lo;
-                        mesh.vertices.push(p);
-                        i
-                    })
-                };
-                let first = mesh.faces.len();
-                for i in 2..poly.len() {
-                    let t = [poly[0], poly[i - 1], poly[i]];
-                    if area(t) <= 0. {
-                        continue;
-                    }
-                    let [a, b, c] = t.map(&mut index);
-                    if a == b || a == c || b == c {
-                        continue;
-                    }
-                    mesh.faces.push([a, b, c]);
-                }
-                // Only flip diagonals inside one plane of the support.
-                if mesh.faces.len() > first + 1 {
-                    cap::improve(
-                        &mut mesh.faces[first..],
-                        |i| xy(mesh.vertices[i as usize]),
-                        true,
-                    );
-                }
-                for i in first..mesh.faces.len() {
-                    let [a, b, c] = mesh.faces[i];
-                    mesh.faces.push([a + 1, c + 1, b + 1]);
-                    boundary(&mut rim, [a, b, c]);
-                }
-                if mesh.faces.len() > MAX_TRIANGLES {
-                    return None;
-                }
-            }
-        }
-        for (a, b) in rim {
-            mesh.faces.extend([[b, a, a + 1], [b, a + 1, b + 1]]);
-        }
+            Some(tri)
+        });
+        let mut mesh = imprint(
+            &masks,
+            support,
+            |p| {
+                let top = p[2] + (hi - level);
+                [top, top - (hi - lo)]
+            },
+            budget,
+        )?;
         let mut slack = 1e-9;
         if !plain {
             mesh = thicken(&mesh, hi - lo)?;
@@ -364,4 +301,95 @@ impl Panel {
         mesh.validate().ok()?;
         Some(mesh)
     }
+}
+
+/// Clip positive-facing support triangles in their mounting plane.
+/// Only the two heights differ between surface print and a flat mount.
+pub(crate) fn imprint(
+    masks: &[Vec<(V, V)>],
+    support: impl Iterator<Item = [Point; 3]>,
+    levels: impl Fn(Point) -> [f64; 2],
+    budget: &mut usize,
+) -> Option<Mesh> {
+    let bounds = |points: &mut dyn Iterator<Item = V>| {
+        let start = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+        points.fold(start, |(lo, hi), p| {
+            let pick = |f: fn(f64, f64) -> f64, a: V| [f(a[0], p[0]), f(a[1], p[1])];
+            (pick(f64::min, lo), pick(f64::max, hi))
+        })
+    };
+    let apart = |a: (V, V), b: (V, V)| (0..2).any(|k| a.1[k] < b.0[k] || a.0[k] > b.1[k]);
+    let boxes: Vec<_> = masks
+        .iter()
+        .map(|m| bounds(&mut m.iter().map(|e| e.0)))
+        .collect();
+    let mut rim = BTreeSet::new();
+    let mut mesh = Mesh::default();
+    let mut ids = BTreeMap::new();
+    let mut poly = vec![];
+    let mut tmp = vec![];
+    let area = |[a, b, c]: [Point; 3]| cross(sub(xy(b), xy(a)), sub(xy(c), xy(a)));
+    for tri in support {
+        if area(tri) <= 0. {
+            continue;
+        }
+        let near = bounds(&mut tri.iter().map(|&p| xy(p)));
+        for (edges, limits) in masks.iter().zip(&boxes) {
+            if apart(near, *limits) {
+                continue;
+            }
+            *budget = budget.checked_sub(edges.len())?;
+            poly.clear();
+            poly.extend(tri);
+            for &(a, b) in edges {
+                clip(&mut poly, &mut tmp, a, b);
+                if poly.len() < 3 {
+                    break;
+                }
+            }
+            let mut index = |mut p: Point| {
+                let [top, bottom] = levels(p);
+                p[2] = top;
+                *ids.entry(key(p)).or_insert_with(|| {
+                    let i = mesh.vertices.len() as u32;
+                    mesh.vertices.push(p);
+                    p[2] = bottom;
+                    mesh.vertices.push(p);
+                    i
+                })
+            };
+            let first = mesh.faces.len();
+            for i in 2..poly.len() {
+                let t = [poly[0], poly[i - 1], poly[i]];
+                if area(t) <= 0. {
+                    continue;
+                }
+                let [a, b, c] = t.map(&mut index);
+                if a == b || a == c || b == c {
+                    continue;
+                }
+                mesh.faces.push([a, b, c]);
+            }
+            // Only flip diagonals inside one plane of the support.
+            if mesh.faces.len() > first + 1 {
+                cap::improve(
+                    &mut mesh.faces[first..],
+                    |i| xy(mesh.vertices[i as usize]),
+                    true,
+                );
+            }
+            for i in first..mesh.faces.len() {
+                let [a, b, c] = mesh.faces[i];
+                mesh.faces.push([a + 1, c + 1, b + 1]);
+                boundary(&mut rim, [a, b, c]);
+            }
+            if mesh.faces.len() > MAX_TRIANGLES {
+                return None;
+            }
+        }
+    }
+    for (a, b) in rim {
+        mesh.faces.extend([[b, a, a + 1], [b, a + 1, b + 1]]);
+    }
+    Some(mesh)
 }

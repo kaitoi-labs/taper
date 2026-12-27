@@ -89,7 +89,9 @@ impl Writer {
         let flip = |[x, y, z]: Point| [x, if mirror { -y } else { y }, z];
         let mut graph = Graph::default();
         let mut faces = vec![];
-        if let Some(cuts) = &c.exit {
+        if let Some(clip) = &c.clip {
+            self.clipped_faces(clip, mirror, &mut graph, &mut faces)?;
+        } else if let Some(cuts) = &c.exit {
             let stations = self.exits(cuts, &c.bores, mirror, &mut graph, &mut faces)?;
             self.drill_faces(&c.bores, mirror, &mut graph, &mut faces, stations)?;
         } else {

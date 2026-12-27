@@ -668,7 +668,9 @@ pub(super) fn bind(
             v.rows.push(p.as_chunks::<3>().0.to_vec());
         }
         v
-    } else if matches!(field.name, "levels" | "skin") && words.iter().any(|w| w.contains('@')) {
+    } else if field.name == "blendTo"
+        || (matches!(field.name, "levels" | "skin") && words.iter().any(|w| w.contains('@')))
+    {
         if field.name == "skin" && !(2..=4).contains(&words.len()) {
             return Err("skin needs 2 to 4 rows of (y,@profile)".into());
         }

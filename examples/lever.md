@@ -1,0 +1,1 @@
+Make an offset lever with a rounded mounting foot and a broader paddle. Design the two ends independently and join them smoothly between 16 and 37 mm. Move the paddle 7 mm sideways without altering the foot. Then return to the original and widen just the foot. Keep a single solid in both edits.

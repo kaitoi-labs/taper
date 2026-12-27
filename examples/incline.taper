@@ -1,0 +1,13 @@
+design Journal
+param diameter = 40mm
+param height = 52mm
+param bore = 15mm
+param angle = 65deg
+param elevation = 39mm
+param offset = 0mm
+length reach = 45mm
+solid bar = cylinder(diameter,height)
+solid drill = cylinder(bore,reach+reach) |> rotate(0deg,angle,0deg)
+  |> at(-sinDeg(reach,angle),offset,elevation-cosDeg(reach,angle))
+part journal = combine(bar) |> subtract(drill) |> color(#147879)
+finish metal = surface(65,34,42) on *

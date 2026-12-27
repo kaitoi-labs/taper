@@ -9,6 +9,7 @@ use obj::{arity, cell, obj, polygons};
 mod glb;
 use glb::glb;
 mod assembly;
+mod contact;
 mod loops;
 mod proximity;
 mod seams;
@@ -116,6 +117,12 @@ impl<'a> Target<'a> {
             let mut full = build(self.source, quality, frames, mode, cache)?;
             let mesh = full.shapes.swap_remove(full.indices[*i]);
             return Ok(Batch {
+                print: full
+                    .print
+                    .remove(&full.indices[*i])
+                    .map(|m| (0, m))
+                    .into_iter()
+                    .collect(),
                 refined: vec![full.refined[full.indices[*i]]],
                 shapes: vec![mesh],
                 indices: vec![0],
@@ -558,6 +565,9 @@ pub fn publish_with_flush(path: &Path, data: &[u8], flush: Flush) -> Result<()> 
 }
 
 pub(crate) struct Batch {
+    // In a multi-format delivery, retain the independent samples for
+    // STL. It has no part identities to separate coincident triangles.
+    print: BTreeMap<usize, Mesh>,
     // Distinguish locally refined meshes from the ordinary sampling and its fallback.
     refined: Vec<bool>,
     pub(crate) adaptive_rounds: bool,
@@ -631,6 +641,7 @@ fn sample_batch(
         matches!(mode, Sampling::Assembly | Sampling::Lightweight) && scene.fits().is_empty();
     let lightweight = assembly && mode == Sampling::Lightweight;
     let mut batch = Batch {
+        print: BTreeMap::new(),
         refined: vec![],
         adaptive_rounds: assembly && quality.chord.is_some(),
         shapes: vec![],
@@ -706,6 +717,13 @@ fn sample_batch(
         quality,
         assembly && quality.chord.is_some(),
     )?;
+    // Only the display path uses local coordinates. Leave OBJ quad
+    // grids and STL triangle soups on their original samples.
+    if assembly && quality.display && !scene.seats.is_empty() && frames.contains(&true) {
+        if let Some(retry) = refined {
+            *retry |= contact::coordinate(scene, &mut batch, quality, frames.contains(&false));
+        }
+    }
     count = batch
         .indices
         .iter()
@@ -812,7 +830,7 @@ fn stl(scene: &Scene, batch: &Batch, producer: &Producer) -> Result<Vec<u8>> {
     }
     let mut count = 0u32;
     for (p, &i) in scene.parts().iter().zip(&batch.indices) {
-        let mesh = &batch.shapes[i];
+        let mesh = batch.print.get(&i).unwrap_or(&batch.shapes[i]);
         for face in &mesh.faces {
             let mut xyz = face.map(|j| placed(p, mesh.vertices[j as usize]));
             if p.frame.reflected {

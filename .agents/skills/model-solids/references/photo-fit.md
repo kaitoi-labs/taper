@@ -1,6 +1,16 @@
 # Fit details to a photograph
 
-Use these checks when the outline looks right but a control, opening or label feels wrong. Pick one detail at a time. Compare the reference with a crop of the actual export. Keep the same frame between revisions.
+## Check each distinctive part
+
+Start with the supplied view. Align the whole export [once](#set-the-view). Choose tight crops that include a fixed neighbour. Keep their positions across edits, even if a part drifts. For a first build compare the photo and preview, then save the working view for the next comparison.
+
+When the Python tools are ready, use [quality.py with a crop plan](quality.md#optional-matched-crops). Open the `--sheet` output. Without the tools, zoom the same rectangles side by side. For each part, describe one visible difference or the specific evidence for a match.
+
+- Follow both outlines from the seat to the tip. Where does a straight run begin to bend, flatten or narrow?
+- Look for a back edge, visible background or an interior floor. Contrast alone cannot tell a through opening from a pocket, paint or shadow. Mark uncertain depth as inferred.
+- Follow the rim under the edge. Is it sharp, chamfered or rounded? Where does a shoulder flow into the next surface, seat against it or leave a gap?
+
+Reopen the same crops after the correction and a representative edit. Compare against the saved version at the same settings. Restore a better local shape if a refinement loses it. The helper checks your recorded judgments with `--assess`. It cannot infer geometry. Show the most informative comparison and call out unresolved parts.
 
 ## Set the view
 

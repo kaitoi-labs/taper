@@ -13,7 +13,7 @@ const OUTER: &str = "diameter";
 const INNER: &str = "bore";
 
 pub(super) fn guide() -> String {
-    format!("{STACK} seat = {GAP}(base,lid) == 1mm sets the second part's Z from the first. Leave its Z at zero.\n{ASSERT} size = {HEIGHT}(base) == h checks actual geometry. Also world origin {X}(part), {Y}(part), {Z}(part), {GAP}(lower,upper), {OUTER}(part,z), {INNER}(part,z). Use == or >= and a length. Upright parts, including rounded turns. Gap along world Z. Sections use local Z inside a straight turned band, away from shoulders. {CLEARANCE}(host,pin,z) measures radial gap at host-local z inside a complete concentric bore in a plate, extrusion, drilled turn or straight turned sleeve.\nAfter instances posts, check every keyed site (including @layout or indexed placements). Use the alias for its members, plain names for shared parts. Assertions only, one per line. Use explicit assertions for rows and rings.\neach p in posts {{\n  {ASSERT} fit = {CLEARANCE}(base,p.stud,2mm) == 0.1mm\n}}\n")
+    format!("{STACK} seat = {GAP}(base,lid) == 1mm sets the second part's Z from the first. Leave its Z at zero.\n{ASSERT} size = {HEIGHT}(base) == h checks actual geometry. Also world origin {X}(part), {Y}(part), {Z}(part), {GAP}(lower,upper), {OUTER}(part,z), {INNER}(part,z). Use == or >= and a length. Upright parts, including rounded turns. Gap along world Z. For assertions on moving parts, {GAP}(lower,upper,datum) and {HEIGHT}(part,datum) project onto the named part’s local +Z. Use {HEIGHT}(part,part) for local thickness. A projected gap does not check collisions. Sections use local Z inside a straight turned band, away from shoulders. {CLEARANCE}(host,pin,z) measures radial gap at host-local z inside a complete concentric bore in a plate, extrusion, drilled turn or straight turned sleeve.\nAfter instances posts, check every keyed site (including @layout or indexed placements). Use the alias for its members, plain names for shared parts. Assertions only, one per line. Use explicit assertions for rows and rings.\neach p in posts {{\n  {ASSERT} fit = {CLEARANCE}(base,p.stud,2mm) == 0.1mm\n}}\n")
 }
 
 pub fn seat_checks(scene: &crate::eval::Scene) -> Result<String> {
@@ -60,6 +60,8 @@ pub(super) fn parse(kind: &str, body: &str, vars: &Vars) -> Result<Dimension> {
     let measure = match (name, split(args, ',')?.as_slice()) {
         (CLEARANCE, [a, b, z]) => Measure::Clearance(path(a)?, path(b)?, math::length(z, vars)?),
         (GAP, [a, b]) => Measure::Gap(path(a)?, path(b)?),
+        (GAP, [a, b, axis]) if kind == ASSERT => Measure::GapAlong(path(a)?, path(b)?, path(axis)?),
+        (HEIGHT, [p, axis]) if kind == ASSERT => Measure::HeightAlong(path(p)?, path(axis)?),
         (X, [p]) => Measure::X(path(p)?),
         (Y, [p]) => Measure::Y(path(p)?),
         (Z, [p]) => Measure::Z(path(p)?),
@@ -97,7 +99,12 @@ pub(super) fn at_site(
         Ok(())
     };
     match &mut result.measure {
-        Measure::Gap(a, b) | Measure::Clearance(a, b, _) => {
+        Measure::GapAlong(a, b, axis) => {
+            bind(a)?;
+            bind(b)?;
+            bind(axis)?;
+        }
+        Measure::Gap(a, b) | Measure::Clearance(a, b, _) | Measure::HeightAlong(a, b) => {
             bind(a)?;
             bind(b)?;
         }

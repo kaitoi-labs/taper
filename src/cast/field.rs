@@ -1,5 +1,7 @@
 //! Point-to-surface distances in pitch units. Truncate outside the
 //! blend band. Sign comes from half-open scanlines through each operand.
+pub(super) mod rim;
+pub(super) mod shell;
 use super::*;
 type Triangle = [Point; 3];
 
@@ -8,6 +10,9 @@ pub(super) struct Grid {
     pub origin: Point,
     pub step: f64,
     pub values: Vec<f64>,
+    pub(super) rim: Option<rim::Rim>,
+    // Cells resolved on the stock and after opening the wall.
+    pub(super) resolved: usize,
 }
 #[derive(Clone, Copy)]
 struct Bounds {
@@ -134,12 +139,14 @@ fn crossings(t: Triangle, rows: &mut [Vec<f64>], width: usize, budget: &mut usiz
     }
     Ok(())
 }
-pub(super) fn sample(parts: Vec<(Mesh, bool, f64)>, step: f64, blend: f64) -> Result<Grid> {
-    let b = Bounds::of(
-        parts
-            .iter()
-            .flat_map(|(s, _, _)| s.vertices.iter().copied()),
-    );
+pub(super) fn sample(
+    parts: Vec<Operand>,
+    step: f64,
+    blend: f64,
+    treatment: treatment::Treatment,
+    unsubdivided: bool,
+) -> Result<Grid> {
+    let b = Bounds::of(parts.iter().flat_map(|s| s.mesh.vertices.iter().copied()));
     // Keep the lattice independent of blend edits. Half steps avoid
     // placing a whole layer of samples on a planar bounding face.
     let margin = 3.5 + blend.ceil();
@@ -156,22 +163,67 @@ pub(super) fn sample(parts: Vec<(Mesh, bool, f64)>, step: f64, blend: f64) -> Re
         );
     }
     let [nx, ny, nz] = size;
-    let mut values = vec![f64::INFINITY; cells];
+    let mut field = Grid {
+        size,
+        origin,
+        step,
+        values: vec![f64::INFINITY; cells],
+        resolved: 0,
+        rim: None,
+    };
     let mut budget = 32_000_000usize;
     let mut slices = 8_000_000usize;
     // A wider incoming member needs *earlier* distances beyond the
     // usual cutoff. Extending them everywhere changes unrelated joins.
     // Visit the widest nearby region first and retire it after the join.
     let grid = |p| scale(sub(p, origin), 1. / step);
+    // Only the inside of a single blank needs the full offset distance.
+    // For a join we measure that depth once, after assembling the skin.
+    // Exterior samples and cuts need just the ordinary junction band.
+    let extension = treatment.edge_band();
+    let shell_band = 2. + extension + treatment.wall;
+    let direct = treatment.wall > 0. && parts.get(1).is_some_and(|p| p.mode == Mode::Cut);
     let mut regions = Vec::new();
-    for (i, (mesh, cut, width)) in parts.iter().enumerate() {
-        if !cut && *width > blend {
+    for (
+        i,
+        Operand {
+            mesh, mode, width, ..
+        },
+    ) in parts.iter().enumerate()
+    {
+        if *mode == Mode::Join && *width > blend {
             let bounds = Bounds::of(mesh.vertices.iter().copied().map(grid));
-            regions.push((i, bounds, width + 2.));
+            regions.push((i, bounds, width + 2. + extension));
         }
     }
     regions.sort_by(|a, b| b.2.total_cmp(&a.2));
-    for (i, (s, cut, width)) in parts.into_iter().enumerate() {
+    let rim = if unsubdivided && treatment.wall > 0. {
+        rim::Rim::detect(&parts, &field, treatment)
+    } else {
+        None
+    };
+    let mut opened = false;
+    for (
+        i,
+        Operand {
+            mesh: s,
+            mode,
+            width,
+            edge,
+        },
+    ) in parts.into_iter().enumerate()
+    {
+        let treatment = treatment.for_operand(edge);
+        if mode == Mode::Cut && !opened {
+            if treatment.wall > 0. {
+                field.hollow(treatment.wall, (i > 1).then_some(shell_band))?;
+                if let Some(rim) = rim {
+                    rim.clip(&mut field);
+                    return Ok(field);
+                }
+            }
+            opened = true;
+        }
         regions.retain(|r| r.0 >= i);
         let pts: Vec<_> = s.vertices.into_iter().map(grid).collect();
         let mut triangles: Vec<_> = s.faces.iter().map(|f| f.map(|i| pts[i as usize])).collect();
@@ -193,13 +245,30 @@ pub(super) fn sample(parts: Vec<(Mesh, bool, f64)>, step: f64, blend: f64) -> Re
                     .into(),
             );
         }
-        let band = if cut { 2. } else { blend + 2. };
+        let band = 2. + extension + if mode == Mode::Join { blend } else { 0. };
         let span = |i: usize, radius: f64| {
             (tree.bounds.lo[i] - radius).floor() as usize
                 ..=((tree.bounds.hi[i] + radius).ceil() as usize).min(size[i] - 1)
         };
         let reach = regions.first().map_or(band, |r| r.2);
         let [xs, ys, zs] = [0, 1, 2].map(|axis| span(axis, reach));
+        // A local union or cut leaves the rest of the lattice alone.
+        // An intersection must also remove stock beyond the sampled box.
+        // Clear only that complement, charging one grid visit in total.
+        if mode == Mode::Intersect {
+            let covered = xs.clone().count() * ys.clone().count() * zs.clone().count();
+            budget = budget
+                .checked_sub(cells - covered)
+                .ok_or("cast exceeds sample budget. Increase pitch")?;
+            for (row, line) in field.values.chunks_exact_mut(nx).enumerate() {
+                if zs.contains(&(row / ny)) && ys.contains(&(row % ny)) {
+                    line[..*xs.start()].fill(f64::INFINITY);
+                    line[*xs.end() + 1..].fill(f64::INFINITY);
+                } else {
+                    line.fill(f64::INFINITY);
+                }
+            }
+        }
         let mut interior = false;
         for z in zs {
             for y in ys.clone() {
@@ -231,21 +300,16 @@ pub(super) fn sample(parts: Vec<(Mesh, bool, f64)>, step: f64, blend: f64) -> Re
                     {
                         continue;
                     }
+                    let radius = if direct && i == 0 && inside {
+                        shell_band
+                    } else {
+                        radius
+                    };
                     let d = tree.nearest(p, radius * radius).sqrt();
                     interior |= inside && d > 0.;
                     let v = if inside { -d } else { d };
-                    let f = &mut values[(z * ny + y) * nx + x];
-                    if cut {
-                        *f = f.max(-v)
-                    } else {
-                        let gap = (*f - v).abs();
-                        let round = if gap < width {
-                            (width - gap).powi(2) / (4. * width)
-                        } else {
-                            0.
-                        };
-                        *f = f.min(v) - round;
-                    }
+                    let f = &mut field.values[(z * ny + y) * nx + x];
+                    *f = treatment.combine(mode, *f, v, width);
                 }
             }
         }
@@ -255,10 +319,5 @@ pub(super) fn sample(parts: Vec<(Mesh, bool, f64)>, step: f64, blend: f64) -> Re
             );
         }
     }
-    Ok(Grid {
-        size,
-        origin,
-        step,
-        values,
-    })
+    Ok(field)
 }

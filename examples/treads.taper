@@ -1,0 +1,12 @@
+design Handle
+param waist = 33mm
+param rise = 1mm
+param pitch = 11mm
+part grip = loft((40mm,34mm,0mm),(waist,30mm,30mm),(42mm,36mm,64mm))
+  |> centers((0mm,0mm),(5mm,0mm),(0mm,0mm)) |> fair(yes) |> crown(64,72)
+  |> color(#3B464A)
+part flutes = groove(grip,0.8mm,(112deg,8mm),(145deg,8mm),(162deg,12mm),(245deg,12mm))
+  |> width(2mm) |> round(0.2mm) |> repeat(4,pitch)
+part tread = rib(grip,rise,(-78deg,5mm),(-53deg,5mm),(-38deg,9mm),(38deg,9mm),(53deg,5mm),(78deg,5mm))
+  |> width(2mm) |> repeat(5,pitch) |> color(#E78C43)
+part lip = rib(grip,0.8mm,(0deg,59mm),(360deg,59mm)) |> width(2mm) |> color(#1D2529)

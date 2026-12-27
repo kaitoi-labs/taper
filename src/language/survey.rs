@@ -245,7 +245,7 @@ pub(super) fn declares(kind: &str) -> bool {
 fn read_early(kind: &str) -> bool {
     matches!(
         kind,
-        "length" | "param" | "profile" | "solid" | "component" | "layout" | "material"
+        "length" | "param" | "fn" | "profile" | "solid" | "component" | "layout" | "material"
     )
 }
 // The brace that ends a block, or the next block when that brace is missing.

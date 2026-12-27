@@ -3,6 +3,7 @@
 use super::*;
 mod dish;
 mod follow;
+pub(crate) use follow::imprint;
 mod sample;
 pub use dish::Dish;
 

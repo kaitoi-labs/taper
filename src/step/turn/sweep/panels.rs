@@ -2,13 +2,19 @@
 //! including those shared with a pocket, a cap or the next strip.
 use super::*;
 
-fn arc(r: &Route, i: usize, j: usize, k: usize, sign: f64) -> [Point; 4] {
-    let n = r.corners.len();
-    let j = j % n;
+fn span(n: usize, j: usize, sign: f64) -> usize {
     if sign > 0. {
-        return r.transverse(i, j, k);
+        j % n
+    } else {
+        (2 * n - 2 - j % n) % n
     }
-    let mut a = r.transverse(i, (2 * n - 2 - j) % n, k);
+}
+
+fn arc(r: &Route, i: usize, j: usize, k: usize, sign: f64) -> [Point; 4] {
+    let mut a = r.transverse(i, span(r.corners.len(), j, sign), k);
+    if sign > 0. {
+        return a;
+    }
     a.reverse();
     a.map(|[x, y, z]| [-x, y, z])
 }
@@ -82,6 +88,23 @@ fn uniform(spans: usize, degree: usize) -> (String, String) {
     )
 }
 
+// A joined profile can have unequal knot intervals. Share the exact
+// parameterization between each face and both of its boundary curves.
+fn across(r: &Route, sign: f64, a: usize, b: usize, degree: usize) -> (String, String) {
+    let widths = r.spline_widths();
+    if widths.is_empty() || b - a == 1 {
+        return uniform(b - a, degree);
+    }
+    let n = widths.len();
+    let mut ticks = 0usize;
+    let mut at = String::from("0.");
+    for j in a..b {
+        ticks += usize::from(widths[span(n, j, sign)]);
+        at.push_str(&format!(",{ticks}."));
+    }
+    (format!("4,{}4", "1,".repeat(b - a - 1)), at)
+}
+
 // Transverse boundary controls are shared by caps and side faces.
 // Index 3 denotes an original control, 0..2 a boundary handle.
 fn columns(a: usize, b: usize, cubic: bool) -> impl Iterator<Item = (usize, usize)> {
@@ -131,7 +154,7 @@ impl Writer {
                 .map(|key| self.point(control(r, sign, level, key, 0)))
                 .collect();
             poles.push(self.point(pts[i + 1]));
-            let (mult, at) = uniform(b - a, 3);
+            let (mult, at) = across(r, sign, a, b, 3);
             let ids = refs(&poles);
             let c=self.entity(format!("B_SPLINE_CURVE_WITH_KNOTS('',3,({ids}),.UNSPECIFIED.,.F.,.F.,({mult}),({at}),.UNSPECIFIED.)"));
             edges.push(self.edge(vertices[i], vertices[i + 1], c));
@@ -358,7 +381,7 @@ impl Writer {
                 .map(|j| format!("({})", refs(&rails[j % rails.len()])))
                 .collect::<Vec<_>>()
                 .join(",");
-            let (across, u) = uniform(b - a, degree);
+            let (across, u) = across(r, sign, a, b, degree);
             let (a, b) = if r.is_spline() { (i, i + 1) } else { (a, b) };
             let mut path = lo.edges[a..b].to_vec();
             path.push(edges[(i + 1) % edges.len()]);
@@ -376,7 +399,7 @@ impl Writer {
 }
 
 impl Writer {
-    fn knot_surface(
+    pub(in crate::step::turn) fn knot_surface(
         &mut self,
         ids: &str,
         (degree, across, u): &fit::Basis,
