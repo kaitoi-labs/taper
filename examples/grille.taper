@@ -1,0 +1,28 @@
+// Two openings share a curved cover. Each screen seats against its flat inside.
+design Grille
+param reach = 12mm
+param bow = 2mm
+profile skin(d) = [
+  (-22mm,-reach+2mm),(-18mm,-reach-d),(-16mm,-reach-d),
+  (16mm,-reach-d),(18mm,-reach-d),(22mm,-reach+2mm),
+  (22mm,-reach+4mm),(18mm,-reach),(16mm,-reach),
+  (-16mm,-reach),(-18mm,-reach),(-22mm,-reach+4mm)]
+profile opening(x) = [(x-5mm,7mm),(x+5mm,7mm),(x+6mm,21mm),(x-4mm,21mm)]
+part cover = loft((0mm,@skin(1mm)),(14mm,@skin(bow)),(28mm,@skin(1mm)))
+  |> fair(yes) |> pierce(0deg,@opening(-8mm),@opening(7mm))
+  |> color(#688688)
+
+// The wider border bears on the inside. The three slots go through each screen.
+component Screen(thickness) {
+  slats = extrude(-thickness,0mm,(-6mm,6mm),(7mm,6mm),(7mm,22mm),(-6mm,22mm))
+    |> lower = cutPrism(-2mm,1mm,(-4mm,8mm),(4.25mm,11mm))
+    |> middle = cutPrism(-2mm,1mm,(-3.6mm,12.5mm),(4.6mm,15.5mm))
+    |> upper = cutPrism(-2mm,1mm,(-3.25mm,17mm),(5mm,20mm))
+    |> color(#293238)
+}
+instances grilles = Screen(1mm) at {left:(-8mm,0mm,0mm),right:(7mm,0mm,0mm)}
+group inserts {
+  members grilles
+  rotate 90deg 0deg 0deg
+  at 0mm -reach 0mm
+}

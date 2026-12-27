@@ -2,6 +2,7 @@
 //! Signed edge IDs give opposite traversal on the joined surface.
 mod fit;
 mod formed;
+mod groove;
 mod prism;
 mod radial;
 mod sweep;
@@ -13,6 +14,14 @@ use crate::{
 };
 use fit::{controls, knots};
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2 as HALF, PI};
+
+const HALF_OVAL: [(f64, f64, f64); 5] = [
+    (0., -1., 1.),
+    (1., -1., FRAC_1_SQRT_2),
+    (1., 0., 1.),
+    (1., 1., FRAC_1_SQRT_2),
+    (0., 1., 1.),
+];
 
 fn vec3([r, z]: Rz, i: usize) -> Point {
     [0., if i == 0 { -r } else { r }, z]
@@ -245,13 +254,7 @@ impl Writer {
         };
         let mut rows = vec![];
         let mut weights = vec![];
-        for (q, v, w) in [
-            (0., -1., 1.),
-            (1., -1., FRAC_1_SQRT_2),
-            (1., 0., 1.),
-            (1., 1., FRAC_1_SQRT_2),
-            (0., 1., 1.),
-        ] {
+        for (q, v, w) in HALF_OVAL {
             // Boundary rows are the very same curves as the longitudinal
             // edges. Reuse their point IDs even when the writer cache fills.
             let ids = if let Some((_, a, b)) = seams.filter(|_| q == 0.) {

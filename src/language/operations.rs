@@ -171,7 +171,10 @@ const DISK_ARGS: &[Kind] = &[
 ];
 pub(super) const BOSS: Field = field("joinCylinder", DISK_ARGS, true, "add");
 pub(super) const DRILL: Field = field("cutCylinder", DISK_ARGS, true, "subtract");
-pub(super) const PRISM_STAGES: [Field; 4] = [FUSE, TRIM, BOSS, DRILL];
+pub(super) const WEB: Field = field("joinWeb", &[
+    Named("low"), Named("high"), Named("x"), Named("y"), Named("width"), Named("radius"),
+], true, "Add a radial tab on one outside cylindrical wall. (x,y) is the end midpoint. Width is across the tab. Radius blends both sides into the wall.");
+pub(super) const PRISM_STAGES: [Field; 5] = [FUSE, TRIM, BOSS, DRILL, WEB];
 pub(super) const STEPS: &str = "steps";
 pub(super) const SOLID: &str = "solid";
 pub(super) const MILLIMETRES: &str = "mm";
@@ -294,6 +297,11 @@ pub(super) const OPS: &[Spec] = &[
         constructor: None,
         fields: &[
             field("members", &[Members], false, "placed parts in order. After the first, path:width overrides blend for one part as it joins the accumulated body (0 to 12 pitches). Replaces inputs and inherits the first color"),
+            field("intersect", &[Paths], true, "retain only the common volume of the joined members and each placed operand, before subtraction. Keep one connected solid"),
+            field("fillet", &[Dim], true, "round cast junctions with a nominal radius of 2 to 12 pitches. Use without bevel, blend or smooth"),
+            field("bevel", &[Dim], true, "straight setback at cast junctions, 2 to 12 pitches. Use without fillet, blend or smooth"),
+            field("shell", &[Dim], true, "offset the assembled surface inward by 4 to 24 pitches. Leave one connected cavity with clearance through bends. Open it with a cutter. Omit smooth"),
+            field("edgeOn", &[Paths], true, "limit fillet or bevel to these incoming cast operands. Each key must also appear in members (after the first), intersect or cutters"),
             field("cutters", &[Paths], true, "subtract these placed parts after blending. Keep an opening to the exterior"),
             field("pitch", &[Dim], false, "sampling step of the new faceted solid. Resolve the thinnest wall with at least four steps. Independent of export chord"),
             field("blend", &[Dim], true, "width of the smooth union in distance space. Zero for a hard union. May bridge gaps or swell fine features"),
@@ -305,6 +313,11 @@ pub(super) const OPS: &[Spec] = &[
         lower: |a| Operation::Cast(Casting {
             members:a["members"].ids.clone(),
             member_blends:a["members"].member_blends.clone(),
+            intersect:a.get("intersect").map(|v|v.ids.clone()).unwrap_or_default(),
+            fillet:a.get("fillet").map_or(Length::default(),|v|v.dims[0]),
+            bevel:a.get("bevel").map_or(Length::default(),|v|v.dims[0]),
+            shell:a.get("shell").map_or(Length::default(),|v|v.dims[0]),
+            edge_on:a.get("edgeOn").map(|v|v.ids.clone()).unwrap_or_default(),
             cutters:a.get("cutters").map(|v|v.ids.clone()).unwrap_or_default(),
             pitch:a["pitch"].dims[0],
             blend:a.get("blend").map_or(Length::default(),|v|v.dims[0]),
@@ -319,6 +332,9 @@ pub(super) const OPS: &[Spec] = &[
         constructor: None,
         fields: &[
             field("members", &[Keys], false, "names of parts or child groups"),
+            field("wall", &[Id,Angle,Dim], true, "host, angle and local height on a cylinder or fair numeric loft. X follows increasing angle and Z points out"),
+            field("seat", &[Id,Dim], true, "centered box member and clearance. Radial on a cylinder, along local Z for a fitted underside on an oval or crowned loft or a fair patch. Top stays flat"),
+            field("patch", &[Id,Count,Count], true, "host and two percentages (1 to 99) along columns and rows on the front of an untrimmed fair sheet. X follows columns and Z points out"),
             Field {
                 help: "group translation in the parent frame, defaults to the origin",
                 optional: true,
@@ -340,7 +356,22 @@ pub(super) const OPS: &[Spec] = &[
         ],
         lower: |a| {
             let angles=a.get("rotate").map_or([0;3],|v|v.rotation);
+            use crate::design::Anchor;
             Operation::Group(Group {
+                anchor:a.get("wall").map(|v| {
+                    let host = v.ids[0].clone();
+                    match a.get("seat") {
+                        Some(p) => Anchor::Seat(host,v.turns[0],v.dims[0],p.ids[0].clone(),p.dims[0]),
+                        None => Anchor::Wall(host,v.turns[0],v.dims[0]),
+                    }
+                })
+                    .or_else(||a.get("patch").map(|v| {
+                        let host = v.ids[0].clone();
+                        match a.get("seat") {
+                            Some(p) => Anchor::PatchSeat(host,v.counts[0],v.counts[1],p.ids[0].clone(),p.dims[0]),
+                            None => Anchor::Patch(host,v.counts[0],v.counts[1]),
+                        }
+                    })).map(Box::new),
                 pivot: a.get("pivot").map_or([Length::default();3],|v|v.array()),
                 members: a["members"].ids.clone(),
                 at: a.get("at").map_or([Length::default();3],|v|v.array()),
@@ -362,6 +393,52 @@ pub(super) const OPS: &[Spec] = &[
             AT, ON, COLOR, TINT,
         ],
         lower: |a| part(a,Profile::Tube{diameter:a["diameter"].dims[0],path:crate::sweep::rail::Path::Helix{radius:a["radius"].dims[0],rise:a["rise"].dims[0],turns:a["turns"].counts[0],left:a.get("left").is_some_and(|v|v.flag)}}),
+    },
+    Spec {
+        name:"groove",
+        constructor:Some(("groove",&["host","depth","trace"])),
+        fields:&[
+            field("host",&[Id],false,"standalone cylinder or fair numeric ellipse/crown loft. Keeps the host name, color and placement"),
+            field("depth",&[Dim],false,"positive distance inward along the host normal"),
+            field("trace",&[Trace],false,"recess in the host. Give a simple loop of (angle,z) points without closing it, or an increasing lower edge with width. From +X toward +Y, use local Z. Fitted STEP when there is room for a seam between cuts"),
+            field("width",&[Dim],true,"extend an increasing trace up local Z"),
+            field("round",&[Dim],true,"nominal lip radius. Keep below depth and small enough to leave a floor inside the opening"),
+            field("repeat",&[Count,Dim],true,"repeat the cut at this local Z pitch. Keep loops separate and clear of both ends"),
+        ],
+        lower:|a|part(a,Profile::Groove(Box::new(crate::design::Groove{
+            host:a["host"].ids[0].clone(),
+            depth:a["depth"].dims[0],
+            round:a.get("round").map(|v|v.dims[0]),
+            trace:a["trace"].turns.iter().copied().zip(a["trace"].dims.iter().copied()).collect(),
+            width:a.get("width").map(|v|v.dims[0]),
+            repeat:a.get("repeat").map(|v|(v.counts[0],v.dims[0])),
+        }))),
+    },
+    Spec {
+        name:"rib",
+        constructor:Some(("rib",&["host","rise","trace"])),
+        fields:&[
+            field("host",&[Id],false,"a single cylinder or numeric ellipse/crown loft, with optional centers and fair. Inherits its placement"),
+            field("rise",&[Dim],false,"height above the host along its outward normal"),
+            field("trace",&[Trace],false,"raised strip. Give 2 to 32 (angle,z) points. Each 90deg advances one section quadrant from +X toward +Y. Choose width or opposite"),
+            field("width",&[Dim],true,"extend an increasing trace up local Z. Span 360deg at matching end heights for a closed band"),
+            field("opposite",&[Trace],true,"a matching second edge for a shaped strip. Keep the second edge left of the first in (angle,z) space"),
+            field("embed",&[Dim],true,"depth inside the host along its normal, default 0.15mm"),
+            field("repeat",&[Count,Dim],true,"1 to 64 copies refitted at a Z pitch greater than width or shaped strip height"),
+            COLOR,
+        ],
+        lower:|a|{
+            use crate::design::{Rib, RibEdge};
+            let points = |v:&Value| v.turns.iter().copied().zip(v.dims.iter().copied()).collect();
+            part(a,Profile::Rib(Box::new(Rib{
+                host:a["host"].ids[0].clone(),
+                rise:a["rise"].dims[0],
+                trace:points(&a["trace"]),
+                edge:a.get("opposite").map_or_else(||RibEdge::Width(a["width"].dims[0]),|v|RibEdge::Opposite(points(v))),
+                embed:a.get("embed").map_or(Length::nanometres(150_000).unwrap(),|v|v.dims[0]),
+                repeat:a.get("repeat").map(|v|(v.counts[0],v.dims[0])),
+            })))
+        },
     },
     Spec {
         name:"sheet",
@@ -414,6 +491,8 @@ pub(super) const OPS: &[Spec] = &[
             field("band",&[Count,Count,Count,Count,Count],true,"start and end rails as for recess, inner and outer percent (1 to 150 from the moving center), side clearance (0 to 49 percent of each adjacent profile edge). Keeps just this strip"),
             field("spline",&[Id],true,"yes for periodic cubic perimeters through rising levels, net to soften height rails too, fit for measured perimeters, no to disable. Use matched named profiles. No cuts, cage, slice or returns"),
             field("cage",&[Count],true,"1 or 2 refinements of matching named profiles with fair(yes). Treats points as controls. Rounds across the sections and relaxes interior stations, moving the surface inward on convex areas"),
+            field("blendTo",&[Space],true,"second independent spline loft as (z,@profile) pairs. Match point counts within each side. Across the join, align seams and winding. Use 2 or more levels per side, up to 64 total. Keep a positive gap in Z for a tangent join"),
+            field("bridge",&[Dim,Dim],true,"join neighboring internal levels by local Z. Preserve the independent slopes below and above on a rising numeric fair loft without a rim"),
             field("rim",&[Dim],true,"top setback for fair numeric levels. Rolls into a flat end, or both sides of an open rim. Use an ellipse or a symmetric crown and leave a flat land"),
             field("fair",&[Flag],true,"yes for smooth rails through numeric levels (including concentric returning walls) or rising named loops with matching corner counts. Defaults to no, preserving creases"),
             field("centers",&[Points],true,"one local (x,y) area centroid per level. Strictly rising solids only"),
@@ -429,9 +508,15 @@ pub(super) const OPS: &[Spec] = &[
             part(a,if a.contains_key("skin"){
                 Profile::Dish{form:form(a),levels:levels.dims.iter().copied().zip(levels.rings.clone()).collect()}
             }else if a.get("spline").is_some_and(|v|v.ids[0]!="no"){
-                Profile::Spline { net:a["spline"].ids[0]=="net", levels: levels.dims.iter().copied().zip(levels.rings.clone()).collect() }
+                let net = a["spline"].ids[0]=="net";
+                let stations = |v: &Value| v.dims.iter().copied().zip(v.rings.clone()).collect();
+                if let Some(upper) = a.get("blendTo") {
+                    Profile::SplineBlend { net, lower:stations(levels), upper:stations(upper) }
+                } else {
+                    Profile::Spline { net, levels:stations(levels) }
+                }
             }else if levels.rings.is_empty(){
-                Profile::Loft{fair,rim:a.get("rim").map(|v|v.dims[0]),crown:a.get("crown").map(|v|[v.counts[0],v.counts[1]]),centers:points("centers"),levels:levels.dims.as_chunks::<3>().0.to_vec(),outline:points("outline")}
+                Profile::Loft{fair,bridge:a.get("bridge").map(|v| [v.dims[0],v.dims[1]]),rim:a.get("rim").map(|v|v.dims[0]),crown:a.get("crown").map(|v|[v.counts[0],v.counts[1]]),centers:points("centers"),levels:levels.dims.as_chunks::<3>().0.to_vec(),outline:points("outline")}
             } else {
                 let cut=a.get("pierce").map(|v|RailCut::Pierce{angle:v.angles[0],outlines:v.rings.clone()}).or_else(||a.get("pocket").map(|v|if v.rings.len()>1 { RailCut::Pockets {angle:v.angles[0],floor:v.dims[0],fillet:v.dims[1],outlines:v.rings.clone()} }else{RailCut::Pocket{angle:v.angles[0],floor:v.dims[0],fillet:v.dims[1],outline:v.rings[0].clone()}})).or_else(||a.get("inlay").map(|v|RailCut::Inlay{angle:v.angles[0],floor:v.dims[0],lift:v.dims[1],outline:v.rings[0].clone()})).or_else(||a.get("recess").map(|v|{
                     let [i,j,floor,..]=v.counts;

@@ -193,6 +193,8 @@ fn sizes(profile: &mut Profile) -> Vec<Size<'_>> {
         // Last resort for a path that is already as gentle as its points allow.
         // Much thinner than authored it would no longer show the design.
         Profile::Tube { diameter, .. } => vec![("wire diameter".into(), diameter, 0.5)],
+        Profile::Chamfered { cutter, width, .. } => vec![(format!("{cutter} chamfer"), width, 0.)],
+        Profile::Filleted { cutter, radius, .. } => vec![(format!("{cutter} fillet"), radius, 0.)],
         Profile::Compose(steps) => steps
             .iter_mut()
             .flat_map(|(_, solid)| {

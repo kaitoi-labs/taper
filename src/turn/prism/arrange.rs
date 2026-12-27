@@ -1,4 +1,6 @@
+mod bores;
 mod roll;
+mod web;
 use super::{
     circles::{split_pair, Circle, Grid},
     *,
@@ -560,9 +562,6 @@ fn layers(blank: &Blank) -> Result<Vec<Tool>> {
     }
 }
 pub(super) fn construct(body: &mut Boundary, bands: &[Band], stock: Option<&Blank>) -> Result<()> {
-    if body.tools.len() > MAX_TOOLS {
-        return Err(format!("at most {MAX_TOOLS} prisms per part"));
-    }
     let mut tools = stock.map(layers).transpose()?.unwrap_or_default();
     let first = tools.len();
     for (k, p) in &body.tools {
@@ -571,11 +570,20 @@ pub(super) fn construct(body: &mut Boundary, bands: &[Band], stock: Option<&Blan
         }
         let role = if p.add { Role::Join } else { Role::Cut };
         tools.push(match &p.outline {
+            Footprint::Web { end, width, radius } if p.add && stock.is_none() => {
+                Tool::web(k, p.heights, *end, *width, *radius, bands)?
+            }
+            Footprint::Web { .. } => {
+                return Err(format!("{k}: joinWeb requires a cylindrical outside wall"))
+            }
             Footprint::Polygon(poly) => Tool::polygon(k, role, p.heights, poly)?,
             Footprint::Disk { center, diameter } => {
                 Tool::disk(k, role, p.heights, *center, *diameter)?
             }
         });
+    }
+    if body.tools.len() > MAX_TOOLS {
+        bores::prepare(&mut tools[first..], bands, stock)?;
     }
     if tools[first..]
         .iter()

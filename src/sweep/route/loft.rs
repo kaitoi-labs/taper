@@ -11,6 +11,7 @@ pub(crate) fn loft(
     fair: bool,
     shape: Option<[u8; 2]>,
     setback: Option<Length>,
+    bridge: Option<[Length; 2]>,
 ) -> Result<Route> {
     if !(2..=crate::turn::MAX_POINTS).contains(&levels.len()) {
         return Err("loft needs 2 to 64 levels".into());
@@ -112,7 +113,19 @@ pub(crate) fn loft(
             }
         }
     }
-    let curves = if fair && (rim < last || r > 0.) {
+    let curves = if let Some(span) = bridge {
+        if !fair || rim != last || setback.is_some() {
+            return Err("bridge needs fair(yes) on rising levels without rim".into());
+        }
+        let i = levels
+            .windows(2)
+            .position(|w| [w[0][2], w[1][2]] == span)
+            .filter(|&i| i > 0 && i + 1 < last)
+            .ok_or(
+                "bridge needs the heights of adjacent internal levels with a level on either side",
+            )?;
+        Cubic::bridged(&v, &centers, i)?
+    } else if fair && (rim < last || r > 0.) {
         let (walls, clearance) = rim::walls(&mut v, &mut centers, rim, r)?;
         gap = clearance;
         walls
@@ -140,7 +153,7 @@ pub(crate) fn loft(
             .sum::<f64>();
     let sizes = [0, v.len() - 1].map(|i| [v[i][0], v[i][1]]);
     Ok(Route {
-        spline: false,
+        spline: None,
         rolled: false,
         planar_caps: false,
         grid: None,
@@ -167,6 +180,25 @@ pub(crate) fn loft(
 pub(super) struct Cubic(pub(super) [[f64; 4]; 4], pub(super) Bend);
 impl Cubic {
     pub(super) fn through(levels: &[Point], centers: &[Pair]) -> Vec<Self> {
+        Self::rails(levels, centers, None)
+    }
+
+    // Use the endpoint derivatives of the two independent lofts. The
+    // adjoining Bezier handles scale with the local span length, so the
+    // same tangent in physical Z survives unequal station spacing.
+    fn bridged(levels: &[Point], centers: &[Pair], i: usize) -> Result<Vec<Self>> {
+        let spans = Self::rails(levels, centers, Some(i));
+        let [a, b, c, d] = spans[i].0;
+        for k in 0..4 {
+            let range = a[k].min(d[k]) - 1e-10..=a[k].max(d[k]) + 1e-10;
+            if !range.contains(&b[k]) || !range.contains(&c[k]) {
+                return Err("bridge tangent leaves the endpoint range. Shorten the bridge or ease the neighboring slopes".into());
+            }
+        }
+        Ok(spans)
+    }
+
+    fn rails(levels: &[Point], centers: &[Pair], bridge: Option<usize>) -> Vec<Self> {
         let row = |i: usize| {
             let [w, h, _] = levels[i];
             let [x, y] = centers.get(i).copied().unwrap_or_default();
@@ -175,10 +207,10 @@ impl Cubic {
         let dz = |i: usize| levels[i + 1][2] - levels[i][2];
         let slope = |i: usize, k: usize| (row(i + 1)[k] - row(i)[k]) / dz(i);
         let tangent = |i: usize, k: usize| {
-            if i == 0 || dz(i - 1) == 0. {
+            if i == 0 || dz(i - 1) == 0. || bridge == Some(i - 1) {
                 return slope(i, k);
             }
-            if i + 1 == levels.len() || dz(i) == 0. {
+            if i + 1 == levels.len() || dz(i) == 0. || bridge == Some(i) {
                 return slope(i - 1, k);
             }
             let (left, right) = (slope(i - 1, k), slope(i, k));
@@ -280,7 +312,7 @@ impl Route {
     // Caps, authored polygon edges and flat shading retain their own groups.
     pub(crate) fn shade_loft(&self, points: &[Point], normals: &mut [Point], limit: f64) {
         if let Source::Sections(rows) = &self.source {
-            if self.is_fair() && !self.rolled && !self.spline && limit < 1. {
+            if self.is_fair() && !self.rolled && !self.is_spline() && limit < 1. {
                 self.shade_rails(rows, points, normals, limit)
             }
             return;

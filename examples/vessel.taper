@@ -1,0 +1,13 @@
+design Vessel
+param wall = 3mm
+part blank = loft((21mm,18mm,0mm),(26mm,22mm,6mm),(23mm,18mm,15mm),(20mm,16mm,24mm))
+  |> fair(yes) |> color(#267F79)
+part opening = box(36mm,32mm,10mm) |> at(0mm,0mm,18mm)
+cast pot {
+  members blank
+  shell wall
+  cutters opening
+  pitch 0.5mm
+  fillet 1mm
+}
+finish glaze = surface(4,36,54) on *

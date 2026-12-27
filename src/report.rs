@@ -80,6 +80,8 @@ pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
         .collect::<Vec<_>>();
     let parts = s.parts().iter().map(|p| {
         let mut info = match &*p.solid {
+            Solid::Grooved(b)=>json!({"kind":"grooved","step":if b.seam.is_some(){"fitted"}else{"faceted"},"facets":b.mesh.faces.len(),
+                "grooves":b.cuts.iter().map(|(name,g)| json!({"name":name,"depth_mm":g.depth.mm(),"round_mm":g.round.map(|d|d.mm()),"count":g.repeat.map_or(1,|v|v.0)})).collect::<Vec<_>>()}),
             Solid::Cast(c)=>{
                 let mut cast=json!({"kind":"cast","pitch_mm":c.plan.pitch.mm(),"blend_mm":c.plan.blend.mm(),"subdivide":c.plan.subdivide,"adapt_mm":c.plan.adapt.mm(),"members":c.plan.members,"cutters":c.plan.cutters,"resolved_cells":c.decisions,"facets":c.facets.len(),"step":"faceted"});
                 if let Some(s)=&c.skin{
@@ -87,6 +89,13 @@ pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
                     cast["curved_faces"]=json!(s.count());
                     cast["rms_error_mm"]=json!(s.error[0]);
                     cast["max_error_mm"]=json!(s.error[1]);
+                }
+                for (k,v) in [("fillet_mm",c.plan.fillet),("bevel_mm",c.plan.bevel),("shell_mm",c.plan.shell)]{
+                    if v.nm()!=0 {cast[k]=json!(v.mm());}
+                }
+                if !c.plan.edge_on.is_empty(){cast["edge_on"]=json!(c.plan.edge_on);}
+                if !c.plan.intersect.is_empty(){
+                    cast["intersect"]=json!(c.plan.intersect);
                 }
                 if !c.plan.member_blends.is_empty(){
                     cast["member_blends_mm"]=c.plan.member_blends.iter().map(|(key,w)|(key.clone(),json!(w.mm()))).collect::<serde_json::Map<_,_>>().into();
@@ -140,7 +149,25 @@ pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
                 json!({"kind":"shell","width_mm":s.plan().width.mm(),"depth_mm":s.plan().depth.map(|v|v.mm()),"height_mm":s.plan().height.mm(),"wall_mm":s.plan().hollow[0].mm(),"base_mm":s.plan().hollow[1].mm(),"features":features})
             }
             Solid::Sheet(s) => {
-                let mut info=json!({"kind":"sheet","rows":s.rows(),"columns":s.columns(),"closed":s.closed(),"thickness_mm":s.thickness()});
+                let mut info=json!({"kind":"sheet","rows":s.rows(),"columns":s.columns(),"closed":s.closed()});
+                use crate::sweep::sheet::Fit;
+                match s.fit.as_deref() {
+                    Some(Fit::Rib {host,rise,embed})=>{
+                        info["thickness_mm"] = json!(s.thickness());
+                        info["kind"] = json!("rib");
+                        info["host"] = json!(host);
+                        info["rise_mm"] = json!(rise.mm());
+                        info["embed_mm"] = json!(embed.mm());
+                    }
+                    Some(Fit::Seat{host,gap,samples})=>{
+                        info["kind"]=json!("seat");
+                        info["host"]=json!(host);
+                        info["rise_mm"]=json!(s.points[0][2]);
+                        info["clearance_mm"]=json!(gap.mm());
+                        info["sampled_gap_mm"]=json!(samples);
+                    }
+                    None=>{info["thickness_mm"]=json!(s.thickness());}
+                }
                 if s.is_fair(){info["fair"]=json!(true);}
                 if let Some(span) = s.span {info["span"]=json!(span);}
                 if !s.window_outline().is_empty(){info["window_outline_normalized"]=json!(s.window_outline());}
@@ -221,6 +248,11 @@ pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
                 let mut item=json!({"key":k, "add":p.add, "heights_mm":p.heights.map(|z|z.mm())});
                 match &p.outline {
                     Footprint::Polygon(poly)=>item["outline_mm"]=json!(poly.iter().map(|v|v.map(|p|p.mm())).collect::<Vec<_>>()),
+                    Footprint::Web{end,width,radius}=>{
+                        item["end_mm"]=json!(end.map(|l|l.mm()));
+                        item["width_mm"]=json!(width.mm());
+                        item["root_radius_mm"]=json!(radius.mm());
+                    }
                     Footprint::Disk{center,diameter}=>{
                         item["center_mm"]=json!(center.map(|l|l.mm()));
                         item["diameter_mm"]=json!(diameter.mm());

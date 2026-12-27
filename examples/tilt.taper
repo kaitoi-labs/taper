@@ -1,0 +1,21 @@
+// Check the lowest point of a rounded foot as it tips above its base.
+design Tilt
+param tilt = 30deg
+param stock = 4mm
+param lift = 4mm
+length deck = 2mm
+length seat = deck+lift
+
+part base = box(32mm,26mm,deck) |> color(#394149)
+part foot = cylinder(16mm,stock) |> round(1mm) |> at(0mm,0mm,seat) |> color(#CE8330)
+part stem = cylinder(6mm,16mm) |> at(0mm,0mm,seat+stock) |> color(#A5AEAF)
+group plunger {
+  members foot stem
+  pivot 0mm 0mm seat+stock/2
+  rotate 0deg tilt 0deg
+}
+
+// Use the base for room to move and the foot for its own dimensions.
+assert room = gap(base,foot,base) >= 0.5mm
+assert thickness = height(foot,foot) == stock
+assert joined = gap(foot,stem,foot) == 0mm

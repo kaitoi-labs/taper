@@ -261,7 +261,7 @@ impl Route {
         ]
     }
     pub(crate) fn mesh(&self, n: usize, sag: Option<f64>, mode: Sampling) -> Result<Mesh> {
-        if self.spline {
+        if self.is_spline() {
             return self.spline_mesh(n, sag, mode);
         }
         self.sample_rails(n, sag, mode, 4)?
@@ -498,7 +498,7 @@ impl Route {
                     h = h.min(end - t);
                     // A short remainder creates a ring of slivers. Divide
                     // the remaining run before checking either interval.
-                    if self.spline && sag.is_some() && h < end - t && end - t < 1.45 * h {
+                    if self.is_spline() && sag.is_some() && h < end - t && end - t < 1.45 * h {
                         h = 0.5 * (end - t);
                     }
                     let [kink, bend] =

@@ -4,7 +4,10 @@ use super::{math::Formula, *};
 use std::sync::Arc;
 
 pub(super) const OVERRIDE: &str = "override <instances>.<key>.<member> { color #RRGGBB }";
-pub(super) const LAYOUT_GUIDE: &str = "layout pins = {a:(-pitch,0mm),b:(pitch,2mm)} shares local XY. Use instances posts = Pin(d) at @pins(z) or @pins(dx,dy,z) and |> holes = cutCylinder(low,high,@pins,d) or joinCylinder. Each tool counts separately, named holes_a, holes_b.\n";
+pub(super) fn layout_guide() -> String {
+    use crate::turn::prism::{MAX_BORES, MAX_TOOLS};
+    format!("layout pins = {{a:(-pitch,0mm),b:(pitch,2mm)}} shares local XY. Use instances posts = Pin(d) at @pins(z) or @pins(dx,dy,z) and |> holes = cutCylinder(low,high,@pins,d) or joinCylinder. Each tool counts separately, named holes_a, holes_b. Up to {MAX_TOOLS} general prisms or {MAX_BORES} separate cutCylinder through-holes inside a plain cylinder or box. See example screen.\n")
+}
 pub(super) const SYNTAX: &str = "Fields with named lengths accept positional values or all labels in any order, such as wall:3mm, base:4mm.\npart <name> = <constructor> [|> at(x,y,z)] [|> color(#RRGGBB)]
 component <name>(<parameters>) { // one local member per line
   <member> = <constructor> [|> at(x,y,z)] [|> color(ink)]
@@ -56,6 +59,9 @@ impl Recipe {
         let name = id(label.trim())?;
         let mut stages = body.split("|>").map(str::trim);
         let (shape, values) = call(stages.next().unwrap())?;
+        if local && matches!(shape, "rib" | "groove") {
+            return Err("rib and groove need a standalone host outside a component".into());
+        }
         let (op, keys) = OPS
             .iter()
             .find_map(|op| {
@@ -120,7 +126,7 @@ impl Recipe {
         };
         for key in keys {
             let f = op.field(key)?;
-            let end = if matches!(f.kinds, [Points] | [Extrusion] | [Space]) {
+            let end = if matches!(f.kinds, [Points] | [Extrusion] | [Space] | [Trace]) {
                 inputs.len()
             } else {
                 offset + f.kinds.len()
@@ -151,11 +157,14 @@ impl Recipe {
                     .take_while(|k| !matches!(k, Optional(..)))
                     .count()];
                 let mut insert_tool = |key: &str, exprs| -> Result<()> {
-                    if recipe.wall.len() >= crate::turn::wall::MAX_FEATURES {
-                        return Err(format!(
-                            "up to {} named wall operations",
-                            crate::turn::wall::MAX_FEATURES
-                        ));
+                    // Bound expansion here. The solid checks the full pattern after binding.
+                    let (limit, kind) = if name == DRILL.name {
+                        (crate::turn::prism::MAX_BORES, "through-holes")
+                    } else {
+                        (crate::turn::wall::MAX_FEATURES, "named wall operations")
+                    };
+                    if recipe.wall.len() >= limit {
+                        return Err(format!("up to {limit} {kind} per part"));
                     }
                     if recipe
                         .wall
@@ -237,7 +246,17 @@ impl Recipe {
                     }
                     use crate::turn::Footprint;
                     let args = values(key, exprs)?;
-                    let (heights, outline) = if *field == BOSS.name || *field == DRILL.name {
+                    let (heights, outline) = if *field == WEB.name {
+                        let [low, high, x, y, width, radius] = args.array();
+                        (
+                            [low, high],
+                            Footprint::Web {
+                                end: [x, y],
+                                width,
+                                radius,
+                            },
+                        )
+                    } else if *field == BOSS.name || *field == DRILL.name {
                         let [low, high, x, y, diameter] = args.array();
                         (
                             [low, high],
@@ -253,7 +272,7 @@ impl Recipe {
                     prisms.insert(
                         key.clone(),
                         crate::turn::Prism {
-                            add: *field == FUSE.name || *field == BOSS.name,
+                            add: *field == FUSE.name || *field == BOSS.name || *field == WEB.name,
                             heights,
                             outline,
                         },

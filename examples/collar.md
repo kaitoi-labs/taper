@@ -1,0 +1,1 @@
+Make a 30 mm diameter hub with two opposite mounting ears that blend smoothly into its cylindrical wall. Drill the ears and leave a 21 mm bore through the center. Increase the hub to 38 mm, widen the ears to 11 mm and grow the root blends from 3 to 8 mm. Keep the bore fixed and move each bolt hole with its ear.

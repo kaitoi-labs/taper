@@ -1,0 +1,15 @@
+design Switch
+param neck = 36mm
+param bearing = -60deg
+part body = loft((52mm,46mm,0mm),(54mm,48mm,9mm),(neck,neck,38mm),(34mm,34mm,46mm))
+  |> fair(yes) |> color(#315656)
+part cap = cylinder(34mm,2mm) |> at(0mm,0mm,46mm) |> color(#E8DCC2)
+part dial = cylinder(25mm,6mm) |> at(0mm,0mm,48mm) |> color(#183333)
+part mark = box(2mm,7mm,0.4mm) |> at(0mm,-7mm,54mm) |> color(#F38B43)
+part rim = cylinder(15mm,2mm) |> at(0mm,0mm,-1.3mm) |> color(#E8DCC2)
+part key = cylinder(11mm,3mm) |> at(0mm,0mm,0.7mm) |> color(#E86524)
+group button {
+  members rim key
+  wall body bearing 26mm
+}
+finish polymer = surface(0,36,22) on #315656 #E86524

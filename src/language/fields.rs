@@ -24,8 +24,38 @@ pub(super) fn placement(
     field: &Field,
     words: &[&str],
     vars: &Vars,
-    length: impl FnMut(&str) -> Result<Length>,
+    mut length: impl FnMut(&str) -> Result<Length>,
 ) -> Result<Value> {
+    if matches!(field.kinds, [Trace]) {
+        if !(2..=32).contains(&words.len()) {
+            return Err("surface trace needs 2 to 32 (angle,z) points".into());
+        }
+        let mut v = Value::default();
+        for w in words {
+            let pair = w
+                .strip_prefix('(')
+                .and_then(|s| s.strip_suffix(')'))
+                .ok_or("expected (angle,z), e.g. (-45deg,8mm)")?;
+            let coords = split(pair, ',')?;
+            let [a, z] = coords.as_slice() else {
+                return Err("expected (angle,z)".into());
+            };
+            v.turns.push(rotation_angle(a, vars)?);
+            v.dims.push(length(z)?);
+        }
+        return Ok(v);
+    }
+    if field.name == "wall" && matches!(field.kinds, [Id, Angle, Dim]) {
+        let [host, angle, z] = words else {
+            return Err("wall expects a host, angle and local height".into());
+        };
+        return Ok(Value {
+            ids: vec![id(host)?],
+            turns: vec![rotation_angle(angle, vars)?],
+            dims: vec![length(z)?],
+            ..Default::default()
+        });
+    }
     if field.name != "rotate" {
         return decode(field, words, length);
     }
@@ -167,7 +197,7 @@ pub(super) fn decode(
         for &word in words {
             let word = if let Some((path, width)) = word.split_once(':') {
                 if !matches!(f.kinds, [Members]) {
-                    return Err("cast cutters do not take blend widths".into());
+                    return Err("only cast members take blend widths".into());
                 }
                 v.member_blends.insert(path.into(), length(width)?);
                 path
@@ -267,7 +297,7 @@ pub(super) fn decode(
             }
             Id => v.ids.push(id(s)?),
             Dim | Named(_) | Optional(_, _, KindUnit::Length) => v.dims.push(length(s)?),
-            Points | Extrusion | Space => unreachable!(),
+            Points | Extrusion | Space | Trace => unreachable!(),
             Pin | EdgeName => {
                 let names = s.split('.').map(id).collect::<Result<Vec<_>>>()?;
                 if names.len() > 2 {

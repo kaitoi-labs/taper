@@ -1,4 +1,5 @@
 //! Indexed approximation in part-local millimetres. CAD never reads this module.
+pub(crate) mod collision;
 pub(crate) mod finish;
 pub(crate) mod paint;
 pub(crate) mod quad;
@@ -19,7 +20,7 @@ pub(crate) const QUAD_COSINE: f64 = 0.999;
 
 pub(crate) const MAX_TRIANGLES: usize = 1_000_000;
 
-#[derive(Default, Clone)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct Mesh {
     pub vertices: Vec<Point>,
     pub faces: Vec<[u32; 3]>,
@@ -250,6 +251,7 @@ pub(crate) fn sampled(s: &Solid, quality: Resolution, mode: Sampling) -> Result<
     };
     match s {
         Solid::Cast(body) => b.mesh = body.surface(),
+        Solid::Grooved(body) => b.mesh = body.mesh.clone(),
         Solid::Composite(c) => b.mesh = c.mesh(quality, mode)?,
         Solid::Shell(s) => b.mesh = s.mesh(n, mode)?,
         Solid::Revolve(r) => b.mesh = r.sample(quality, mode)?,

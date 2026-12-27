@@ -1,0 +1,15 @@
+design TwinCup
+param radius = 10mm
+param offset = 8mm
+param wall = 3mm
+param pitch = 0.4mm
+part left = cylinder(radius*2,20mm) |> at(-offset,0mm,0mm) |> color(#147879)
+part right = cylinder(radius*2,20mm) |> at(offset,0mm,0mm)
+part mouth = box(44mm,24mm,8mm) |> at(0mm,0mm,15mm)
+cast tray {
+  members left right
+  shell wall
+  cutters mouth
+  pitch pitch
+}
+finish glaze = surface(15,28,49) on *

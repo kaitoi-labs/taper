@@ -78,7 +78,19 @@ fn circle(b: &Boundary, center: XY, z: f64, inside: bool) -> Option<f64> {
         let d = |i: usize| center[i] - center[i].clamp(x[i].min(y[i]), x[i].max(y[i]));
         if inside {
             if d(0).hypot(d(1)) < r - EPS {
-                return None;
+                // A diagonal side can have a bounding box inside the bore
+                // while the actual segment stays clear. Only refine a
+                // straight vertical wall. Leave uncertain edges rejected.
+                let xy = |p: Point| [p[0], p[1]];
+                if a.angle != 0.
+                    || h.angle != 0.
+                    || f.bend.is_some()
+                    || xy(a.a) != xy(h.b)
+                    || xy(a.b) != xy(h.a)
+                    || crate::outline::segment_distance(center, xy(x), xy(y)) < r - EPS
+                {
+                    return None;
+                }
             }
         } else if [x, y, [x[0], y[1], 0.], [y[0], x[1], 0.]]
             .into_iter()
@@ -133,7 +145,7 @@ pub fn seats(scene: &Scene) -> Result<Vec<(String, String, f64, f64)>> {
                 levels.push(*height / 2.);
                 1
             }
-            Solid::Revolve(t) if t.plain_section().is_ok() => {
+            Solid::Revolve(t) if t.untrimmed() => {
                 // In a counterclockwise profile the bore runs downwards.
                 for edge in &t.bands {
                     if edge.a[0] > 0. && edge.a[0] == edge.b[0] && edge.a[1] > edge.b[1] {

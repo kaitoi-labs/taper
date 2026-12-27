@@ -1,0 +1,19 @@
+design Trunnion
+param drill = 7mm
+part hub = cylinder(24mm,26mm) |> color(#BF673C)
+part seat = cylinder(28mm,4mm) |> at(0mm,0mm,1.5mm)
+part limit = cylinder(24mm,38mm) |> at(0mm,0mm,-19mm)
+part bore = cylinder(drill,38mm) |> at(0mm,0mm,-19mm)
+group cross {
+  members limit bore
+  rotate 0deg 90deg 0deg
+  at 0mm 0mm 13mm
+}
+cast joint {
+  members hub seat
+  intersect limit
+  cutters bore
+  pitch 0.45mm
+  fillet 1.35mm
+}
+finish copper = surface(55,41,54) on *

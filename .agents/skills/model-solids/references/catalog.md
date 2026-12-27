@@ -7,7 +7,20 @@ Run `example SLUG` with the chosen CLI to print one complete script, for example
 | Goal | Example | First edit to try |
 | --- | --- | --- |
 | Holes and raised features on a common axis | `mount` | Change `bore` while the head recess stays fixed. |
+| Perforated disc or plate | `screen` | Set `pitch` to `3.6mm`. Check the rim and all 37 holes. A plain cylinder or box accepts up to 64 separate through-holes. |
+| Mounting ears on a cylindrical hub | `collar` | Change `diameter` to `38mm`. Keep the center bore fixed and let the ears and bolts follow. |
+| Tilted part above a base | `tilt` | Compare `tilt=30deg` and `tilt=32deg`. The foot keeps its thickness but fails the minimum gap at 32°. |
 | Lid, clasp or swing arm | `hinge` | Keep the pin fixed. Compare the free edge closed, midway and open. |
+| Two independent spline profiles | `lever` | Change `reach` to `15mm`. Keep the foot fixed and check the neck in section. |
+| Two independent shoulders | `pedestal` | Widen the top. Verify the lower profile and the slope on each side of the bridge. |
+| Upright lamp on a rotating arm | `lamp` | Change `reach` and `tilt`. Verify the shade and joint still share the same axis. |
+| An inward wall with a rolled rim | `vessel` | Change `wall`. Check the floor and measure the wall normal to the side. |
+| A narrow passage through a hollow body | `joined-cup` | Change `offset` from `8mm` to `9mm`. Measure both walls at the turn and check the opening in section. |
+| A fitted base on a cylinder | `button` | Set `diameter` to `26mm`, then try `clearance=0.2mm`. Inspect both sides and keep the key shape fixed. |
+| A fitted base on a changing oval | `rocker` | Widen the base to 27 mm. Try `bearing=-42.375deg` and check the gap under all four corners. |
+| A button on moving stock | `switch` | Change `bearing` and `neck`. Check the rim at the new angle. |
+| Recessed grooves and raised ribs | `treads` | Change `waist`. Section the grip. Check the rounded lips, recessed floors and raised ribs. |
+| Air vents in a curved cover | `grille` | Change `reach` and `bow`. Check the seat and the open path behind the slats. |
 | Color bands following a surface | `bands` | Use `stop` for bands. Reserve `wave` for patterned paint. It produces spokes on end faces. |
 | Curved profile and enamel | `arch` | Raise the crown. Keep the opening fixed and inspect the fade after rotating the group. |
 | Angled bracket with rounded shoulders | `gusset` | Reduce `blend` and check the short edges beside the two openings. |
@@ -16,6 +29,10 @@ Run `example SLUG` with the chosen CLI to print one complete script, for example
 | Repeated radial hardware | `camera`, `radial` | Place one detail off axis, then use `ring(z,12)` or `ring(y,7)`. Check the first and last placement. |
 | Moving furniture | `sideboard` | Set `travel` to 0 mm and check the pull, tray and front together. |
 | Cross-drilled round stock | `hub` | Check the two exit rims, the remaining wall and the distance to each end. |
+| A tilted hole crossing a rim | `incline` | Change the elevation and angle. Inspect the top opening and the material removed with `intersect`. |
+| A drilled barrel with curved ends | `bearing` | Intersect the stock and barrel before drilling. Resize `diameter` and `bore` separately. Check each rim after shifting the hole. |
+| A bevel on one curved opening | `lead-in` | Name the drill and choose `entry` or `exit` along its axis. Set `bevel` to zero to compare both rims. |
+| A round on one curved opening | `round-rim` | Roll a radius into the named drill exit. Change `blend` or `shift` and check both tangent contacts and the far edge. |
 | A real outlet on a vessel | `outlet` | Change `z` and `tilt` together on the boss and drill. Inspect the throat in section. |
 | Two channels open on one plane | `flutes` | Inspect the four corners on the exposed plane and the connected floor below. |
 | A gallery meets stepped ports | `service` | Shift all three ports by 6 mm. Inspect the thin lip and every connection to the feed. |
@@ -29,6 +46,7 @@ Run `example SLUG` with the chosen CLI to print one complete script, for example
 | Loft and hollow rail | `profiles` | Change `reach` and inspect the tip. |
 | Outlet crossing a ridge | `junction` | Three overlapping drills share an opening. Reduce the pitch by 1 mm and verify the shoulder stays put. |
 | Cast shoulder with a through bore | `blend` | Adjust the shoulder setback on one clear band. Compare the highlight to a sharp join at the same chord. |
+| Intersect curved stock and cross-drill | `trunnion` | Widen the bore. Check both openings, the collar and the STEP boundary. |
 | A drill opens one side of a cast lip | `breakout` | Try a 2 mm lift for a closed rim, then 5 mm for an open one. Check the bore from both sides. |
 | A shell with integral grips | `yoke` | [Draw one outline, then split the casing](shapes.md#split-a-loft). Inspect the underside. |
 | A bounded side opening in a loft | `grip` | [Change the outline and the floor independently](shapes.md#cut-a-loft-side). |

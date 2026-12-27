@@ -1,0 +1,1 @@
+Make a copper pivot by adding a collar to an upright cylinder, trimming both to a transverse cylinder and cutting a hole along that second axis. Increase the bore from 7 to 10 mm. Inspect both openings and the collar.

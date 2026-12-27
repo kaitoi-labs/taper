@@ -52,13 +52,16 @@ fn split([p, a, b, q]: Cubic, t: f64) -> [Cubic; 2] {
 /// The two inner controls carry total weight 3t(1-t) <= 3/4.
 /// Distance to a finite chord is convex, including past either end.
 fn fits([p, a, b, q]: Cubic, error: f64) -> bool {
+    [a, b]
+        .iter()
+        .all(|&v| 0.75 * segment_distance(v, p, q) <= error)
+}
+
+pub(crate) fn segment_distance([x, y]: [f64; 2], p: [f64; 2], q: [f64; 2]) -> f64 {
     let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
-    let near = |[x, y]: [f64; 2]| {
-        let (x, y) = (x - p[0], y - p[1]);
-        let t = ((x * dx + y * dy) / (dx * dx + dy * dy).max(f64::MIN_POSITIVE)).clamp(0., 1.);
-        0.75 * (x - t * dx).hypot(y - t * dy) <= error
-    };
-    near(a) && near(b)
+    let (x, y) = (x - p[0], y - p[1]);
+    let t = ((x * dx + y * dy) / (dx * dx + dy * dy).max(f64::MIN_POSITIVE)).clamp(0., 1.);
+    (x - t * dx).hypot(y - t * dy)
 }
 
 /// Try short, evenly spaced runs before bisecting. This avoids rounding

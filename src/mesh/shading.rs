@@ -13,6 +13,7 @@ pub(crate) fn display(p: &Instance) -> Finish {
     p.finish.unwrap_or_else(|| {
         let curved = match p.solid.as_ref() {
             Solid::Cast(_)
+            | Solid::Grooved(_)
             | Solid::Cylinder { .. }
             | Solid::Revolve(_)
             | Solid::Tube(_)
@@ -20,6 +21,7 @@ pub(crate) fn display(p: &Instance) -> Finish {
             | Solid::Sheet(_)
             | Solid::Panel(_)
             | Solid::Dish(_) => true,
+            Solid::Composite(c) => c.is_barrel(),
             Solid::Shell(s) => s.plan.depth.is_none(),
             Solid::Route(r) => r.corners.is_empty() || r.rolled || r.is_fair(),
             _ => false,
@@ -85,13 +87,20 @@ pub(crate) fn smooth(m: &Mesh, degrees: u8, planes: bool, solid: &Solid, adaptiv
     // A steep curved shoulder may be nearly parallel to the plane
     // closing it. The end plane still needs its own lighting normal.
     let end_planes = matches!(solid, Solid::Route(r) if r.is_fair() && (r.crown.is_some() || r.rim().is_some() || matches!(r.source(), crate::sweep::route::Source::Sections(_))));
-    let panel = matches!(solid, Solid::Panel(_));
+    // A barrel has vertical generators only on its curved ends. Split
+    // the complete trim, even where the two walls meet at a shallow angle.
+    let split_vertical =
+        matches!(solid, Solid::Panel(_)) || matches!(solid, Solid::Composite(c) if c.is_barrel());
     let cap = |n: Point| {
-        if panel {
+        if split_vertical {
             n[2].abs() > 1e-10
         } else {
             n[2].abs() > 1. - 1e-12
         }
+    };
+    let chamfer = match solid {
+        Solid::Composite(c) => c.chamfer_edge(),
+        _ => None,
     };
     let mut open = HashMap::new();
     let mut parent: Vec<_> = (0..m.faces.len() * 3).collect();
@@ -107,7 +116,10 @@ pub(crate) fn smooth(m: &Mesh, degrees: u8, planes: bool, solid: &Solid, adaptiv
                 let other = normals[j / 3];
                 if degrees > 0
                     && dot(n, other) >= limit
-                    && (!(end_planes || panel) || cap(n) == cap(other))
+                    && (!(end_planes || split_vertical) || cap(n) == cap(other))
+                    && !chamfer
+                        .as_ref()
+                        .is_some_and(|edge| edge(m.vertices[a as usize], m.vertices[b as usize]))
                 {
                     for (x, y) in [(i, next(j)), (next(i), j)] {
                         let r = root(&mut parent, x);
@@ -188,6 +200,9 @@ pub(crate) fn smooth(m: &Mesh, degrees: u8, planes: bool, solid: &Solid, adaptiv
                 }
             }
         }
+    }
+    if let (Solid::Composite(c), true) = (solid, degrees > 0) {
+        c.shade_fillet(&out.mesh.vertices, &mut out.normals);
     }
     if let (Solid::Dish(d), true) = (solid, degrees > 0) {
         for (&v, n) in out.mesh.vertices.iter().zip(&mut out.normals) {

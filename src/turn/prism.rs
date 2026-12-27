@@ -6,6 +6,7 @@ mod cap;
 pub(crate) use cap::refine_fan;
 mod panel;
 pub(crate) use arrange::{fit_roll, roll};
+pub(crate) use panel::imprint;
 pub use panel::{Dish, Form, Panel};
 pub(crate) fn planar_end(
     m: &mut crate::mesh::Mesh,
@@ -22,7 +23,11 @@ pub mod compose;
 mod regions;
 mod rim;
 pub(crate) mod round;
-use super::{cross, edges, radial::key, sub, unit, Band, Length, Result};
+use super::{
+    cross, edges,
+    radial::{key, KEY_SCALE},
+    sub, unit, Band, Length, Result,
+};
 use crate::design::Point;
 use round::Round;
 use std::{
@@ -32,6 +37,8 @@ use std::{
 
 pub(crate) const CORNERS: [&str; 4] = ["backRight", "backLeft", "frontLeft", "frontRight"];
 pub const MAX_TOOLS: usize = 16;
+/// A single layer of mutually separate through-holes has no tool crossings.
+pub const MAX_BORES: usize = 64;
 pub const MAX_CORNERS: usize = 128;
 // One base outline. Keep the lower per-tool and aggregate limits for cutters.
 pub(crate) const MAX_STOCK: usize = 256;
@@ -46,6 +53,12 @@ type Ring = Vec<Edge>;
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Footprint {
     Polygon(Vec<[Length; 2]>),
+    /// A radial tab with circular roots tangent to a turned outside wall.
+    Web {
+        end: [Length; 2],
+        width: Length,
+        radius: Length,
+    },
     Disk {
         center: [Length; 2],
         diameter: Length,
@@ -63,6 +76,7 @@ pub(crate) fn tool_radius(tools: &BTreeMap<String, Prism>) -> f64 {
         .map(|p| match p.outline {
             Footprint::Disk { diameter, .. } => diameter.mm() / 2.,
             Footprint::Polygon(_) => 0.,
+            Footprint::Web { radius, .. } => radius.mm(),
         })
         .fold(0., f64::max)
 }
@@ -270,6 +284,11 @@ impl Boundary {
         stock: Option<&Blank>,
         tools: &BTreeMap<String, Prism>,
     ) -> Result<Self> {
+        if tools.len() > MAX_BORES {
+            return Err(format!(
+                "at most {MAX_BORES} through-holes per part or {MAX_TOOLS} general prisms"
+            ));
+        }
         let rounding = match stock {
             Some(Blank::Rounded { size, radius }) => Some(Round::new(*size, *radius, tools)?),
             _ => None,

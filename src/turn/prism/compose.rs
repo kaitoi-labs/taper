@@ -354,6 +354,7 @@ fn guard(a: &Leaf, b: &Leaf) -> Result<()> {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Composite {
+    pub(crate) clip: Option<Box<drill::clip::Clip>>,
     pub(crate) exit: Option<drill::exit::Exit>,
     pub(crate) bores: Vec<drill::Bore>,
     pub(crate) patches: Vec<(Frame, Boundary)>,
@@ -375,6 +376,17 @@ impl Composite {
         }
         let mut out = vec![];
         visit(&self.plan, &mut out);
+        for b in &self.bores {
+            if let Some(rim) = b.finish {
+                out.push(format!(
+                    "{} {} {} {}mm",
+                    if rim.round { "Fillet" } else { "Chamfer" },
+                    b.name,
+                    ["entry", "exit"][rim.side],
+                    rim.size
+                ));
+            }
+        }
         out
     }
     pub(crate) fn resolve(steps: &Steps) -> Result<Self> {
@@ -383,6 +395,7 @@ impl Composite {
         g.compile(steps, IDENTITY, &mut budget)?;
         let mut model = Self {
             patches: vec![],
+            clip: None,
             exit: None,
             bores: vec![],
             volume: 0.,
@@ -408,12 +421,19 @@ impl Composite {
             && steps
                 .iter()
                 .all(|(_, s)| matches!(s.profile, Profile::Cylinder { .. }))
-            && steps[1..].iter().all(|(op, _)| *op == Boolean::Subtract)
-            && g.leaves[1..]
-                .iter()
-                .any(|l| magnitude(cross3(g.leaves[0].frame.axes[2], l.frame.axes[2])) > 1e-10)
+            && steps[2..].iter().all(|(op, _)| *op == Boolean::Subtract)
         {
-            return drill::round_stock(model, &g.leaves);
+            let crosses =
+                |l: &Leaf| magnitude(cross3(g.leaves[0].frame.axes[2], l.frame.axes[2])) > 1e-10;
+            match steps[1].0 {
+                Boolean::Intersect if crosses(&g.leaves[1]) => {
+                    return drill::barrel(model, &g.leaves)
+                }
+                Boolean::Subtract if g.leaves[1..].iter().any(crosses) => {
+                    return drill::round_stock(model, &g.leaves)
+                }
+                _ => {}
+            }
         }
         for l in g.leaves.iter().filter(|s| s.radius > 0.) {
             for other in &g.leaves {
@@ -594,6 +614,11 @@ impl Composite {
                 .iter()
                 .flat_map(|(f, b)| b.faces.iter().map(|s| (*f, s))),
         )
+    }
+    pub(crate) fn is_barrel(&self) -> bool {
+        self.bores
+            .first()
+            .is_some_and(|b| b.role == drill::WallRole::EndWall)
     }
     // A spatial shell needs at least two distinct supporting patches.
     // A single patch stores an entire layered body in the design frame.

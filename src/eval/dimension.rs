@@ -3,37 +3,9 @@
 use super::*;
 const EPS: f64 = 1e-7; // millimetres, below the nanometre expression grid
 
-fn span(p: &Instance) -> Result<[f64; 2]> {
-    if p.frame.axes[2] != [0., 0., 1.] {
-        return Err(format!("{} must be upright", p.path));
-    }
-    let z = p.at[2] + p.frame.origin[2];
-    let (lo, hi) = match &*p.solid {
-        Solid::Cylinder { height, .. } | Solid::Plate { height, .. } => (0., *height),
-        Solid::Sweep(s) => (0., s.height.mm()),
-        Solid::Composite(s) => (s.height[0], s.height[1]),
-        Solid::Extrude(s) => s.boundary.z_range(),
-        Solid::Revolve(s) => {
-            if let Some(b) = &s.boundary {
-                b.z_range()
-            } else if s.untrimmed() {
-                // Straight bands and quarter rounds are monotone in Z.
-                // The profile starts at zero, even on a hollow turn.
-                (
-                    0.,
-                    s.bands
-                        .iter()
-                        .map(|b| b.a[1].max(b.b[1]))
-                        .fold(0., f64::max),
-                )
-            } else {
-                return Err(format!("unsupported height on {}", p.path));
-            }
-        }
-        _ => return Err(format!("unsupported height on {}", p.path)),
-    };
-    Ok([z + lo, z + hi])
-}
+mod extent;
+use extent::span;
+
 pub(super) fn diameter(p: &Instance, z: f64, inside: bool) -> Result<f64> {
     let bad = || {
         format!(
@@ -44,7 +16,9 @@ pub(super) fn diameter(p: &Instance, z: f64, inside: bool) -> Result<f64> {
     let radii = match &*p.solid {
         Solid::Cylinder { height, radius } if z > 0. && z < *height => [0., *radius],
         Solid::Revolve(s) => {
-            s.plain_section()?;
+            if !s.untrimmed() {
+                return Err(format!("{} needs an unmodified turn at {z} mm", p.path));
+            }
             let mut r = [0.; 2];
             let mut n = 0;
             for edge in &s.bands {
@@ -53,6 +27,11 @@ pub(super) fn diameter(p: &Instance, z: f64, inside: bool) -> Result<f64> {
                     return Err(bad());
                 }
                 if (a < z) != (b < z) {
+                    // A rounded end is harmless away from this section, but
+                    // linear interpolation across a round is never valid.
+                    if edge.center.is_some() {
+                        return Err(bad());
+                    }
                     *r.get_mut(n).ok_or_else(bad)? = x + (y - x) * (z - a) / (b - a);
                     n += 1;
                 }
@@ -181,6 +160,10 @@ fn measure(
             b - a
         }
         Measure::Gap(a, b) => span(&parts[index(b)?])?[0] - span(&parts[index(a)?])?[1],
+        Measure::HeightAlong(p, axis) => extent::height(&parts[index(p)?], &parts[index(axis)?])?,
+        Measure::GapAlong(a, b, axis) => {
+            extent::gap(&parts[index(a)?], &parts[index(b)?], &parts[index(axis)?])?
+        }
         Measure::Clearance(a, b, z) => seat::gap(&parts[index(a)?], &parts[index(b)?], z.mm())
             .ok_or_else(|| {
                 format!(

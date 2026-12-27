@@ -4,8 +4,10 @@ use crate::Result;
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Length(i64);
 impl Length {
+    pub(crate) const MAX: Self = Self(10_000_000_000);
+
     pub fn nanometres(n: i64) -> Result<Self> {
-        if n.unsigned_abs() > 10_000_000_000 {
+        if n.unsigned_abs() > Self::MAX.nm() as u64 {
             return Err("length outside ±10 m".into());
         }
         Ok(Self(n))
@@ -130,6 +132,12 @@ pub enum Boolean {
     Subtract,
     Intersect,
 }
+/// End of a through hole in the cutting cylinder's local direction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BoreEnd {
+    Entry,
+    Exit,
+}
 pub const MAX_NODES: usize = 64;
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Operand {
@@ -179,7 +187,34 @@ pub enum RailCut {
     },
 }
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum RibEdge {
+    Width(Length),
+    Opposite(Vec<(i32, Length)>),
+}
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Rib {
+    pub host: String,
+    pub rise: Length,
+    pub edge: RibEdge,
+    /// Millidegrees around the section, then host-local Z.
+    pub trace: Vec<(i32, Length)>,
+    pub embed: Length,
+    pub repeat: Option<(u8, Length)>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Groove {
+    pub host: String,
+    pub round: Option<Length>,
+    pub depth: Length,
+    /// Local angle in millidegrees and Z. A loop, or a lower edge with width.
+    pub trace: Vec<(i32, Length)>,
+    pub width: Option<Length>,
+    pub repeat: Option<(u8, Length)>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Profile {
+    Groove(Box<Groove>),
+    Rib(Box<Rib>),
     Panel {
         stock: crate::turn::Blank,
         prisms: std::collections::BTreeMap<String, crate::turn::Prism>,
@@ -191,6 +226,20 @@ pub enum Profile {
         form: crate::turn::Form,
     },
     Compose(Vec<(Boolean, Operand)>),
+    /// Select a rim by its cutter, independently of the generated topology.
+    Chamfered {
+        steps: Vec<(Boolean, Operand)>,
+        cutter: String,
+        end: BoreEnd,
+        width: Length,
+    },
+    /// A constant-radius round at one end of a named through drill.
+    Filleted {
+        steps: Vec<(Boolean, Operand)>,
+        cutter: String,
+        end: BoreEnd,
+        radius: Length,
+    },
     Shell(crate::turn::wall::Plan),
     Revolve(crate::turn::Revolve),
     Extrude {
@@ -214,6 +263,12 @@ pub enum Profile {
         net: bool,
         levels: Vec<(Length, Vec<[Length; 2]>)>,
     },
+    /// Two independently clamped walls with a tangent span between them.
+    SplineBlend {
+        net: bool,
+        lower: Vec<(Length, Vec<[Length; 2]>)>,
+        upper: Vec<(Length, Vec<[Length; 2]>)>,
+    },
     Sections {
         slice: Option<[Length; 2]>,
         cut: Option<RailCut>,
@@ -222,6 +277,7 @@ pub enum Profile {
         fair: bool,
     },
     Loft {
+        bridge: Option<[Length; 2]>,
         rim: Option<Length>,
         crown: Option<[u8; 2]>,
         fair: bool,
@@ -288,7 +344,17 @@ pub struct Fit {
     pub tolerance: Length,
 }
 #[derive(Debug, Clone, PartialEq)]
+pub enum Anchor {
+    Wall(String, i32, Length),
+    /// Wall placement with a matching underside on one member and clearance (radial on cylinders).
+    Seat(String, i32, Length, String, Length),
+    Patch(String, u8, u8),
+    /// Seat clearance on a sheet or loft follows the mounting frame's Z axis.
+    PatchSeat(String, u8, u8, String, Length),
+}
+#[derive(Debug, Clone, PartialEq)]
 pub struct Group {
+    pub anchor: Option<Box<Anchor>>,
     /// Fixed point of the local mirror and rotation, before translation.
     pub pivot: [Length; 3],
     pub members: Vec<String>,
@@ -338,7 +404,8 @@ pub struct Instances {
 }
 pub const MAX_INSTANCES: usize = 2048;
 
-/// A measurement of evaluated geometry. Sections use local Z, gaps use world Z.
+/// Sections use local Z. Heights and gaps use world Z unless the last
+/// operand names the part whose positive local Z sets the direction.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Measure {
     X(String),
@@ -349,6 +416,8 @@ pub enum Measure {
     Clearance(String, String, Length),
     Diameter(String, Length),
     Bore(String, Length),
+    HeightAlong(String, String),
+    GapAlong(String, String, String),
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Relation {
@@ -365,6 +434,13 @@ pub struct Dimension {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Casting {
     pub members: Vec<String>,
+    pub intersect: Vec<String>,
+    pub edge_on: Vec<String>,
+    /// Nominal distance-field treatments at operand junctions.
+    pub fillet: Length,
+    pub bevel: Length,
+    /// Inward wall thickness, before cutting exterior openings.
+    pub shell: Length,
     pub cutters: Vec<String>,
     pub pitch: Length,
     pub blend: Length,

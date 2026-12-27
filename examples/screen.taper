@@ -1,0 +1,21 @@
+// A change to pitch moves every row. The center and rim stay fixed.
+design Screen
+param pitch = 3mm
+param bore = 1.9mm
+param thickness = 2.2mm
+length p = pitch
+length q = pitch*2
+length r = pitch*3
+
+layout field = {
+  a3:(-p,-r), a4:(0mm,-r), a5:(p,-r),
+  b2:(-q,-q), b3:(-p,-q), b4:(0mm,-q), b5:(p,-q), b6:(q,-q),
+  c1:(-r,-p), c2:(-q,-p), c3:(-p,-p), c4:(0mm,-p), c5:(p,-p), c6:(q,-p), c7:(r,-p),
+  d1:(-r,0mm), d2:(-q,0mm), d3:(-p,0mm), d4:(0mm,0mm), d5:(p,0mm), d6:(q,0mm), d7:(r,0mm),
+  e1:(-r,p), e2:(-q,p), e3:(-p,p), e4:(0mm,p), e5:(p,p), e6:(q,p), e7:(r,p),
+  f2:(-q,q), f3:(-p,q), f4:(0mm,q), f5:(p,q), f6:(q,q),
+  g3:(-p,r), g4:(0mm,r), g5:(p,r)
+}
+part disc = cylinder(27mm,thickness)
+  |> holes = cutCylinder(-1mm,thickness+1mm,@field,bore)
+  |> color(#4D8988)

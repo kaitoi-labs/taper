@@ -28,6 +28,7 @@ mod lettering;
 mod profiles;
 #[derive(Default)]
 struct Vars {
+    functions: BTreeMap<String, math::Function>,
     layouts: BTreeMap<String, assembly::Layout>,
     angles: BTreeMap<String, i32>,
     lengths: BTreeMap<String, Length>,
@@ -49,6 +50,7 @@ enum Kind {
     Optional(&'static str, &'static str, KindUnit),
     Points,
     Space,
+    Trace,
     Extrusion,
     Count,
     Id,
@@ -74,6 +76,7 @@ impl Kind {
             Named(n) | NamedAngle(n) | Optional(n, ..) => n,
             Points => "(length,length)...",
             Space => "(x,y,z),...",
+            Trace => "(angle,z),...",
             Extrusion => "low high (x,y)...",
             Id => "name",
             Pin => "part|instances.member",
@@ -129,12 +132,13 @@ pub fn spec() -> String {
     let mut out =
         String::from("design <name>\nlength|param <name> = <length expression>\nlengths in mm or um, parentheses, + - and integer * /\n");
     out.push_str(&language_guide());
+    out.push_str(math::GUIDE);
     out.push_str(profiles::GUIDE);
     out.push_str(finish::GUIDE);
     out.push_str(lettering::GUIDE);
     out.push_str(&dimension::guide());
     out.push_str(assembly::SYNTAX);
-    out.push_str(assembly::LAYOUT_GUIDE);
+    out.push_str(&assembly::layout_guide());
     out.push_str(&composition::guide());
     out.push_str(assembly::OVERRIDE);
     out.push('\n');
@@ -147,6 +151,10 @@ pub fn spec() -> String {
                 .filter_map(Kind::label)
                 .collect::<Vec<_>>()
                 .join(",");
+            if f.name == WEB.name {
+                out.push_str(&format!("|> key = {}({args}) {}\n", f.name, f.help));
+                continue;
+            }
             out.push_str(&format!("|> key = {}({args}) to {} a vertical cylinder from low to high at (x,y). Use the full diameter. Combine with polygon tools.\n",f.name,f.help));
             continue;
         }
@@ -161,7 +169,7 @@ pub fn spec() -> String {
         if let Some((name, fields)) = op.constructor {
             if fields
                 .iter()
-                .any(|key| matches!(op.field(key).unwrap().kinds, [Space] | [Count]))
+                .any(|key| matches!(op.field(key).unwrap().kinds, [Space] | [Trace] | [Count]))
             {
                 let params = fields
                     .iter()
@@ -169,6 +177,7 @@ pub fn spec() -> String {
                     .collect::<Vec<_>>()
                     .join(",");
                 let description = match name {
+                    "rib" | "groove" => op.field("trace").unwrap().help,
                     "sheet" => op.field("rows").unwrap().help,
                     "route" | "loft" => op.field(fields[0]).unwrap().help,
                     _ => "sweeps a circular section perpendicular to the path",
@@ -220,6 +229,7 @@ struct Value {
     ids: Vec<String>,
     member_blends: BTreeMap<String, Length>,
     angles: Vec<i16>,
+    turns: Vec<i32>,
     rotation: [i32; 3],
     counts: [u8; 5],
     windows: Vec<[u8; 5]>,
@@ -246,7 +256,7 @@ fn insert(args: &mut Args, key: &str, value: Value) -> Result<usize> {
         return Ok(0);
     }
     if let Some(old) = args.get_mut(key) {
-        if key == FILLET.name {
+        if key == FILLET.name && !value.ids.is_empty() {
             old.ids.extend(value.ids);
         } else if key != CUT.name {
             return Err(format!("duplicate field {key}"));
@@ -331,6 +341,9 @@ impl Spec {
     // Accumulate once, after all parameter expressions have been bound. The
     // geometry kernel sees exactly the same absolute path in either spelling.
     fn bind(&self, mut args: Args) -> Result<Operation> {
+        if self.name == "rib" && args.contains_key("width") == args.contains_key("opposite") {
+            return Err("rib needs either width(length) or opposite((angle,z),...)".into());
+        }
         let fit = args.get("fair").is_some_and(|v| v.fit);
         if fit && args.contains_key("guides") {
             return Err(
@@ -395,6 +408,9 @@ impl Spec {
             if !matches!(spline, "yes" | "no" | "net" | "fit") {
                 return Err("expected spline(yes), spline(net), spline(fit) or spline(no)".into());
             }
+            if args.contains_key("blendTo") && (spline == "no" || args["levels"].rings.is_empty()) {
+                return Err("blendTo needs two sets of (z,@profile) levels and spline(net), spline(yes) or spline(fit)".into());
+            }
             if spline != "no"
                 && ([
                     "slice", "cage", "band", "recess", "pocket", "inlay", "pierce",
@@ -422,8 +438,12 @@ impl Spec {
                 }
             }
             if spline == "fit" {
-                for row in &mut args.get_mut("levels").unwrap().rings {
-                    crate::sweep::sheet::guides::contour(row)?;
+                for key in ["levels", "blendTo"] {
+                    if let Some(v) = args.get_mut(key) {
+                        for row in &mut v.rings {
+                            crate::sweep::sheet::guides::contour(row)?;
+                        }
+                    }
                 }
             }
             let tools = ["pocket", "inlay", "pierce"]
@@ -446,9 +466,16 @@ impl Spec {
             && (args.contains_key("outline")
                 || args.contains_key("centers")
                 || args.contains_key("rim")
+                || args.contains_key("bridge")
                 || args.contains_key("crown"))
         {
-            return Err("loft profiles already specify their positions and shapes. Use numeric levels for outline, crown, rim or centers".into());
+            return Err("loft profiles already specify their positions and shapes. Use numeric levels for outline, crown, rim, bridge or centers".into());
+        }
+        if args.contains_key("seat") && !args.contains_key("wall") && !args.contains_key("patch") {
+            return Err("seat requires a wall or patch".into());
+        }
+        if args.contains_key("wall") && args.contains_key("patch") {
+            return Err("choose one attachment, wall or patch".into());
         }
         if let Some(v) = args.get_mut("knots") {
             v.dims = crate::sweep::rail::interpolate(v.dims.as_chunks::<3>().0)?;
@@ -460,7 +487,7 @@ impl Spec {
                 *h = Length::nanometres(z)?;
             }
         }
-        if let Some(v) = args.get_mut(FILLET.name) {
+        if let Some(v) = args.get_mut(FILLET.name).filter(|v| !v.ids.is_empty()) {
             // Expand sets after expressions bind, keeping component argument offsets stable.
             let mut edges = BTreeMap::new();
             for (path, &r) in v.ids.iter().zip(&v.dims) {
@@ -540,7 +567,8 @@ impl Spec {
         {
             return Err("route requires exactly one oval, rectangle or outline".into());
         }
-        if args.contains_key(FILLET.name)
+        if self.name == "plate"
+            && args.contains_key(FILLET.name)
             && [ROUND.name, HOLLOW.name, "bevel", "socket", "bore"]
                 .iter()
                 .any(|k| args.contains_key(*k))
@@ -643,7 +671,7 @@ fn field_args<'a>(f: &Field, text: &'a str) -> Result<Vec<&'a str>> {
     // coordinates always contain a comma, even in a space-separated block.
     if text.contains(',') {
         let args = split(text, ',')?;
-        if args.len() > 1 || !matches!(f.kinds, [Points] | [Extrusion] | [Space]) {
+        if args.len() > 1 || !matches!(f.kinds, [Points] | [Extrusion] | [Space] | [Trace]) {
             return Ok(args);
         }
     }
@@ -797,6 +825,11 @@ fn read(
                 "layout" => {
                     let layout = assembly::layout(body, &vars)?;
                     vars.layouts.insert(name, layout);
+                    continue;
+                }
+                "fn" => {
+                    let function = math::Function::compile(&name, body, &vars)?;
+                    vars.functions.insert(name, function);
                     continue;
                 }
                 "profile" => {

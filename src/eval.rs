@@ -29,6 +29,7 @@ pub struct Bore {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Solid {
     Cast(Box<crate::cast::Body>),
+    Grooved(Box<crate::sweep::route::groove::Body>),
     Composite(Box<crate::turn::Composite>),
     Shell(Box<crate::turn::wall::Resolved>),
     Revolve(crate::turn::Body),
@@ -56,6 +57,7 @@ impl Solid {
         let circle = |r: f64| std::f64::consts::PI * r * r;
         match self {
             Self::Cast(c) => c.volume,
+            Self::Grooved(b) => b.mesh.volume(),
             Self::Composite(c) => c.volume,
             Self::Revolve(b) => b.volume(),
             Self::Panel(b) => b.volume,
@@ -107,8 +109,20 @@ pub struct Collection {
     pub row: Option<String>,
     pub count: usize,
 }
+/// An explicit mounting relationship. The display pass can match faces
+/// without inferring contact from coincident bounds or part names.
+#[derive(Clone, Debug)]
+pub(crate) struct Seat {
+    pub host: String,
+    pub base: String,
+    pub group: usize,
+    pub size: Point,
+    pub gap: f64,
+}
+
 #[derive(Clone, Debug)]
 pub struct Scene {
+    pub(crate) seats: Vec<Seat>,
     pub(crate) collections: BTreeMap<String, Collection>,
     pub(crate) nodes: Vec<crate::frame::Node>,
     pub(crate) name: String,
@@ -149,6 +163,7 @@ impl Scene {
             nodes,
             rows: BTreeMap::new(),
             collections: BTreeMap::new(),
+            seats: vec![],
             fits: Vec::new(),
             materials: self.materials.clone(),
             drafted: self.drafted.clone(),
@@ -218,6 +233,27 @@ fn solid(part: &Part, rows: &BTreeMap<String, Layout>) -> Result<Solid> {
         Profile::Compose(steps) => Ok(Solid::Composite(Box::new(crate::turn::Composite::resolve(
             steps,
         )?))),
+        Profile::Chamfered {
+            steps,
+            cutter,
+            end,
+            width,
+        }
+        | Profile::Filleted {
+            steps,
+            cutter,
+            end,
+            radius: width,
+        } => {
+            let body = crate::turn::Composite::resolve(steps)?;
+            let round = matches!(part.profile, Profile::Filleted { .. });
+            Ok(Solid::Composite(Box::new(
+                body.finish_bore(cutter, *end, *width, round)?,
+            )))
+        }
+        Profile::Rib(_) | Profile::Groove(_) => {
+            Err("surface detail needs a standalone host".into())
+        }
         Profile::Shell(s) => Ok(Solid::Shell(Box::new(s.resolve()?))),
         Profile::Revolve(r) => Ok(Solid::Revolve(r.resolve()?)),
         Profile::Panel {
@@ -246,8 +282,11 @@ fn solid(part: &Part, rows: &BTreeMap<String, Layout>) -> Result<Solid> {
             *heights, outline, *radius, *chord,
         )?))),
         Profile::Spline { levels, net } => Ok(Solid::Route(Box::new(crate::sweep::route::spline(
-            levels, *net,
+            levels, *net, None,
         )?))),
+        Profile::SplineBlend { lower, upper, net } => Ok(Solid::Route(Box::new(
+            crate::sweep::route::spline(lower, *net, Some(upper))?,
+        ))),
         Profile::Sections {
             levels,
             fair,
@@ -262,6 +301,7 @@ fn solid(part: &Part, rows: &BTreeMap<String, Layout>) -> Result<Solid> {
             cut.as_ref(),
         )?))),
         Profile::Loft {
+            bridge,
             rim,
             crown,
             fair,
@@ -269,7 +309,7 @@ fn solid(part: &Part, rows: &BTreeMap<String, Layout>) -> Result<Solid> {
             centers,
             outline,
         } => Ok(Solid::Route(Box::new(crate::sweep::route::loft(
-            levels, centers, outline, *fair, *crown, *rim,
+            levels, centers, outline, *fair, *crown, *rim, *bridge,
         )?))),
         Profile::SheetSpan {
             span,
@@ -386,6 +426,7 @@ pub(crate) fn builds(part: &Part, rows: &BTreeMap<String, Layout>) -> bool {
 fn footprint(l: &Layout, shape: &Solid, x: f64) -> Result<()> {
     let w = match shape {
         Solid::Revolve(b) => b.extent() * 2.,
+        Solid::Grooved(_) => return Err("groove after row placement".into()),
         Solid::Cast(_) => return Err("cast after row placement".into()),
         Solid::Composite(c) => c.extent * 2.,
         Solid::Panel(b) => b.stock.extent() * 2.,
@@ -460,6 +501,7 @@ pub fn evaluate(d: &Design) -> Result<Scene> {
         name: d.name.clone(),
         rows: BTreeMap::new(),
         instances: vec![],
+        seats: vec![],
         fits: vec![],
         materials: vec![],
         drafted: vec![],
@@ -627,6 +669,9 @@ pub fn evaluate(d: &Design) -> Result<Scene> {
             }
         }
         if let Operation::Part(p) = &f.op {
+            if matches!(p.profile, Profile::Rib(_) | Profile::Groove(_)) {
+                continue;
+            }
             if let Profile::Plate {
                 bore: Some((row_name, _)),
                 ..
@@ -659,6 +704,66 @@ pub fn evaluate(d: &Design) -> Result<Scene> {
     }
     crate::frame::resolve(d, &mut scene)?;
     dimension::resolve(d, &mut scene)?;
+    // Derive strips from the resolved host. They share its frame and stack
+    // placement, but each copy samples a different part of the surface.
+    let mut strip_budget = 131_072;
+    let mut grooves = BTreeMap::new();
+    for f in &d.features {
+        if let Operation::Part(Part {
+            profile: Profile::Groove(cut),
+            ..
+        }) = &f.op
+        {
+            grooves
+                .entry(&cut.host)
+                .or_insert_with(Vec::new)
+                .push((f.name.clone(), (**cut).clone()));
+            continue;
+        }
+        let Operation::Part(Part {
+            profile: Profile::Rib(w),
+            color,
+            ..
+        }) = &f.op
+        else {
+            continue;
+        };
+        let host = scene
+            .instances
+            .iter()
+            .find(|p| p.path == w.host)
+            .ok_or_else(|| format!("line {} ({}): unknown rib host {}", f.line, f.name, w.host))?
+            .clone();
+        let count = w.repeat.map_or(1, |(n, _)| usize::from(n));
+        if scene.instances.len() + count > MAX_INSTANCES {
+            return Err("too many rib instances".into());
+        }
+        let strips = crate::sweep::route::rib::build(&host.solid, w, &mut strip_budget)
+            .map_err(|e| format!("line {} ({}): {e}", f.line, f.name))?;
+        for (i, strip) in strips.into_iter().enumerate() {
+            scene.instances.push(Instance {
+                path: if w.repeat.is_some() {
+                    format!("{}.i{i}", f.name)
+                } else {
+                    f.name.clone()
+                },
+                color: *color,
+                finish: palette.get(color).copied().or(default),
+                solid: Arc::new(Solid::Sheet(Box::new(strip))),
+                ..host.clone()
+            });
+        }
+    }
+    for (name, cuts) in grooves {
+        let host = scene
+            .instances
+            .iter_mut()
+            .find(|p| &p.path == name)
+            .ok_or_else(|| format!("unknown groove host {name}"))?;
+        let body = crate::sweep::route::groove::build(&host.solid, cuts, &mut strip_budget)
+            .map_err(|e| format!("grooves on {name}: {e}"))?;
+        host.solid = Arc::new(Solid::Grooved(Box::new(body)));
+    }
     for f in &d.features {
         if let Operation::Cast(plan) = &f.op {
             let (cast, consumed) = crate::cast::resolve(&scene, plan, &f.name)

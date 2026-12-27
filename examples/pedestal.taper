@@ -1,0 +1,7 @@
+// The foot and the upper collar have independent slopes.
+design Pedestal
+param top = 48mm
+param stem = 18mm
+part stand = loft((32mm,26mm,0mm),(stem-2mm,14mm,12mm),(stem,16mm,30mm),
+                  (top,34mm,56mm),(top+6mm,38mm,68mm))
+  |> fair(yes) |> bridge(30mm,56mm) |> color(#30736C)

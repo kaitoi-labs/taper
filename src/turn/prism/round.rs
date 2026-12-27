@@ -48,6 +48,7 @@ impl Round {
             };
             let ok = match &t.outline {
                 Footprint::Disk { center, diameter } => clear(*center, diameter.mm() / 2.),
+                Footprint::Web { .. } => false,
                 Footprint::Polygon(poly) => poly.iter().all(|p| clear(*p, 0.)),
             };
             if !ok {

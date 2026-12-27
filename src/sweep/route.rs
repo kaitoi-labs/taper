@@ -9,9 +9,11 @@ use crate::{
     mesh::{cross, dot, sub},
 };
 mod crown;
+pub(crate) mod groove;
 use crown::Crown;
 mod loft;
 pub(crate) mod pocket;
+pub(crate) mod rib;
 mod sections;
 mod separation;
 mod trim;
@@ -48,7 +50,8 @@ pub struct Plan {
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct Route {
-    spline: bool,
+    // None for ordinary sections. Uniform periodic splines need no stored widths.
+    spline: Option<Box<[u16]>>,
     pub(crate) rolled: bool,
     planar_caps: bool,
     pub(crate) pockets: Box<[pocket::Pocket]>,
@@ -211,7 +214,7 @@ impl Plan {
                 .map(|p| p[0].mm().abs())
                 .fold(0., f64::max);
         let mut r = Route {
-            spline: false,
+            spline: None,
             rolled: false,
             planar_caps: false,
             grid: None,

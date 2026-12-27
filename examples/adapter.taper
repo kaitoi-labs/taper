@@ -1,0 +1,20 @@
+// Eight socket controls, twelve paddle controls. Keep both seams on the lower left.
+design Adapter
+param foot = 13mm
+param reach = 8mm
+param width = 20mm
+profile socket(s) = [
+  (-s,-s/2),(-s/2,-s),(s/2,-s),(s,-s/2),
+  (s,s/2),(s/2,s),(-s/2,s),(-s,s/2)]
+profile paddle(x,w,h) = [
+  (x-w,-h/2),(x-scale(w,4,5),-h),(x,-h),(x+scale(w,4,5),-h),
+  (x+w,-h/2),(x+w,0mm),(x+w,h/2),(x+scale(w,4,5),h),
+  (x,h),(x-scale(w,4,5),h),(x-w,h/2),(x-w,0mm)]
+part handle = loft((0mm,@socket(foot)),(6mm,@socket(foot)),
+                   (11mm,@socket(8mm)),(16mm,@socket(7mm)))
+  |> blendTo((37mm,@paddle(reach,14mm,8mm)),
+             (47mm,@paddle(reach+3mm,width,9mm)),
+             (62mm,@paddle(reach+6mm,width+2mm,8mm)),
+             (66mm,@paddle(reach+6mm,width,6mm)),
+             (68mm,@paddle(reach+6mm,width-5mm,4mm)))
+  |> spline(net) |> color(#167D78)

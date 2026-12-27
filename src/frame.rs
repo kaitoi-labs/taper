@@ -5,6 +5,7 @@ use crate::{
     Result,
 };
 use std::collections::{BTreeMap, BTreeSet};
+mod anchor;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Frame {
     pub axes: [Point; 3],
@@ -144,6 +145,15 @@ pub(crate) fn resolve(d: &Design, s: &mut Scene) -> Result<()> {
                 lines.insert(m, f);
             }
         }
+        if let Operation::Part(part) = &f.op {
+            if matches!(
+                part.profile,
+                crate::design::Profile::Rib(_) | crate::design::Profile::Groove(_)
+            ) {
+                // Surface details inherit the host frame.
+                continue;
+            }
+        }
         if matches!(
             f.op,
             Operation::Group(_) | Operation::Part(_) | Operation::Instances(_)
@@ -164,6 +174,34 @@ pub(crate) fn resolve(d: &Design, s: &mut Scene) -> Result<()> {
         n.parent = parents
             .get(n.collection().unwrap_or(&n.name))
             .map(|k| nodes[k])
+    }
+    // Resolve in the host's parent space before traversing the graph.
+    // Cycle detection below also covers indirect attachment cycles.
+    for f in &d.features {
+        if let Operation::Group(g) = &f.op {
+            if let Some(a) = &g.anchor {
+                let (host, frame) = anchor::locate(a, d, s)
+                    .map_err(|e| format!("line {} ({}): {e}", f.line, f.name))?;
+                let id = nodes[&f.name];
+                if let Some((base, gap)) = a.member() {
+                    if !g.members.contains(base) || s.nodes[id].local != IDENTITY {
+                        return Err(format!("line {} ({}): seat needs a direct member and an untransformed attachment group", f.line, f.name));
+                    }
+                    anchor::seat(d, s, id, (a, frame), (base, gap))
+                        .map_err(|e| format!("line {} ({}): {e}", f.line, f.name))?;
+                }
+                let node = &mut s.nodes[id];
+                let parent = parents.get(host).map(|key| nodes[key]);
+                if node.parent.is_some() && node.parent != parent {
+                    return Err(format!(
+                        "{} inherits the parent of {host}. Group the host alone",
+                        f.name
+                    ));
+                }
+                node.parent = parent;
+                node.local = node.local.then(&frame);
+            }
+        }
     }
     let mut frames = vec![];
     for i in 0..s.nodes.len() {
