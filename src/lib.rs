@@ -7,6 +7,8 @@ pub mod fit;
 pub mod frame;
 pub mod language;
 mod material;
+#[cfg(feature = "mechanism")]
+pub mod mechanism;
 pub mod mesh;
 mod outline;
 pub mod output;
@@ -20,5 +22,6 @@ pub mod sweep;
 pub mod turn;
 
 pub type Result<T> = std::result::Result<T, String>;
-#[cfg(target_arch = "wasm32")]
+// Each guest exports just its own interface. Unused writers can be stripped.
+#[cfg(all(target_arch = "wasm32", not(feature = "mechanism")))]
 mod wasm;

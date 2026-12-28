@@ -1,0 +1,468 @@
+# Mechanisms
+
+An editable design can also describe how its parts move. Keep a single script for geometry, limits, named poses and optional physical properties. The [modeling guide](guide.md) covers the underlying solids and groups.
+
+| Goal | What to declare | What the result establishes |
+| --- | --- | --- |
+| [Open a lid or extend a slide](#inspect-a-mechanism) | Driver, limit, local axes, site and named poses | Rigid movement at sampled configurations and an editable posed script |
+| [Connect multiple links](#articulated-assemblies) | Nested groups with matching pose names | Parent and child transforms at the checked poses |
+| [Check a motion](#check-a-path-between-poses) | Physical bodies, collision proxies and a sweep | Separation along the specified path, with optional [minimum gap](#require-a-minimum-gap) or [first contact](#require-first-contact-at-closure) |
+| [Export to a simulator](#verify-motion-and-export) | Mass sources, colliders, friction and damping | An MJCF model in SI units, with visual meshes, joints, inertias and keyframes |
+
+**Scope.** The optional module describes a fixed-base assembly. A simulator supplies time, controls, external forces and free-body motion. A successful closing check alone cannot establish a stable grasp. To evaluate lifting or placing a loose object, give the object a free joint in a simulator and record the applied forces, relative slip and final pose. Hardware predictions need separate measurements.
+
+[Native and npm commands](#verify-motion-and-export) · [Rust and JSON companions](#companion-files) · [JavaScript](#mechanisms-in-javascript)
+
+## Inspect a mechanism
+
+Use a single top-level `mechanism` block to describe one fixed base and up to
+eight independently driven groups. Keep the geometry, travel parameter and stop in the script. An edit to
+`stroke` below moves the end pose and joint limit together. Local points follow their
+parts. The mass, friction and damping in this example are estimates.
+
+Use the `mechanism` command to check motion, contacts and physical declarations.
+The native CLI requires the opt-in Cargo feature `mechanism`. The development npm
+package includes a separate WebAssembly module loaded only for this command or
+the [JavaScript API](#mechanisms-in-javascript). Check `mechanism --help` on the
+installed CLI first. The 0.9.0 release predates this syntax.
+
+A geometry-only preview checks the block boundary and declaration names, then
+displays the design without evaluating physics. Only the declared checks run during
+inspection. An estimate remains an estimate. Simulate the exported model separately
+in a simulator such as MuJoCo.
+
+Save this script as `guide` with the usual script extension. Start with
+`mechanism INPUT` on a supporting CLI. For a quick edit, change `stroke` from
+30 to 40 mm. Inspect again and check that the `end` pose and joint range both
+increase by 10 mm. The current position stays at 5 mm.
+
+```text
+design LinearGuide
+param travel = 5mm
+param stroke = 30mm
+part base = box(80mm,24mm,4mm)
+part shoe = box(14mm,20mm,8mm) |> at(-15mm,0mm,4mm)
+group carriage {
+  members shoe
+  at travel 0mm 0mm
+}
+
+mechanism slide {
+  slide carriage by travel to stroke
+  axis base x
+  site top shoe (0mm, 0mm, 8mm) z
+  pose home 0
+  pose end 1
+  coverage all
+  base guide boxes base
+  density guide (base) 2700kg/m3 estimated("Aluminium assumption")
+  moving block boxes shoe
+  mass block (shoe) 0.006kg estimated("Design target")
+  friction 0.3 estimated("Example contact")
+  damping 0.2N*s/m estimated("Example guide")
+}
+```
+
+- Bind a group with `slide GROUP by DRIVER to STOP` or `hinge GROUP by DRIVER to STOP`.
+  Both bindings name existing parameters. For a hinge, use degree parameters, an axis
+  such as `axis hingePin -z` and one or more lines such as `bearing lid.barrel z`.
+- `site NAME PART (X,Y,Z) AXIS` defines a local point and normal. Use literal lengths in
+  mm or um for local dimensions. Write `pose NAME FRACTION` for each desired position.
+  A motion-only design can end the block after the site, bearings and poses.
+- Add physics as a set. Choose `coverage all` or `coverage selected`. List contact
+  parts after `boxes`, separated by spaces, or [choose their shapes](#choose-collision-shapes). Assign `mass` or `density` to a body and
+  a parenthesized list of contributors. Values need units except for friction.
+  Use `estimated("source")`, `calculated("source")` or `measured("source")`.
+- To check a fixed obstruction, write `obstacle fence` or `obstacle fence touch shoe`
+  for intended end contact. To exercise a synthetic stop at a local point, use
+  `test_stop shoe (0mm,0mm,4mm) x size (2mm,10mm,8mm)`.
+- For an optional grasp, specify local offsets and full dimensions, for example
+  `grasp opposing_x offset (0mm,0mm,-4mm) pads (2mm,3mm,4mm) approach 4mm probe (2mm,2mm,1mm)`.
+  Recheck the result after editing the part.
+
+### Override a center of mass or inertia tensor
+
+The inspector normally integrates each closed mesh as a uniform solid. If a
+part has an uneven mass distribution, keep its mass or density declaration and
+add either or both of these lines inside the example's mechanism block.
+
+```text
+center block (shoe) (1mm, 0mm, 4mm) estimated("Insert toward the right end")
+inertia block (shoe) (2.3e-7, 1.3e-7, 2.9e-7, -1e-8, 0, 0)kg*m2 estimated("Insert and shell about their shared center")
+```
+
+- `(shoe)` targets one contributing part, even if a mass line lists several.
+  The center uses the part's local origin and axes, just like a site. For the
+  box above, Z starts on the bottom face. Moving a part moves its mass with it.
+- Supply the symmetric tensor **about that part's center of mass**, in its
+  local axes. Use the six signed matrix entries `(xx, yy, zz, xy, xz, yz)`
+  in kg·m². The off-diagonal entries already include their signs. Do not add
+  the moment from the distance to the hinge. The inspector handles that once.
+  Solid bodies require positive principal moments, each strictly smaller
+  than the sum of the other two.
+- A center alone keeps the central tensor. A tensor alone keeps the center.
+  The inspector combines the parts anew at each pose. Mass, collision shapes,
+  visible surfaces and sites stay independent of these declarations.
+- For measurements of an entire rigid body, replace `(shoe)` with `in shoe`
+  on both lines. This uses the shoe's frame for the whole block. Choose a
+  single frame on that body and use either whole-body or per-part overrides.
+  Recheck literal measurements after resizing or redistributing parts.
+- Keep the source with each value. Use `estimated` for a fit to motion data.
+  Inspection lists the original inputs under `physics.input` and reports
+  centers in world mm and central tensors in world axes at each pose.
+
+In a version 1 companion, the same two lines become an optional `overrides`
+array beside `contributions` on the moving body. Use `{"body_in":"shoe"}`
+as the target for whole-body measurements.
+
+```json
+[
+  {"target":{"part":"shoe"}, "value":{"center_mm":[1,0,4]},
+   "origin":"estimated", "source":"Insert toward the right end"},
+  {"target":{"part":"shoe"}, "value":{"inertia_kg_m2":[2.3e-7,1.3e-7,2.9e-7,-1e-8,0,0]},
+   "origin":"estimated", "source":"Insert and shell about their shared center"}
+]
+```
+
+## Articulated assemblies
+
+Use a single inline block for a tree of hinges and slides. The containing
+group moves its descendants. Sibling groups can move independently.
+Each joint starts a new section. Here the inner slide extends along a rail
+that rotates with the outer turntable.
+
+```text
+design Turntable
+param angle = 30deg
+param sweep = 90deg
+param reach = 10mm
+param stroke = 24mm
+part foot = cylinder(44mm,6mm)
+part hub = cylinder(18mm,8mm) |> at(0mm,0mm,6.5mm)
+part rail = box(65mm,12mm,4mm) |> at(20mm,0mm,14.5mm)
+part tip = box(10mm,14mm,6mm) |> at(15mm,0mm,19mm)
+group extend {
+  members tip
+  at reach 0mm 0mm
+}
+group turn {
+  members hub rail extend
+  rotate 0deg 0deg angle
+}
+mechanism arm {
+  hinge turn by angle to sweep
+  axis foot z
+  bearing hub z
+  site railEnd rail (32.5mm,0mm,2mm) x
+  pose home 0
+  pose end 1
+  coverage all
+  base mount boxes foot
+  mass mount (foot) 0.10kg estimated("Stand")
+  moving boom boxes hub rail
+  mass boom (hub,rail) 0.05kg estimated("Hub and rail")
+  friction 0.35 estimated("Dry contact")
+  damping 0.02N*m*s/rad estimated("Bearing loss")
+  slide extend by reach to stroke
+  axis rail x
+  site tool tip (0mm,0mm,6mm) z
+  pose home 0
+  pose end 1
+  moving carriage boxes tip
+  mass carriage (tip) 0.01kg estimated("Carriage")
+  damping 0.4N*s/m estimated("Slide loss")
+  sweep home end
+}
+```
+
+- Each group has a unique driver. Put its axis on the nearest moving parent
+  or the stationary base. Put bearings and sites on its own rigid parts.
+  The rail rotates 90° at `end`, so extending in local X moves the tip in
+  world Y. Change `stroke` to verify the end position changes with it.
+- Use identical pose names across joints, with a fraction for each driver.
+  One `--pose` edit sets every driver. Each must name both endpoints.
+- For pose checks alone, omit all physical declarations. For MJCF, declare
+  coverage, base and friction once in the first section. Give each link its
+  own moving body, mass sources and damping. Each part belongs to its nearest
+  driven group, or the base. Child mass is separate from parent mass.
+- Inspection version 2 lists joints, site frames and pose vectors in script
+  order. A null parent denotes the base. Match MJCF joints by group name.
+  The writer orders keyframe coordinates by the simulator's body traversal.
+  The original one-joint report and JSON companion stay at version 1.
+- The inspector samples each driver separately and all drivers together at
+  25 fractions, plus the authored and named poses. This checks rigid motion
+  at those points. Use a sweep for clearance between named poses. Obstacle,
+  test-stop and grasp checks require a single joint. Closed loops and coupled
+  drivers are outside this model.
+- To inspect the result in an environment with MuJoCo installed, open the XML
+  in its viewer, pause and adjust individual joints. Resume to see the effect
+  of gravity and damping. Named poses store positions. An external controller
+  supplies any forces that hold or drive them.
+
+### Choose collision shapes
+
+Keep `boxes` for local bounding boxes. A box around a spinning shaft can
+strike a guide even when the actual shaft clears it. To use the solid's
+round section and flat ends, list one or more shapes after `colliders`.
+Use either form once per body, in place of its existing declaration.
+
+```text
+  base housing boxes left right
+  moving shaft colliders cylinder(pin) box(tab)
+  sweep home end clearance 0.25mm between pin left
+  sweep home end clearance 0.25mm between pin right
+```
+
+- `cylinder(pin)` takes the radius, length and local Z axis of the resolved
+  plain solid cylinder. Edits follow the part. Chord tolerance affects
+  tessellation and mass estimates only. Hollow, rounded, cut or other
+  modified shapes cannot be substituted for a plain cylinder.
+- `box(tab)` uses the same bounds as `boxes tab`. For a split housing,
+  name the guides separately. A single box surrounding a bored housing
+  fills its hole. This check does not recognize a negative space as a collider.
+- Use each part once on its own body. Mass contributors remain independent.
+  The inspector records boxes in `boxes` and round parts in `cylinders`
+  where present. Both report a world centre, axes and full dimensions
+  `size_mm`. For cylinders these are diameter, diameter and axial length.
+  See the moving stations and `physics.fixed` for a single joint, or
+  `physics.bodies` for an assembly. JSON body inputs can use
+  `contact_cylinders` alongside `contact_boxes`.
+- At skew angles the inspector bounds the gap with separating planes and
+  pairs of points on the solids. If the work limit leaves a threshold in
+  doubt, inspect the unresolved spans and the corresponding STEP poses.
+
+### Check a path between poses
+
+In the example, `sweep home end` rotates the rail and extends the tip together.
+Every joint interpolates linearly from its starting value to its final value.
+To turn first, define `pose turned 1` on the hinge and `pose turned 0` on the
+slide. Replace the original sweep with two lines.
+
+```text
+  sweep home turned
+  sweep turned end
+```
+
+Run `mechanism INPUT` again after any edit. Read `clearance.segments` in
+declaration order. Each segment covers progress 0 to 1, independent of speed.
+The inspector bounds movement between samples and subdivides uncertain
+intervals. It checks every declared collider pair on different bodies, including
+the fixed base, parent and child links, and moving siblings.
+
+- **Clear** means the tested shapes stay separated and satisfy any requested gap.
+- **Blocked** means overlap or a shortfall was established. Find the parts and
+  classified intervals in `issues[].spans`. A single measured shortfall also
+  blocks export when the surrounding interval is too narrow to resolve.
+- **Unresolved** includes grazing contact, very narrow intervals and exhausted
+  search budgets. Both blocked and unresolved results return status 2 on
+  inspection and prevent pose and MJCF export. Check the parts and path.
+
+Use `allow_contact PART_A PART_B` only for a known intentional interface.
+It omits that exact collider pair for **every** sweep, including deep penetration.
+The report lists these exceptions. This does not change simulator contact
+settings. At least one cross-body pair must remain. A block can contain up to
+16 sweeps and 4,096 pair checks in total before exemptions.
+
+Sweeps require an inline mechanism with physical bodies and one or more joints. Only the declared
+boxes and cylinders participate. Review `clearance.unboxed_parts` for omitted
+parts, including those with mass. Gaps in the collider list, curved details inside
+boxes, alternate trajectories, dynamics and hardware tolerances need separate
+verification. Mass coverage alone does not establish collision coverage.
+Omitting the sweeps retains the earlier sampled inspection.
+
+### Require first contact at closure
+
+A gripper should reach both sides of a part. Checking for collisions alone
+would accept a short stroke. Exempting the pads could hide excessive travel.
+To require both contacts on the same approach, replace the ordinary sweep
+with one line. Each pad belongs to its own moving body. The pin belongs
+to the fixed body in this example.
+
+```text
+  sweep open closed touch leftPad pin touch rightPad pin
+```
+
+- Declare up to 16 distinct pairs per sweep. Each pair needs two colliders
+  on different bodies. Keep both out of `allow_contact` for that pair. The
+  requirement applies only on this sweep. Other pairs keep their collision
+  checks. A sweep can request either a minimum clearance or first contact.
+- Use linear closing slides. A common parent motion cancels. For each pair
+  the inspector checks for a shared supporting plane at the final pose and
+  separation before it. Sliding along a part, an ambiguous grazing contact
+  or relative rotation can remain unresolved. Only numerical roundoff is
+  absorbed. Pad compression and real fit tolerances require separate models.
+- Read `clearance.segments[].contacts`. Each entry names the parts and
+  reports `reached`, `missed`, `interference` or `unresolved`. The two
+  `end_gap_bounds_mm` values bound final separation. They can be null if
+  the work budget ran out. Overlap has zero separation. Review `issues`
+  for the affected intervals. A missed contact can fail a clear path.
+- For a 24 mm opening and a centered 12 mm pin, close each jaw by 6 mm.
+  A 14 mm pin needs 5 mm per jaw. Check again after editing either value.
+  These checks describe geometry. They do not establish that a free object
+  can be held or lifted. The simulator still needs physical inputs and drives.
+
+### Require a minimum gap
+
+Add a positive length to a sweep to check the smallest Euclidean distance
+between collision shapes throughout the move. For example, a sliding shoe may
+need 0.6 mm on each side but only 0.4 mm below it.
+
+```text
+  sweep home extended clearance 0.4mm
+  sweep home extended clearance 0.6mm between shoe rails.left.bar
+  sweep home extended clearance 0.6mm between shoe rails.right.bar
+```
+
+The first line tests every non-exempt pair on different bodies. Each
+`between` line applies its extra requirement to one pair and still checks
+the other pairs for collisions. Repeat a path for distinct pairs only.
+Names are part paths from the collider lists, in either order. A missing,
+same-body or exempt pair is an error. Use a fixed length such as `600um`.
+The check follows edits to the design and the named poses.
+
+Read `clearance.segments[].minimum` for each requested gap. `lower_mm` and
+`upper_mm` bracket the smallest distance, with zero for overlap. `progress`
+encloses possible minima from 0 to 1. A constant gap can span the entire
+move. `witness` gives the closest measured pair and one tested fraction.
+The witness and upper bound can be null if the search runs out of work
+before testing the pair. `converged` means the bracket is at most 0.0001 mm
+wide. It describes distance precision only. Check `state` and the overall
+`passed` flag before exporting. A different pair can still collide.
+
+The minimum passes only when the lower bound meets the requirement.
+Exact equality within numerical uncertainty stays unresolved. Allow real
+tolerance in the design. Bounds apply to declared shapes under the specified
+motion. Check a close approach against the real solids independently.
+
+## Companion files
+
+The Rust API `modeling::mechanism::inspect_script(source, companion, chord_um)`
+accepts a script with an optional JSON companion and returns `None` for plain
+geometry. The earlier `inspect` API accepts a required companion. Only the CLI
+discovers a sibling file. Supplying both forms for one design is an error.
+
+To try the equivalent version 1 companion, remove the entire mechanism block
+from the example and save the JSON below as `guide.mechanism.json` beside the script.
+
+```json
+{
+  "version": 1, "design": "LinearGuide",
+  "joint": {
+    "name": "slide", "kind": "slide", "group": "carriage",
+    "driver": "travel", "stop": "stroke",
+    "fixed": {"part": "base", "axis": "x"},
+    "site": {"name": "top", "part": "shoe", "offset_mm": [0,0,8], "normal_axis": "z"},
+    "poses": [{"name": "home", "fraction": 0}, {"name": "end", "fraction": 1}]
+  },
+  "physics": {
+    "coverage": "all solids",
+    "base": {
+      "name": "guide", "contact_boxes": ["base"],
+      "contributions": [{"parts": ["base"], "quantity":
+        {"value": 2700, "unit": "kg/m3", "origin": "estimated", "source": "Aluminium assumption"}}]
+    },
+    "moving": {
+      "name": "block", "contact_boxes": ["shoe"],
+      "contributions": [{"parts": ["shoe"], "quantity":
+        {"value": 0.006, "unit": "kg", "origin": "estimated", "source": "Design target"}}]
+    },
+    "friction": {"value": 0.3, "unit": "1", "origin": "estimated", "source": "Example contact"},
+    "damping": {"value": 0.2, "unit": "N*s/m", "origin": "estimated", "source": "Example guide"}
+  }
+}
+```
+
+## Verify motion and export
+
+On a supporting CLI use the following arguments after the executable name.
+
+| Arguments | Result |
+| --- | --- |
+| `mechanism INPUT` | Inspect the authored design, named poses and any declared paths |
+| `mechanism INPUT --pose end --output NEW` | Save an editable script with its drivers at the named pose |
+| `mechanism INPUT --mjcf --output NEW.xml` | Save a self-contained simulator model |
+| `mechanism INPUT --mechanism FILE --chord-um 10` | Inspect an explicit single-joint JSON companion at 10 µm |
+
+For a native checkout set `design` to the input path, `out` to an existing
+output folder and `ext` to the script extension without a leading dot.
+The first prints the inspection as JSON. The others write a new editable script
+and a self-contained MuJoCo model. Each output path must be unused.
+
+```sh
+cargo run --quiet --release --features mechanism -- mechanism "$design"
+cargo run --quiet --release --features mechanism -- mechanism "$design" --pose end --output "$out/end.$ext"
+cargo run --quiet --release --features mechanism -- mechanism "$design" --mjcf --output "$out/guide.xml"
+```
+
+- Supply `--mechanism FILE` to reuse a description with another revision. A design with
+  neither form returns `geometry_only` on inspection. A missing explicit file,
+  invalid declaration or unsupported export exits 1. An inspection that requires review
+  exits 2 and includes the findings. Resolve them before exporting a pose or MJCF.
+  A status of 0 with `geometry_only` means there was no mechanism to verify.
+  Pose and MJCF requests rerun inspection and refuse an invalid or unresolved result.
+- A slide uses mm. A hinge uses degrees up to 360. In a JSON companion, set `kind` to `hinge` and supply
+  `bearings` as an array of aligned part and axis pairs on the moving group. The local
+  axis of the fixed part defines the pivot and direction. Use `x`, `y`, `z` or the
+  corresponding negative axes. The site offset is in its part's local frame.
+  Name both endpoints. Fractions track the stop and round to 0.001 mm or degree.
+- The reader checks rigid motion at 25 stations, the authored position and any extra
+  named poses. To check travel against a fixed, uncut box, add a top-level field such as
+  `"checks": {"obstacles": [{"part": "fence"}]}` and define that part in the script.
+  Use `contact_at_end` on an obstacle to name the moving part expected to touch it.
+  The sweep refines uncertain intervals. Only declared obstacles are screened.
+  `--chord-um` controls the inspection mesh from 1 to 100 µm, default 5.
+- An optional `grasp` describes two pads opposing along the site's local X axis.
+  Supply `"type": "opposing_x"`, three-component `offset_mm`, `pad_mm` and `probe_mm`
+  and an `approach_mm` from 0.01 to 100. Keep the X offset zero. Review the support
+  area and approach clearance.
+- MJCF requires `physics`. Supply density in kg/m³ as `kg/m3` or a total mass in
+  `kg` shared by volume within a contribution. Check that regions are disjoint.
+  `selected solids` coverage lists exclusions. The reader uses closed contributor meshes
+  and any [explicit mass properties](#override-a-center-of-mass-or-inertia-tensor). Use `N*m*s/rad` for hinge damping.
+  Give each quantity a source and mark it `estimated`, `calculated` or `measured`.
+- The writer converts to SI units. It embeds display meshes and exports the
+  declared boxes and cylinders as native simulator primitives. A cylinder
+  uses radius and half-length in metres. The requested design clearance
+  is a pre-export check and adds no padding to simulator contacts. Unsupported finishes fail explicitly.
+  The host simulator handles dynamics. Passing checks does not establish physical accuracy.
+
+## Mechanisms in JavaScript
+
+From the installed package import `createMechanism` at the `./mechanism` subpath.
+The CLI accepts `mechanism INPUT`, `mechanism INPUT --pose end --output NEW` and
+`mechanism INPUT --mjcf --output NEW`. See the [slide example](#inspect-a-mechanism)
+for the source and companion rules.
+
+For a checkout, compile the second module separately. The feature selects the
+mechanism interface for this build. Keep the two binaries in different directories.
+
+```sh
+cargo rustc --locked --lib --profile guest --target wasm32-unknown-unknown --crate-type cdylib --no-default-features --features mechanism -- -C link-arg=--max-memory=402653184
+```
+
+```js
+import { readFile } from 'node:fs/promises'
+import { createMechanism } from './bindings/mechanism.mjs'
+const api = await createMechanism(await readFile('target/wasm32-unknown-unknown/guest/modeling.wasm'))
+// source contains the complete slide example above.
+const report = api.inspect(source)
+if ('passed' in report && report.passed) {
+  console.log(report.poses, report.version === 1 ? report.physics?.moving.rest : report.physics?.bodies)
+  const end = api.pose(source, 'end')
+  if (report.physics) console.log(api.mjcf(source))
+}
+```
+
+When installed, call `createMechanism()` without bytes. A browser can serve
+`mechanism.wasm` beside `mechanism.mjs` or pass the module bytes directly.
+Reuse the compiled API in a worker. Calls are synchronous and isolated. Each
+validates its input again, including before writing a pose or MJCF. The optional
+last argument accepts `{ chord: 5, companion: jsonText }`. Pass the original JSON
+text only for designs without an inline declaration. The API never searches for
+files. Inputs must be NUL-free Unicode strings within a combined 1 MiB request.
+
+Inspection returns `{status: "geometry_only", mechanism: null}` without a
+declaration. Review findings return `passed: false`. Invalid inputs and refused
+outputs throw. Use `inspectRaw` for the original JSON text and CLI status,
+including signed zero values. A successful pose returns new script text. MJCF returns XML in SI
+units and requires physical properties.

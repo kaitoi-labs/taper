@@ -19,6 +19,7 @@ Read the [first script](#from-a-script-to-a-part) for a complete part, then [wri
 | `part` and `\|>` | Construct a solid, then apply each operation in order. [Build a part](#build-one-solid-in-operation-order). |
 | `layout` | [Share XY locations](#share-locations-between-holes-and-hardware) across bores, posts and component instances. |
 | `component` and `instances` | Define a reusable assembly and place copies. [Repeat around an axis](#repeat-a-detail-around-an-axis). |
+| `mechanism` | [Check motion and physical properties](mechanisms.md) for a fixed-base assembly. |
 | `finish` and `material` | Assign [surface properties](#editable-material-recipes) or [write expressions](#write-a-procedural-material) that generate maps when the model builds. |
 
 The script is the editable source. The [delivery files](#choose-an-output) are snapshots. [Replay](../.agents/skills/model-solids/references/replay.md) makes a video from that source or a history of working drafts.
@@ -455,6 +456,18 @@ The helper saves a new file only when the proposed assertions pass on the refere
 
 `check`, `export` and `deliver` accept `--checks FILE`. This file has its own names, accepts assertions only and cannot reference design variables or move parts. Checks run after edits and before selecting a single part or writing outputs. A failed check stops the command. Supply the file on every invocation that must enforce it. The file stays separate from revision archives.
 
+
+## Inspect a mechanism
+
+Use an optional `mechanism` block for hinged or sliding groups. Each driver uses
+a design parameter. Named poses follow the limit after edits. Add physical
+properties when you need a swept clearance check or an MJCF export.
+
+Start with the [working slide](mechanisms.md#inspect-a-mechanism), then try a
+[hinge carrying a slide](mechanisms.md#articulated-assemblies).
+Previewing geometry does not check the physics. Run `mechanism INPUT` with a
+[supporting build](mechanisms.md#verify-motion-and-export) after each edit.
+The 0.9.0 release predates this command.
 
 ## Choose an output
 
@@ -1082,6 +1095,12 @@ const build = await createEngine(await readFile('target/wasm32-unknown-unknown/r
 const part = build('design Plate\npart body = box(64mm,40mm,6mm) |> round(1mm)\n')
 await writeFile('plate.glb', part.glb)
 ```
+
+### Mechanisms in JavaScript
+
+The optional [mechanism API](mechanisms.md#mechanisms-in-javascript) loads its
+own WebAssembly module on demand. It can inspect a script, pose the design or
+export MJCF. Ordinary modeling and Three.js use the geometry module independently.
 
 ### Display meshes and Three.js
 

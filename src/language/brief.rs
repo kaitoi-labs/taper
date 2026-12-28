@@ -96,6 +96,6 @@ Constructors followed by available stages. Append each stage with |> and omit un
         s.push('\n');
     }
     s.push_str(&dimension::guide());
-    s.push_str("Use spec for constraints, blocks, rows, components, groups and keyed overrides.\n");
+    s.push_str("Use spec for constraints, blocks, rows, components, groups, keyed overrides and optional mechanism declarations.\n");
     s
 }

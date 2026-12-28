@@ -172,8 +172,21 @@ def excerpt(before, after, cols, selected=None, edit=None):
     return rows or [(0,"…")]
 
 
-TOKENS = re.compile(r'#[0-9A-Fa-f]{6}|"[^"]*"|[A-Za-z_]\w*|-?\d+\.?\d*(?:mm|um|deg)?|\|>|\s+|.')
-KEYWORDS = set("design param profile part label instances component group at for in finish members rotate".split())
+TOKENS = re.compile(
+    r'//.*|#[0-9A-Fa-f]{6,8}|"(?:\\.|[^"\\])*"|(?<=\))kg\*m2\b|[A-Za-z_]\w*|'
+    r'-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?'
+    r'(?:mm|um|nm|cm|deg|rad|in|m|kg/m3|kg|N\*s/m|N\*m\*s/rad)?|\|>|\s+|.'
+)
+KEYWORDS = set(
+    "design language param length angle count part body color material solid profile group "
+    "let for in if else repeat rotate translate pivot place finish surface path scale "
+    "component instances label row fit at members layout assert override cast "
+    "by to boxes colliders clearance between touch offset pads approach probe size".split()
+)
+DECLARATIONS = set(
+    "mechanism hinge slide axis bearing site pose coverage base moving mass density "
+    "center inertia friction damping grasp test_stop obstacle sweep allow_contact".split()
+)
 
 
 def code_line(im, n, line, y, pts, count=None):
@@ -182,9 +195,12 @@ def code_line(im, n, line, y, pts, count=None):
     if n:
         text(im,91,y,str(n),pts-5,"#939b9e","mono","rm")
     x = 119
+    first = True
     for token in TOKENS.findall(line[:count]):
-        color = "#ff9860" if token in KEYWORDS else "#ffd589" if token.startswith(("#",'"')) else (
-            "#c7b4ff" if re.match(r"-?\d",token) else MINT if token[0].isalpha() else PAPER)
+        keyword = token in KEYWORDS or (first and token in DECLARATIONS)
+        first = first and token.isspace()
+        color = "#ff9860" if keyword else "#ffd589" if token.startswith(("#",'"')) else (
+            "#c7b4ff" if token == "kg*m2" or re.match(r"-?\.?\d", token) else MINT if token[0].isalpha() else PAPER)
         d.text((x,y), token, font=face, fill=color, anchor="lm")
         x += face.getlength(token)
     if count is not None:

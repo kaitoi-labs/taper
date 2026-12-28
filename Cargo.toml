@@ -16,6 +16,7 @@ resolver = "2"
 [features]
 default = ["photo"]
 photo = ["dep:photo-vision"]
+mechanism = ["dep:serde"]
 
 # Native command only. The geometry guest has no image decoder.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
@@ -25,6 +26,7 @@ photo-vision = { path = "vision", optional = true }
 name = "modeling"
 
 [dependencies]
+serde = { version = "=1.0.230", optional = true, features = ["derive"] }
 miniz_oxide = "=0.9.1"
 sha2 = "=0.10.9"
 serde_json = "=1.0.157"
@@ -42,10 +44,13 @@ name = "file_preview"
 crate-type = ["staticlib"]
 path = "src/cli/file_preview.rs"
 
-# Compile the optional photo guest independently of the geometry guest.
-[profile.vision]
+# Optional WebAssembly guests compile independently of the geometry guest.
+[profile.guest]
 inherits = "release"
 lto = "thin"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[profile.vision]
+inherits = "guest"

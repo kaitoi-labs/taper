@@ -274,7 +274,7 @@ final class ScriptPreview: NSViewController, QLPreviewingController {
         .foregroundColor: NSColor.labelColor,
       ])
     let pattern =
-      #"(//[^\n]*)|("[^"\n]*")|(#[a-fA-F0-9]{6}|\b\d+(?:\.\d+)?(?:mm|um|deg|nm)?\b)|(\b(?:design|part|component|param|group|for|in|profile|instances|material|row|let|if|else|fit)\b)|(\b[A-Za-z_]\w*(?=\())"#
+      #"(//[^\n]*)|("(?:\\.|[^"\\])*")|(#[\da-fA-F]{6,8}\b|(?:\b\d+(?:\.\d*)?|\B\.\d+)(?:[eE][+-]?\d+)?(?:mm|um|nm|cm|deg|rad|in|m|kg/m3|kg|N\*s/m|N\*m\*s/rad)?\b|(?<=\))kg\*m2\b)|((?m:^[ \t]*(?:mechanism|hinge|slide|axis|bearing|site|pose|coverage|base|moving|mass|density|center|inertia|friction|damping|grasp|test_stop|obstacle|sweep|allow_contact)\b)|\b(?:design|language|param|length|angle|count|part|body|color|material|solid|profile|group|let|for|in|if|else|repeat|rotate|translate|pivot|place|finish|surface|path|scale|component|instances|label|row|fit|at|members|layout|assert|override|cast|by|to|boxes|colliders|clearance|between|touch|offset|pads|approach|probe|size)\b(?!\())|(\b[a-zA-Z_]\w*(?=\()|\|>)"#
     func tint(_ light: Int, _ dark: Int) -> NSColor {
       NSColor(name: nil) { appearance in
         let c = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
