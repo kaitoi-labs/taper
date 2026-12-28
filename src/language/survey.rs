@@ -288,7 +288,7 @@ pub(crate) fn explain(source: &str, error: String, draft: bool) -> String {
         slack: draft.then(Rc::default),
         ..Reader::default()
     };
-    let Ok(design) = read(&lines, &mut |_| {}, &mut reader) else {
+    let Ok(design) = read(&lines, &mut |_| {}, &mut reader, None) else {
         return error;
     };
     let mut notes = reader.notes.unwrap();

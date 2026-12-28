@@ -10,11 +10,14 @@ mod dimension;
 pub use dimension::{check_guide, checks, seat_checks};
 mod edit;
 pub use edit::apply as edited;
+#[cfg(feature = "mechanism")]
+pub(crate) use edit::{reveal, Statement};
 mod survey;
 pub(crate) use survey::explain;
 use survey::Reader;
 mod material;
 mod math;
+mod motion;
 mod operations;
 use crate::draft::Slack;
 use crate::{design::*, Result};
@@ -141,6 +144,7 @@ pub fn spec() -> String {
     out.push_str(&assembly::layout_guide());
     out.push_str(&composition::guide());
     out.push_str(assembly::OVERRIDE);
+    out.push_str(motion::GUIDE);
     out.push('\n');
     for f in PRISM_STAGES {
         if !matches!(f.kinds, [Extrusion]) {
@@ -625,7 +629,7 @@ impl Spec {
 }
 
 // Split only at separators outside nested positions, lists and expressions.
-fn split(text: &str, delimiter: char) -> Result<Vec<&str>> {
+pub(crate) fn split(text: &str, delimiter: char) -> Result<Vec<&str>> {
     let mut fields = vec![];
     let mut depth = 0usize;
     let mut start = 0;
@@ -693,7 +697,7 @@ fn parse_source(source: &str) -> Result<Design> {
 /// Read a script whose rounded corners may give way.
 pub(crate) fn parse_draft(source: &str, slack: &Rc<Slack>) -> Result<Design> {
     let mut reader = Reader::drafting(slack.clone());
-    read(&edit::statements(source)?, &mut |_| {}, &mut reader)
+    read(&edit::statements(source)?, &mut |_| {}, &mut reader, None)
 }
 
 pub(crate) struct Declaration<'a> {
@@ -711,13 +715,34 @@ pub(crate) fn parse_recording(
     source: &str,
     record: &mut dyn FnMut(Declaration<'_>),
 ) -> Result<Design> {
-    read(&edit::statements(source)?, record, &mut Reader::default())
+    read(
+        &edit::statements(source)?,
+        record,
+        &mut Reader::default(),
+        None,
+    )
+}
+
+// Only an explicit inspection asks for the typed contents of a mechanism.
+// All other passes, including pose edits and previews, read the same geometry.
+#[cfg(feature = "mechanism")]
+pub(crate) fn read_motion(source: &str, visit: &mut motion::Visitor<'_>) -> Result<()> {
+    if source.contains("mechanism") {
+        read(
+            &edit::statements(source)?,
+            &mut |_| {},
+            &mut Reader::default(),
+            Some(visit),
+        )?;
+    }
+    Ok(())
 }
 
 fn read(
     lines: &[edit::Statement],
     record: &mut dyn FnMut(Declaration<'_>),
     reader: &mut Reader,
+    mut motion: Option<&mut motion::Visitor<'_>>,
 ) -> Result<Design> {
     let mut design = Design {
         name: String::new(),
@@ -733,6 +758,7 @@ fn read(
     let mut solids = composition::Solids::new();
     let mut materials = BTreeMap::new();
     let mut letters = 0;
+    let mut has_mechanism = false;
     let mut it = lines.iter();
     let mut line = 0;
     let mut parse_file = |it: &mut std::slice::Iter<'_, edit::Statement>,
@@ -746,7 +772,9 @@ fn read(
             }
             let text = stmt.code.as_str();
             // Blocks read below by their own parser are checked up front.
-            let whole = text.starts_with("each ") || text.starts_with("material ");
+            let whole = text.starts_with("each ")
+                || text.starts_with("material ")
+                || text.starts_with("mechanism ");
             let block = it.as_slice().iter().take_while(|s| whole && s.code != "}");
             if let Some((at, e)) = std::iter::once(stmt)
                 .chain(block)
@@ -770,6 +798,17 @@ fn read(
             }
             if kind == "language" {
                 return Err(edit::LANGUAGE_POSITION.into());
+            }
+            if kind == "mechanism" {
+                if has_mechanism {
+                    return Err("only one mechanism block is supported".into());
+                }
+                has_mechanism = true;
+                let (name, fields) = motion::block(rest, it, line)?;
+                if let Some(visit) = motion.as_mut() {
+                    visit(&design.name, name, fields, line)?;
+                }
+                continue;
             }
             if kind == "each" {
                 library.each(rest, it, line, &vars, &mut names, &mut design)?;

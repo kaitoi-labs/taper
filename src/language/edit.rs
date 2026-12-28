@@ -1,7 +1,7 @@
 use super::*;
 use std::borrow::Cow;
 
-pub(super) struct Statement {
+pub(crate) struct Statement {
     pub first: usize,
     end: usize,
     pub code: String,
@@ -68,7 +68,7 @@ pub(super) fn readable(raw: &str) -> Cow<'_, str> {
     }
 }
 /// The quoted text as written.
-pub(super) fn reveal(text: &str) -> String {
+pub(crate) fn reveal(text: &str) -> String {
     let show = |c: char| (c as u32).checked_sub(HIDDEN).and_then(char::from_u32);
     text.chars()
         .map(|c| show(c).filter(|&c| MARKS.contains(c)).unwrap_or(c))
@@ -95,7 +95,7 @@ fn begins(text: &str) -> bool {
             && (survey::declares(first)
                 || matches!(
                     first,
-                    "finish" | "group" | "stack" | "assert" | "cast" | "override"
+                    "mechanism" | "finish" | "group" | "stack" | "assert" | "cast" | "override"
                 ))
 }
 fn scan(source: &str, lenient: bool) -> Result<Vec<Statement>> {
@@ -280,7 +280,7 @@ pub fn apply(source: &str, settings: &Overrides) -> Result<String> {
             None
         } else if component {
             None
-        } else if matches!(kind, "component" | "material" | "each") {
+        } else if matches!(kind, "component" | "material" | "each" | "mechanism") {
             component = true;
             None
         } else if let Some(ref name) = scope {

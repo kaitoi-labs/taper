@@ -35,6 +35,8 @@ each p in pins {
 
 Check the target reader’s `spec brief`. Without `layout`, reuse named lengths in explicit cuts and positions. Without `each`, write an assertion for every key. For keyed instances, write shared fit and contact rules once as above. Keep distinct checks for one-off features. A vertical gap alone misses sideways drift. Check a fixed landmark or a driven offset along the relevant axis too. Use mm or um even for zero lengths. Z is up. Boxes and cylinders are centered in XY and start at Z zero. Use stable keys and components for repeats. For plain turned sleeves use a hollow `revolve` profile. Keep the script independently rebuildable. If a generator simplifies real math, deliver its source too.
 
+For joints, motion checks or simulator export, use the [mechanism workflow](references/mechanisms.md). Check `mechanism --help` first. Prefer one inline block, label assumptions and rerun `mechanism INPUT` after edits. Require `passed: true` before handing off a pose or MJCF. A preview alone cannot verify motion or physics.
+
 ## Build and show progress
 
 - Before a multi-step build, [start and share one live HTML report](references/workflow.md#show-the-build-as-it-takes-shape). Skip it for quick edits, restricted deliverables or an opt-out. For a requested video, read [Replay](references/replay.md) first, ask about landscape, vertical or both when unspecified, and recommend high quality. Record exact stages with permission.

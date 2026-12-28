@@ -501,7 +501,7 @@ pub(crate) fn assemble(
     Ok(files)
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", not(feature = "mechanism")))]
 pub(crate) fn streams(
     mut target: Target<'_>,
     n: Resolution,
@@ -522,7 +522,7 @@ pub(crate) fn streams(
     )
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", not(feature = "mechanism")))]
 pub(crate) fn guest(
     target: Target<'_>,
     n: Resolution,

@@ -158,6 +158,7 @@ Each script describes parts and how their dimensions relate. In the keyboard abo
 | Learn the language | [First script](docs/guide.md#from-a-script-to-a-part) · [Syntax, units and parameters](docs/guide.md#write-a-design) · [Examples](examples) |
 | Measure a reference | [Photo dimensions, calibrated landmarks and side-by-side render checks](docs/photo.md) · Run `photo --help` for the options. |
 | Give parts a finish | [Editable recipes](docs/guide.md#editable-material-recipes) · [Program a material](docs/guide.md#write-a-procedural-material) · [Advanced texture helper](.agents/skills/model-solids/references/materials.md) |
+| Check a moving assembly | [Optional mechanisms](docs/mechanisms.md) · [Clearance and contact](docs/mechanisms.md#check-a-path-between-poses) · [MJCF export](docs/mechanisms.md#verify-motion-and-export) · Development build |
 | Make a video | [Recorded builds and reconstructions](.agents/skills/model-solids/references/replay.md) · [Quality and format](#make-a-build-replay) |
 
 The [modeling guide](docs/guide.md) walks through complete designs. Run `spec brief` or `spec` with your installed CLI for its exact syntax and limits. The development branch can include features ahead of the published package.

@@ -1,4 +1,6 @@
 mod examples;
+#[cfg(all(feature = "mechanism", not(target_arch = "wasm32")))]
+mod mechanism;
 #[cfg(all(feature = "photo", not(target_arch = "wasm32")))]
 mod photo;
 use modeling::report::{check, inspect, inspect_draft};
@@ -29,6 +31,8 @@ fn run() -> Result<()> {
             } else {
                 String::new()
             };
+            #[cfg(all(feature = "mechanism", not(target_arch = "wasm32")))]
+            let photo = format!("{photo}\n  {NAME} {}", mechanism::USAGE);
             println!("{NAME} {VERSION}{photo}\n  {NAME} doctor [--json]  Check optional agent tools with Node.js 20.11+\n  {NAME} tools install [--replay | --vision]\n  {NAME} files status [--json] | install [PATH] | update [PATH] | uninstall\n  {NAME} replay REPORT|SCRIPT --output NEW.mp4 [--help]\n  {NAME} example [SLUG [DIRECTORY]]   List examples, print one, or create SLUG.{NAME} without overwriting\n  {NAME} spec [brief|checks]\n  {NAME} seats INPUT [--set field=value ...]  Print candidate clearance checks for aligned circular seats\n  {NAME} check INPUT [--checks RULES] [--set field=value ...] [--against BASE] [--expect kind=path ...]\n    Compare all part changes and group frames. Without --against, --set compares to the original input. Declare each intended change with --expect or check expects no changes.\n    Kinds are added, removed, reshaped, moved, recolored, reparented and group.\n    For export and deliver, use --against BASE with optional --expect kind=path entries to check the full design before writing.\n  --draft on export (GLB, OBJ, STL), preview, views or inspect uses the largest rounding that fits, or opens a bend, where the authored one cannot be built, and lists each change. STEP and deliver need the authored sizes.\n  {NAME} params INPUT  List named dimensions and angles without building solids.\n  {NAME} inspect INPUT [--set field=value ...]\n  {NAME} export INPUT OUTPUT.step|.glb|.stl|.obj [--atlas SIZE] [--step-layout auto|separate|grouped] [--flush sync|buffered] [--checks RULES] [--part PATH] [--set field=value ...] [--segments N | --chord 0.02mm [--min-radial N]] [--layout shared|rings|compact|assembly|lightweight|loops|seams (last two OBJ only)]\n    --atlas packs UVs for OBJ or GLB, including the GLB from deliver. SIZE is a power of two from 256 to 16384.\n    --layout rings retains more circles on drilled walls. Lightweight uses assembly sampling with fewer wire faces where possible. Check patterned finishes before delivery. Compact simplifies wall and planar divisions. With --chord it also balances wire sections, whose corners can extend outside the nominal circle. Shared is the default. Loops adds support rings on long closed quad strips in OBJ. Seams adds strips along sharp edges. For edits, select adjacent support vertices too.\n    --chord auto selects a display target and defaults to assembly layout. Explicit --chord sets STL, GLB and OBJ resolution from stock radius or half the shell width. Arc handles also account for bend and tube size. Sweeps adapt both the angle and the height spacing. OBJ exports mixed quads and triangles in millimetres. It is not a total error bound.\n  {NAME} deliver INPUT NEW_FOLDER [--atlas SIZE] [--step-layout auto|separate|grouped] [--flush sync|buffered] [--checks RULES] [--part PATH] [--set field=value ...] [--segments N | --chord 0.02mm [--min-radial N]] [--layout shared|rings|compact|assembly|lightweight]\n  {NAME} save INPUT OUTPUT.{NAME} [--set field=value ...]\n  {NAME} views INPUT NEW_FOLDER [iso front top ...] [--set field=value ...]  PNGs only. Also back, left, right.\n  {NAME} preview INPUT OUT.ppm [--part PATH] [--chord LENGTH | --segments N] [--layout compact|assembly|lightweight|shared|rings]\n    --part uses one exact part name from inspect. Placement and assembly fits are preserved.\n  {NAME} init INPUT FOLDER\n  {NAME} edit FOLDER --base N --set field=value\n  {NAME} undo FOLDER --base N\n  {NAME} upgrade FOLDER --base N\n  {NAME} verify FOLDER\n  {NAME} audit FOLDER\n    Verify requires exact replay. Audit reports archive integrity and replay separately. Upgrade saves a new revision with the current generator.");
             return Ok(());
         }
@@ -521,6 +525,10 @@ fn report_draft(notes: &[String]) {
 }
 
 pub(super) fn main() -> ExitCode {
+    #[cfg(all(feature = "mechanism", not(target_arch = "wasm32")))]
+    if env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("mechanism")) {
+        return mechanism::main();
+    }
     #[cfg(all(feature = "photo", not(target_arch = "wasm32")))]
     if env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("photo")) {
         return photo::main(env::args().skip(2));

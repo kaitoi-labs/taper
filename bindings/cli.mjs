@@ -16,6 +16,7 @@ if (args[0] === 'deliver' && args.length >= 5 && args.at(-2) === '--atlas') {
 const [cmd, arg, dest, quality = 'auto', layout = 'assembly', view = 'iso', stepLayout = 'auto'] = args
 const id = Object.keys(bin)[0]
 const help = `${name} ${version}
+  ${id} mechanism INPUT [--mechanism FILE] [--chord-um N] [--pose NAME | --mjcf] [--output NEW]
   ${id} photo IMAGE [--plan PLAN.json] [--compare SAVED CANDIDATE] [--output NEW.png]
   ${id} doctor [--json]
   ${id} tools install [--replay | --vision]
@@ -91,7 +92,8 @@ const previousFiles = new Map([
   [join('scripts', 'quality.py'), ['3397e1c80abd1fa9492e5d7dbd2241a52e1d559ab0105688e44a6f2e0c77d0af']],
   [join('scripts', 'replay_views.py'), ['55b374216873537bf19de7d4e6da80b4e2b5d17da0e30b5eafdefca0ea7105e5']],
   [join('scripts', 'replay_film.py'), [
-    'abc6c1c857b7891d14371c20e4b4ac6087a1757bde00f1bb8a9815f7dfb77be5','94c8522ff9830d166cebaf5d605c86d6adf7a00e59d5e9efd6f7da516a8566ab']],
+    'abc6c1c857b7891d14371c20e4b4ac6087a1757bde00f1bb8a9815f7dfb77be5','94c8522ff9830d166cebaf5d605c86d6adf7a00e59d5e9efd6f7da516a8566ab',
+    '2455816f6bd08acfc7cdcdddb29ad980dc4cd7695fa54e535d872cf172331973']],
   [join('references', 'replay.md'), [
     '7f74c9ee90fe44fd6becc0c59f692d20d4723d05ca3fe76b7f5c3a86bb633ffc','833048521da1514359e13663bf25df10a56d32a85b8ecdd614aa79903311f00d']],
   [join('references', 'materials.md'), ['7bd82a5eb97e2866e127ff6b1c8955ec3d03778def463437702f43a0a3c153b8', 'b2223fa2b85d7e8a5d25d7d167523a948dd2f7247fa0888b1e17af8a58977487']],
@@ -131,10 +133,14 @@ const previousFiles = new Map([
     'd31cdb36b840d67c529f85e3612851a84aa14e62774fd8f9c434489ad2ef0c8b',
     'b85d9d278a9ca80af717f4d3bb8783bc19efe88c9ecf85b4d505824d567e8764',
   ]],
-  [join('scripts', 'report.mjs'), ['adc8c468d7b988cc23c695cd5c4fe5cafc4c215db274c3f855b28481a55db37e', '27c7caea115408d134aea65444c4a52e243045db55b61582d3cdbabb889834a8']],
+  [join('scripts', 'report.mjs'), ['adc8c468d7b988cc23c695cd5c4fe5cafc4c215db274c3f855b28481a55db37e', '27c7caea115408d134aea65444c4a52e243045db55b61582d3cdbabb889834a8',
+    '928ae3d209c14c03a2a3baa7d206e3b56199ba6970560814d726252f46a9ca94']],
   [join('scripts', 'depth.py'), ['da0fd3fc6c449980effd0fe8b3bae01da0c6c3018c8a9b2b4b6909752870f7d9']],
-  ['USAGE.md', ['ccce3e0998fe865834d8d03e7645009b3d30ef820ebfd5e307aff7995ba89e5a', '4af8ae64db64d95631d7035847337e793ea1370dcd3b45babdd69f3b70d5f883', '9edfe281df199f9f4a304d526bcc7d40e80805668f36cb0679ff480bbf1769ab', 'e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
+  ['USAGE.md', [
+    '13b3df58714436fe56c479d10e58f73aab665484a45d38702e794da0c1552e7e','ccce3e0998fe865834d8d03e7645009b3d30ef820ebfd5e307aff7995ba89e5a', '4af8ae64db64d95631d7035847337e793ea1370dcd3b45babdd69f3b70d5f883', '9edfe281df199f9f4a304d526bcc7d40e80805668f36cb0679ff480bbf1769ab', 'e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
   ['SKILL.md', [
+    'f009754a17fa0b9b1183e6a53076035ac53fc59aae30b5869e8dccc681282945',
+    'aeded00f00a78dea2e5264aacb101c59b6e7de5edb7b3df0f7c298a1e5fef8d4',
     'acc89b3d76fd8ce7b8181f52da91155936749d9eb8f7185187d450fe9940717b',
     '61b433f384054d9e02b3391684c84bab613ba0a45844ff8d92bce77e6b4c074e',
     'f7233a7761563a06f606ae3de5bfcc1bd81366bcee53d245d005337bb5a79a83',
@@ -167,6 +173,7 @@ async function checkInstalled(from, to, existing, updates) {
         join('references', 'materials.md'), join('references', 'quality.md'),
         join('references', 'catalog.md'), join('references', 'construction.md'),
         join('references', 'inspection.md'), join('references', 'workflow.md'),
+        join('references', 'mechanisms.md'),
         join('scripts', 'replay.py'), join('scripts', 'replay_film.py'), join('scripts', 'replay_views.py'),
         join('scripts', 'replay_cache.py'), join('scripts', 'replay_glb.py'), join('scripts', 'replay_recipe.py'),
         join('scripts', 'replay_step.py'), join('scripts', 'replay_voice.py'), join('scripts', 'replay_sync.py'),
@@ -198,6 +205,11 @@ async function checkInstalled(from, to, existing, updates) {
 try {
   if (cmd === undefined || cmd === '--help') console.log(help)
   else if (cmd === '--version') console.log(version)
+  else if (cmd === 'mechanism') {
+    const { mechanism } = await import('./src/cli/mechanism.mjs')
+    const { createMechanism } = await import('./mechanism.mjs')
+    process.exitCode = await mechanism(id, args.slice(1), createMechanism)
+  }
   else if (cmd === 'photo') {
     const { photo } = await import('./photo.mjs')
     await photo(id, args.slice(1))
