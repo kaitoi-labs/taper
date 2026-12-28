@@ -116,7 +116,12 @@ impl Body {
             .ok_or_else(|| "assembly chord requires more than 512 segments".into())
     }
 
-    pub(crate) fn sample(&self, quality: crate::mesh::Resolution, mode: Sampling) -> Result<Mesh> {
+    pub(crate) fn sample(
+        &self,
+        quality: crate::mesh::Resolution,
+        mode: Sampling,
+        spokes: &[f64],
+    ) -> Result<Mesh> {
         if let Some(p) = &self.pull {
             return p.mesh(self, quality);
         }
@@ -156,6 +161,8 @@ impl Body {
             let sides = (((p.r / p.wall).asin() - (p.bore / p.wall).asin()) * n as f64 / TAU).ceil()
                 as usize;
             angles = grid(p.r, p.bore, p.wall, k, n, sides);
+        } else if !spokes.is_empty() {
+            angles.extend_from_slice(spokes);
         } else {
             angles.extend((0..n).map(|i| TAU * i as f64 / n as f64));
         }

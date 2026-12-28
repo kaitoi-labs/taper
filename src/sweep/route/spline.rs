@@ -3,6 +3,7 @@
 use super::*;
 use crate::mesh::{Sampling, MAX_TRIANGLES};
 use loft::Cubic;
+mod normals;
 mod refine;
 
 fn block(r: &Route, level: usize, j: usize) -> [Cubic; 4] {
@@ -248,6 +249,23 @@ pub(crate) fn spline(levels: &[Station], net: bool, upper: Option<&[Station]>) -
 // Keep the same sample columns at all heights. Tangential motion along
 // an edge costs no chord error. The derivative bound remains a safe
 // upper limit even when a proposed projected chord fails this test.
+fn width(patches: &[[Cubic; 4]], t: f64) -> usize {
+    let mut delta = 0f64;
+    for patch in patches {
+        for q in patch.windows(3) {
+            for k in 0..4 {
+                let [x, y] = [0, 1].map(|a| q[0].0[k][a] + q[2].0[k][a] - 2. * q[1].0[k][a]);
+                delta = delta.max(x.hypot(y));
+            }
+        }
+    }
+    spacing(
+        patches,
+        t,
+        (0.75 * delta / t).sqrt().ceil().max(1.) as usize,
+    )
+}
+
 fn spacing(patches: &[[Cubic; 4]], tol: f64, upper: usize) -> usize {
     if upper < 2 || upper > MAX_TRIANGLES / (2 * (patches.len() + 1)) {
         return upper;
@@ -337,7 +355,22 @@ impl Route {
         block(self, span, j).map(|c| [c.0[k][0], c.0[k][1], z])
     }
 
-    pub(super) fn spline_mesh(&self, n: usize, sag: Option<f64>, mode: Sampling) -> Result<Mesh> {
+    pub(crate) fn column_counts(&self, sag: f64) -> Vec<usize> {
+        (0..self.corners.len())
+            .map(|j| {
+                let patches: Vec<_> = (0..self.spans()).map(|i| block(self, i, j)).collect();
+                width(&patches, sag * 0.5)
+            })
+            .collect()
+    }
+
+    pub(crate) fn spline_mesh(
+        &self,
+        n: usize,
+        sag: Option<f64>,
+        mode: Sampling,
+        minimum: &[usize],
+    ) -> Result<Mesh> {
         let Source::Sections(src) = &self.source else {
             unreachable!()
         };
@@ -349,6 +382,9 @@ impl Route {
         // Each normal retry halves perimeter spacing. In assemblies also
         // try the intermediate grade, keeping the cheaper converged grid.
         for grade in (0..=8).step_by(if graded { 1 } else { 2 }) {
+            if grade > 0 && !minimum.is_empty() {
+                break;
+            }
             let tol = half.map(|s| s / (1 << grade) as f64);
             r.curves.clear();
             let mut rows = vec![vec![]; src.len()];
@@ -357,21 +393,7 @@ impl Route {
                 // The second derivative is a convex combination of six
                 // times the second differences. Reserve half the error for u.
                 let count = if let Some(t) = tol {
-                    let mut delta = 0f64;
-                    for patch in &patches {
-                        for q in patch.windows(3) {
-                            for k in 0..4 {
-                                let [x, y] =
-                                    [0, 1].map(|a| q[0].0[k][a] + q[2].0[k][a] - 2. * q[1].0[k][a]);
-                                delta = delta.max(x.hypot(y));
-                            }
-                        }
-                    }
-                    spacing(
-                        &patches,
-                        t,
-                        (0.75 * delta / t).sqrt().ceil().max(1.) as usize,
-                    )
+                    width(&patches, t).max(minimum.get(j).copied().unwrap_or(0))
                 } else {
                     n.div_ceil(self.corners.len()).max(2)
                 };

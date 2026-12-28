@@ -262,7 +262,7 @@ impl Route {
     }
     pub(crate) fn mesh(&self, n: usize, sag: Option<f64>, mode: Sampling) -> Result<Mesh> {
         if self.is_spline() {
-            return self.spline_mesh(n, sag, mode);
+            return self.spline_mesh(n, sag, mode, &[]);
         }
         self.sample_rails(n, sag, mode, 4)?
             .ok_or_else(|| "route volume failed to converge".into())
@@ -544,11 +544,7 @@ impl Route {
                 if inner.is_empty() { &ring } else { &inner },
                 steps,
                 reduce.then_some(error),
-                mode == Sampling::Assembly
-                    && sag.is_some()
-                    && !self.corners.is_empty()
-                    && self.pockets.is_empty()
-                    && matches!(self.source, Source::Levels(_)),
+                if sag.is_some() { mode } else { Sampling::Grid },
             )?;
             // A short turn may miss the volume test by a fraction.
             // Try a proportional correction before halving its allowance.
@@ -578,7 +574,7 @@ impl Route {
                     }
                     halves.push(w[1]);
                 }
-                let paired = self.connect(&halves, &ring, &ring, steps, None, false)?;
+                let paired = self.connect(&halves, &ring, &ring, steps, None, Sampling::Grid)?;
                 if (paired.volume() / self.volume - 1.).abs() <= 0.0048 {
                     return Ok(Some(paired));
                 }
@@ -604,7 +600,7 @@ impl Route {
         inner: &[Pair],
         steps: usize,
         error: Option<f64>,
-        outline: bool,
+        mode: Sampling,
     ) -> Result<Mesh> {
         let mut m = Mesh::default();
         let n = ring.len() as u32;
@@ -711,7 +707,11 @@ impl Route {
             }
         } else {
             // Reserve both ends before adding interior cap points.
-            let outline = outline && m.faces.len() + 4 * n as usize <= MAX_TRIANGLES;
+            let outline = mode == Sampling::Assembly
+                && !self.corners.is_empty()
+                && self.pockets.is_empty()
+                && matches!(self.source, Source::Levels(_))
+                && m.faces.len() + 4 * n as usize <= MAX_TRIANGLES;
             for (i, t) in [(0, stations[0]), (top, *stations.last().unwrap())] {
                 let center = m.vertices.len() as u32;
                 m.vertices.push(self.frame(t)[0]);
@@ -742,7 +742,9 @@ impl Route {
                 }
             }
         }
-        if error.is_some_and(|e| self.reduce(&mut m, stations, e))
+        // A full rail retry must keep the same end triangulation. Skip only
+        // wall reduction, after the original cap refinement has run.
+        if (mode != Sampling::FullRails && error.is_some_and(|e| self.reduce(&mut m, stations, e)))
             || sheets[0].len() > 1
             || sheets
                 .iter()

@@ -219,7 +219,7 @@ pub(crate) fn smooth(m: &Mesh, degrees: u8, planes: bool, solid: &Solid, adaptiv
     // A trimmed turning can still have uninterrupted rims. Its stock
     // check proves every tool stays clear of these arcs. Respect low
     // crease angles chosen for deliberately faceted surfaces.
-    if adaptive
+    if (adaptive || matches!(solid, Solid::Revolve(b) if b.untrimmed()))
         && (out.normals.len() == m.vertices.len()
             || degrees >= 35 && matches!(solid,Solid::Revolve(body) if body.prisms().is_some()))
     {
@@ -233,6 +233,11 @@ pub(crate) fn smooth(m: &Mesh, degrees: u8, planes: bool, solid: &Solid, adaptiv
                 }
             }
             _ => {}
+        }
+    }
+    if let Solid::Extrude(p) = solid {
+        if degrees >= 35 {
+            p.boundary.shade_arcs(&out.mesh, &mut out.normals);
         }
     }
     if let Solid::Revolve(body) = solid {

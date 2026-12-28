@@ -1,5 +1,10 @@
 //! Recover safe quad cells and write indexed OBJ faces.
 use super::*;
+pub(super) mod caps;
+mod joints;
+mod normals;
+mod plates;
+mod rails;
 pub(super) use crate::mesh::quad::cell;
 use crate::mesh::{
     quad::{join, sharp},
@@ -16,13 +21,23 @@ pub(super) fn arity([a, _, _, d]: [u32; 4]) -> usize {
     }
 }
 pub(super) fn polygons(m: &Mesh) -> impl Iterator<Item = [u32; 4]> + '_ {
-    faces(m, false)
+    faces(m, false, QUAD_WARP)
 }
-fn faces(m: &Mesh, panel: bool) -> impl Iterator<Item = [u32; 4]> + '_ {
+fn faces(m: &Mesh, panel: bool, warp: f64) -> impl Iterator<Item = [u32; 4]> + '_ {
     let mut remaining = m.faces.as_slice();
     std::iter::from_fn(move || {
         let &[a, b, c] = remaining.first()?;
-        let face = join(m, remaining, panel, QUAD_WARP).unwrap_or([a, b, c, a]);
+        let face = join(m, remaining, panel, QUAD_WARP)
+            .or_else(|| {
+                if warp <= QUAD_WARP {
+                    return None;
+                }
+                let q = join(m, remaining, panel, warp)?;
+                let [a, b, c, d] = q.map(|i| m.vertices[i as usize][2]);
+                // A true rail cell has two distinct height stations.
+                (a != c && ((a == b && c == d) || (a == d && b == c))).then_some(q)
+            })
+            .unwrap_or([a, b, c, a]);
         remaining = &remaining[arity(face) - 2..];
         Some(face)
     })
@@ -95,13 +110,14 @@ fn sheet(mesh: &Mesh, sag: f64, mut emit: impl FnMut([u32; 4])) {
 fn borders(
     mesh: &Mesh,
     panel: bool,
+    split: bool,
     fits: impl Fn([Point; 4]) -> bool,
     mut emit: impl FnMut([u32; 4]),
 ) {
     let mut tris = Vec::new();
-    for q in faces(mesh, panel) {
+    for q in faces(mesh, panel, QUAD_WARP) {
         if arity(q) == 4 {
-            if !panel && sharp(mesh, q) && fits(q.map(|i| mesh.vertices[i as usize])) {
+            if split && sharp(mesh, q) && fits(q.map(|i| mesh.vertices[i as usize])) {
                 let [a, b, c, d] = q;
                 tris.push([a, b, c, a]);
                 tris.push([a, c, d, a]);
@@ -165,7 +181,7 @@ fn cut_caps(m: &Mesh, emit: impl FnMut([u32; 4])) {
         return original.into_iter().for_each(emit);
     }
     let mut trial = Vec::new();
-    borders(m, false, flat, |q| trial.push(q));
+    borders(m, false, true, flat, |q| trial.push(q));
     let peak = |faces: &[[u32; 4]]| {
         let mut count = vec![0; m.vertices.len()];
         for &q in faces {
@@ -198,11 +214,17 @@ pub(super) fn obj(
             faces[index].iter().copied().for_each(&mut emit)
         } else {
             match (sag, part.solid.as_ref()) {
+                (Some(t), crate::eval::Solid::Route(r)) if r.is_spline() => {
+                    faces(m, false, t * 0.5).for_each(emit)
+                }
                 (Some(t), crate::eval::Solid::Sheet(_)) => sheet(m, t, emit),
                 (Some(t), crate::eval::Solid::Panel(p)) if p.bowl().is_none() => {
-                    borders(m, true, p.cell_check(t), emit)
+                    borders(m, true, false, p.cell_check(t), emit)
                 }
-                (_, crate::eval::Solid::Revolve(_)) if batch.refined[index] => cut_caps(m, emit),
+                _ if batch.refined[index] == Refinement::Plate => {
+                    borders(m, false, false, |p| p.iter().all(|v| v[2] == p[0][2]), emit)
+                }
+                _ if batch.refined[index] == Refinement::Cut => cut_caps(m, emit),
                 _ => polygons(m).for_each(emit),
             }
         }
@@ -220,6 +242,7 @@ pub(super) fn obj(
         writeln!(out, "# Draft: {note}").unwrap();
     }
     let mut start = 1;
+    let mut directions = normals::Directions::default();
     for (i, (part, &index)) in scene.parts().iter().zip(&batch.indices).enumerate() {
         let m = &batch.shapes[index];
         writeln!(out, "o {}", part.path).unwrap();
@@ -228,6 +251,18 @@ pub(super) fn obj(
             writeln!(out, "v {x} {y} {z}").unwrap();
         }
 
+        let lighting = if sag.is_some() && strips.is_none() {
+            normals::Corners::emit(
+                &mut out,
+                part,
+                m,
+                &mut directions,
+                batch.adaptive_rounds,
+                batch.refined[index],
+            )
+        } else {
+            None
+        };
         let mut ids = HashMap::new();
         let mut face = 0;
         visit(index, part, &mut |points| {
@@ -253,6 +288,12 @@ pub(super) fn obj(
                 write!(out, " {}", start + points[k]).unwrap();
                 if atlas.is_some() {
                     write!(out, "/{}", indices[k]).unwrap()
+                }
+                if let Some(ref normals) = lighting {
+                    if atlas.is_none() {
+                        out.push('/');
+                    }
+                    write!(out, "/{}", normals.index(points[k], points[(k + 1) % n])).unwrap()
                 }
             }
             out.push('\n')

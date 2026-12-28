@@ -25,7 +25,7 @@ print(json.dumps(dict(path=sys.executable,version=sys.version.split()[0],
     assembly=works("numpy trimesh scipy.spatial rtree shapely") and hasattr(__import__("shapely"),"polygons"),
     step=works("OCP.STEPControl OCP.BRepAlgoAPI"))))
 `
-const groups = {landmarks:'Photo landmarks',tracing:'Mark tracing',assembly:'Assembly checks',step:'STEP fit checks'}
+const groups = {landmarks:'Optional Python image tools',tracing:'Mark tracing',assembly:'Assembly checks',step:'STEP fit checks'}
 function capture(command, args, timeout=15000) {
   const result = spawnSync(command, args, {encoding:'utf8',timeout,windowsHide:true})
   if (result.status === 0) return result.stdout.trim()

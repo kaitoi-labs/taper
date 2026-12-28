@@ -2,10 +2,12 @@
 
 ## Check the available tools
 
-For photo builds, detailed assemblies, fit checks or Replay, run the modeling CLI with `doctor --json` once before choosing helpers. The CLI can be local, global or a native build. Use the reported `python` path (quoted) for helper commands, including examples that say `python3`. Standard builds, previews and exports need no Python.
+Check `--help` on the same CLI you use to build. When it lists `photo IMAGE`, use [built-in measurements and comparisons](photo-fit.md#choose-a-photo-check) directly. These, standard builds, previews and exports need no Python or tool downloads. A missing optional Python check in `doctor` does not disable `photo`. Older and minimal builds can omit the command. Keep the pinned CLI.
 
-- If a needed check is missing and downloads are allowed, run the same CLI with `tools install --vision` for photo landmarks and mark tracing, or `tools install` for assembly and STEP checks too. Recheck once. Use the isolated environment. Never install into the system or the user's project.
-- If setup is blocked, the command is missing or a helper fails, continue with the built-in tools. Compare same-scale crops by eye, count features, check clearances from a second angle and explain what remains unverified. Skip irrelevant setup. Do not require Blender for modeling.
+For optional helpers such as mark tracing, recorded assessments, assembly checks or Replay, run `doctor --json` once when needed. Use the reported `python` path (quoted), including for examples that say `python3`.
+
+- If a needed check is missing and downloads are allowed, run the same CLI with `tools install --vision` for Python photo tools or `tools install` for assembly and STEP checks too. Recheck once. Use the isolated environment. Never install into the system or the user's project.
+- If setup is blocked, a command is missing or a helper fails, continue with available tools. Compare same-scale crops by eye, count features, check clearances from a second angle and explain what remains unverified. Do not require Blender for modeling.
 
 ## Desktop file previews
 
@@ -18,7 +20,7 @@ If supported and a signed download is available, use `files install` for the fir
 For multi-step builds, share one local report link early and update it as you work. Use [report.mjs](../scripts/report.mjs) relative to this skill with Node.js 20.11 or newer. Keep the report in the project. Skip this for quick edits, a user opt-out or a restricted deliverable list.
 
 1. Run `node scripts/report.mjs start REPORT --title "…" --photo PHOTO` and link `REPORT/index.html`. Omit missing inputs. Include `--model` only when known. Use `--portrait` for tall objects.
-2. Show a draft inline as soon as the shape is recognizable and again after meaningful changes. Save separate captures. Run `node scripts/report.mjs update REPORT --preview preview.ppm --script SOURCE --capture VIEW --note "…"` at each checkpoint. The native preview can be the capture. Say what changed, what the comparison showed and what needs fixing. Keep going unless the user requested a pause.
+2. Show a draft inline as soon as the shape is recognizable and again after meaningful changes. Save separate captures. Run `node scripts/report.mjs update REPORT --preview preview.ppm --script SOURCE --capture VIEW --note "…"` at each checkpoint. Use a model view for `--preview`. For photos, show the matched sheet as `--capture` when available and note the evidence, the parameter or shape it changed and what still needs checking. For recorded Replay stages keep the model capture and share the sheet separately. Keep going unless the user requested a pause.
 3. Export GLB, STEP and OBJ from the final source. `deliver` leaves out OBJ, so also run `export SOURCE OUT.obj --chord auto`, or repeat the GLB's own `--chord`. Without a chord, OBJ can be many times larger. Update with the final native preview and `--script SOURCE --glb GLB --step STEP --obj OBJ` **before** starting [Blender](preview.md). If available, render the unchanged GLB with Cycles. Run `node scripts/report.mjs finish REPORT` with `--cycles PNG` only on success. Otherwise keep the native preview. Include `--wire PNG` for a real wireframe of that OBJ and `--cad PNG` for actual STEP edges when available. **Before finishing, open the report and check that Script, GLB, STEP and OBJ all have links.** If an export fails, keep the other links and name the missing one in `--checks`. Note limitations in `--summary`.
 
 On the final report update or finish, pass `--checks "…"` with the checks actually performed and any important omissions. For example, `--checks "Matched front and side previews by eye. STEP interference unverified."` An available helper alone is no evidence that a check passed. Leave out local paths and machine details.
