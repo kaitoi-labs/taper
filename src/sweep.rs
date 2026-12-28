@@ -146,7 +146,7 @@ fn strips<T: Copy>(
 }
 
 // Remove unused vertices inside cutouts.
-fn compact(m: &mut Mesh) {
+pub(crate) fn compact(m: &mut Mesh) {
     let mut remap = vec![0; m.vertices.len()];
     for &v in m.faces.iter().flatten() {
         remap[v as usize] = 1

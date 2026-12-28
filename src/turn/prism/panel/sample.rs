@@ -61,7 +61,7 @@ impl Panel {
                 false,
                 q.adaptive.map(|_| Sampling::Assembly),
                 false,
-                Some((self, spacing, regular)),
+                Some(super::super::cap::Alignment::Panel(self, spacing, regular)),
                 body.faces
                     .iter()
                     .enumerate()

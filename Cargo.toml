@@ -8,6 +8,19 @@ publish = false
 description = "Parametric solid modeling with named edits, STEP export and mesh delivery"
 include = ["/src/**", "/examples/**", "/LICENSE", "/README.md", "/docs/**"]
 
+[workspace]
+members = ["vision", "vision/core"]
+default-members = ["."]
+resolver = "2"
+
+[features]
+default = ["photo"]
+photo = ["dep:photo-vision"]
+
+# Native command only. The geometry guest has no image decoder.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+photo-vision = { path = "vision", optional = true }
+
 [lib]
 name = "modeling"
 
@@ -28,3 +41,11 @@ opt-level = 0
 name = "file_preview"
 crate-type = ["staticlib"]
 path = "src/cli/file_preview.rs"
+
+# Compile the optional photo guest independently of the geometry guest.
+[profile.vision]
+inherits = "release"
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

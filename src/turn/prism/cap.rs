@@ -1,10 +1,18 @@
 //! Close the rings left by neighboring layers. A planar cap may have holes.
 use super::*;
 use crate::mesh::{quad, Mesh, Sampling};
+mod adjacency;
 mod collar;
 mod perforated;
 
 const MAX_CAP_VERTICES: usize = 4096;
+
+pub(super) enum Alignment<'a> {
+    Panel(&'a Panel, V, bool),
+    Seats(&'a [Seat]),
+}
+mod seat;
+pub(crate) use seat::Seat;
 impl Edge {
     pub(super) fn demand(self, scale: V) -> f64 {
         if self.angle == 0. {
@@ -157,6 +165,7 @@ impl Boundary {
             })
             .collect()
     }
+
     pub(crate) fn extrusion(
         &self,
         quality: crate::mesh::Resolution,
@@ -225,12 +234,17 @@ impl Boundary {
         compact: bool,
         mode: Option<Sampling>,
         bands: bool,
-        panel: Option<(&Panel, V, bool)>,
+        alignment: Option<Alignment<'_>>,
         faces: impl Iterator<Item = (&'a Face, &'a Vec<Ring>)>,
     ) -> Result<Mesh> {
         // At an internal tangency, identical spacing would overlap
         // the first chords. Bisect only the end intervals of the outer
         // arc, retaining every shared ray between them.
+        let (panel, seats) = match alignment {
+            Some(Alignment::Panel(p, scale, regular)) => (Some((p, scale, regular)), &[][..]),
+            Some(Alignment::Seats(seats)) => (None, seats),
+            None => (None, &[][..]),
+        };
         let support = mode == Some(Sampling::Contour);
         let scales = (support && compact).then(|| self.coupled_scales());
         let scales = scales.as_ref().unwrap_or(&self.scales);
@@ -263,6 +277,9 @@ impl Boundary {
                 Some(&([0., 0.], _, false)) if pattern => {
                     (quality.for_radius(norm(xy(e.a))), false)
                 }
+                Some(&(p, _, false)) if seats.iter().any(|s| s.center == p) => {
+                    (quality.radial, false)
+                }
                 Some(&(_, r, b)) => (quality.for_radius(r), b),
                 None if e.angle != 0. => (
                     independent_grid.map_or(quality.radial, |grid| {
@@ -286,6 +303,18 @@ impl Boundary {
             (0..=end)
                 .filter(move |&i| i % 2 == 0 || refine && (i == 1 || i + 1 == end))
                 .map(move |i| (i, end))
+        };
+        let columns = |e: Edge| {
+            let ts = e.fractions(seats);
+            let n = ts.len().saturating_sub(1);
+            ts.into_iter()
+                .enumerate()
+                .map(move |(i, t)| (i, n, Some(t)))
+                .chain(
+                    samples(e)
+                        .take(if n == 0 { usize::MAX } else { 0 })
+                        .map(|(i, n)| (i, n, None)),
+                )
         };
         let mut mesh = Mesh::default();
         let mut index = BTreeMap::new();
@@ -348,8 +377,11 @@ impl Boundary {
                 for wire in outlines {
                     let mut ids = vec![];
                     for &e in wire {
-                        for (i, steps) in samples(e).take_while(|&(i, n)| i < n) {
-                            ids.push(vertex(&mut mesh, e.sample(i, steps)));
+                        for (i, steps, t) in columns(e).take_while(|&(i, n, _)| i < n) {
+                            ids.push(vertex(
+                                &mut mesh,
+                                t.map_or_else(|| e.sample(i, steps), |t| e.at(t)),
+                            ));
                         }
                     }
                     if !up {
@@ -408,6 +440,7 @@ impl Boundary {
                     if face.cap.is_some()
                         && (perforated
                             || independent_grid.is_some()
+                            || !seats.is_empty()
                             || mesh.faces[base..].iter().any(|ids| {
                                 let [a, b, c] = ids.map(|i| xy(mesh.vertices[i as usize]));
                                 let (u, v) = (sub(b, a), sub(c, a));
@@ -415,15 +448,30 @@ impl Boundary {
                             }))
                     {
                         finish_cap(&mut mesh, base, up, support);
-                        if (mode == Some(Sampling::Assembly) || perforated && mode.is_none())
+                        if (!seats.is_empty()
+                            || mode == Some(Sampling::Assembly)
+                            || perforated && mode.is_none())
                             && panel.is_none()
                         {
                             balance_cap(&mut mesh, base, up);
-                        } else if mode == Some(Sampling::Detail) {
+                        }
+                        if !seats.is_empty() || mode == Some(Sampling::Detail) {
                             // One pass at a mean ratio of 0.5. Shorter rim
                             // chords otherwise leave long fans across the cap.
-                            let limit =
-                                (2 * mesh.faces.len() - base).min(crate::mesh::MAX_TRIANGLES);
+                            let count = mesh.faces.len() - base;
+                            // Contact caps already had an aspect-ratio pass. Limit
+                            // secondary supports to the longest remaining slivers.
+                            let extra = if seats.is_empty() {
+                                count
+                            } else {
+                                let divisor = if seats.iter().any(|s| !s.angles.is_empty()) {
+                                    2
+                                } else {
+                                    3
+                                };
+                                (count / divisor).min(512)
+                            };
+                            let limit = (mesh.faces.len() + extra).min(crate::mesh::MAX_TRIANGLES);
                             self::support(&mut mesh, base, up, Some((limit, 4. * 3f64.sqrt())));
                         }
                     }
@@ -447,12 +495,13 @@ impl Boundary {
                 }
                 let mut left = vec![vertex(&mut mesh, wire[0].a)];
                 left.extend(wire[k + 1..].iter().rev().map(|e| vertex(&mut mesh, e.a)));
-                for (i, count) in samples(sides[0]).skip(1) {
-                    let mut right = vec![vertex(&mut mesh, sides[0].sample(i, count))];
+                for (i, count, t) in columns(sides[0]).skip(1) {
+                    let at = |e: Edge| t.map_or_else(|| e.sample(i, count), |t| e.at(t));
+                    let mut right = vec![vertex(&mut mesh, at(sides[0]))];
                     if i == count {
                         right.extend(wire[1..k].iter().map(|e| vertex(&mut mesh, e.b)));
                     } else {
-                        right.push(vertex(&mut mesh, sides[1].sample(i, count)));
+                        right.push(vertex(&mut mesh, at(sides[1])));
                     }
                     let (mut a, mut b) = (0, 0);
                     let height = |id: u32| mesh.vertices[id as usize][2];
@@ -635,6 +684,72 @@ pub(super) fn finish_cap(m: &mut Mesh, start: usize, up: bool, refine: bool) {
         support(m, start, up, None)
     }
 }
+// Settle one orientation of the horizontal patches after spacing their
+// straight boundaries. Only free interior sites move, and only in XY.
+pub(crate) fn space_cap(
+    m: &mut Mesh,
+    start: usize,
+    up: bool,
+    limit: usize,
+    rim: &[bool],
+    light: bool,
+) -> Option<()> {
+    let legal = |m: &Mesh| {
+        m.faces[start..].iter().all(|f| {
+            let [a, b, c] = f.map(|id| xy(m.vertices[id as usize]));
+            stable(if up { [a, b, c] } else { [c, b, a] })
+        })
+    };
+    if !legal(m) {
+        return None;
+    }
+    let sort = |m: &mut Mesh| {
+        order(
+            &mut m.faces[start..],
+            |i| xy(m.vertices[i as usize]),
+            up,
+            true,
+        )
+    };
+    sort(m);
+    // Longest edge insertion followed by damped neighbor averaging.
+    // Bound the work and reject folds at either delivery scale.
+    let (rounds, threshold) = if light { (2, 9.) } else { (3, 7.) };
+    for _ in 0..rounds {
+        let old = m.faces.len();
+        split_slivers(m, start, up, Some((limit, threshold)), false);
+        let mut sum = vec![([0., 0.], 0.); m.vertices.len()];
+        for _ in 0..4 {
+            sum.fill(([0., 0.], 0.));
+            for tri in &m.faces[start..] {
+                for k in 0..3 {
+                    let a = tri[k] as usize;
+                    if rim.get(a) == Some(&true) {
+                        continue;
+                    }
+                    let p = m.vertices[tri[(k + 1) % 3] as usize];
+                    sum[a].0[0] += p[0];
+                    sum[a].0[1] += p[1];
+                    sum[a].1 += 1.;
+                }
+            }
+            for (p, &([x, y], n)) in m.vertices.iter_mut().zip(&sum) {
+                if n > 0. {
+                    p[0] = (p[0] + x / n) * 0.5;
+                    p[1] = (p[1] + y / n) * 0.5;
+                }
+            }
+            if !legal(m) {
+                return None;
+            }
+        }
+        sort(m);
+        if old == m.faces.len() {
+            break;
+        }
+    }
+    Some(())
+}
 // A planar cap can have long fans even after local diagonal exchanges.
 // Spend a few interior vertices only when they remove more slivers than
 // they cost in new faces. Leave the shared perimeter and hole loops fixed.
@@ -685,29 +800,42 @@ fn balance_cap(m: &mut Mesh, start: usize, up: bool) {
 // Split the longest internal diagonal of a sliver with its neighbor.
 // Keep all perimeter vertices and edges fixed.
 fn support(m: &mut Mesh, start: usize, up: bool, plan: Option<(usize, f64)>) {
+    split_slivers(m, start, up, plan, true)
+}
+fn split_slivers(m: &mut Mesh, start: usize, up: bool, plan: Option<(usize, f64)>, bias: bool) {
     let (limit, scale) = plan.unwrap_or((usize::MAX, 90.));
-    let mut edges = BTreeMap::new();
     let end = m.faces.len();
-    let mut used = vec![false; end - start];
+    let adaptive = plan.is_some();
+    let length = |a, b| {
+        let v = sub(a, b);
+        dot(v, v)
+    };
+    // Only slivers can request an edge split. Measure each triangle once
+    // and keep input order for equal lengths, including at a shared edge.
+    let mut candidates = Vec::new();
+    for (i, &t) in m.faces.iter().enumerate().skip(start) {
+        let [a, b, c] = t.map(|j| xy(m.vertices[j as usize]));
+        let lens = [length(a, b), length(b, c), length(c, a)];
+        if side(a, b, c).abs() * scale < lens.iter().sum() {
+            let k = (0..3).max_by(|&x, &y| lens[x].total_cmp(&lens[y])).unwrap();
+            candidates.push((i, k, lens[k]));
+        }
+    }
+    if candidates.is_empty() {
+        return;
+    }
+    if adaptive {
+        candidates.sort_by(|a, b| b.2.total_cmp(&a.2));
+    }
+    let mut edges = std::collections::HashMap::with_capacity(3 * (end - start));
     for (i, &[a, b, c]) in m.faces.iter().enumerate().skip(start) {
         for [x, y, z] in [[a, b, c], [b, c, a], [c, a, b]] {
             edges.insert((x, y), (i, z));
         }
     }
-    let adaptive = plan.is_some();
-    let mut candidates: Vec<_> = (start..end).collect();
-    if adaptive {
-        let longest = |i: usize| {
-            let [a, b, c] = m.faces[i].map(|j| xy(m.vertices[j as usize]));
-            [sub(a, b), sub(b, c), sub(c, a)]
-                .map(|d| dot(d, d))
-                .into_iter()
-                .fold(0., f64::max)
-        };
-        candidates.sort_by(|&i, &j| longest(j).total_cmp(&longest(i)));
-    }
+    let mut used = vec![false; end - start];
     let prior = m.vertices.len();
-    for i in candidates {
+    for (i, k, _) in candidates {
         if m.faces.len() + 2 > limit {
             break;
         }
@@ -715,16 +843,7 @@ fn support(m: &mut Mesh, start: usize, up: bool, plan: Option<(usize, f64)>) {
             continue;
         }
         let mut t = m.faces[i];
-        let [a, b, c] = t.map(|j| xy(m.vertices[j as usize]));
-        let length = |a, b| {
-            let v = sub(a, b);
-            dot(v, v)
-        };
-        let lens = [length(a, b), length(b, c), length(c, a)];
-        if side(a, b, c).abs() * scale >= lens.iter().sum() {
-            continue;
-        }
-        t.rotate_left((0..3).max_by(|&x, &y| lens[x].total_cmp(&lens[y])).unwrap());
+        t.rotate_left(k);
         let [x, y, z] = t;
         if let Some((j, w)) = edges.remove(&(y, x)) {
             if used[j - start] {
@@ -733,7 +852,7 @@ fn support(m: &mut Mesh, start: usize, up: bool, plan: Option<(usize, f64)>) {
             // Bias toward the close pair, where the fan opens out.
             let a = m.vertices[x as usize];
             let b = m.vertices[y as usize];
-            let t = if !adaptive {
+            let t = if !adaptive || !bias {
                 0.5
             } else if length(xy(a), xy(m.vertices[z as usize]))
                 < length(xy(b), xy(m.vertices[z as usize]))
@@ -798,18 +917,16 @@ pub(super) fn improve(faces: &mut [[u32; 3]], point: impl Fn(u32) -> V, up: bool
 pub(super) fn order(faces: &mut [[u32; 3]], point: impl Fn(u32) -> V, up: bool, delaunay: bool) {
     let orient = |[a, b, c]: [u32; 3]| if up { [a, b, c] } else { [c, b, a] };
     let quality = |ids: [u32; 3]| ratio(orient(ids).map(&point));
-    // Lookups only. The face walk determines every exchange, so hash
-    // order cannot change the output. Reuse the table between passes.
-    let mut edges = std::collections::HashMap::<_, (usize, u32)>::with_capacity(2 * faces.len());
+    let mut edges = adjacency::Edges::new(faces.len());
     for _ in 0..if delaunay { 48 } else { 12 } {
-        edges.clear();
+        edges.reset(faces);
         let mut changed = false;
         for i in 0..faces.len() {
             let mut tri = faces[i];
             for _ in 0..3 {
                 tri.rotate_left(1);
                 let [a, b, c] = tri;
-                if let Some(&(j, d)) = edges.get(&(b, a)) {
+                if let Some((j, d)) = edges.opposite(i, tri) {
                     // An earlier exchange may have retired this diagonal.
                     if ![a, b, d].iter().all(|v| faces[j].contains(v)) {
                         continue;
@@ -833,7 +950,6 @@ pub(super) fn order(faces: &mut [[u32; 3]], point: impl Fn(u32) -> V, up: bool, 
                         break;
                     }
                 }
-                edges.insert((a, b), (i, c));
             }
         }
         if !changed {

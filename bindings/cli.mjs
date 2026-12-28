@@ -16,6 +16,7 @@ if (args[0] === 'deliver' && args.length >= 5 && args.at(-2) === '--atlas') {
 const [cmd, arg, dest, quality = 'auto', layout = 'assembly', view = 'iso', stepLayout = 'auto'] = args
 const id = Object.keys(bin)[0]
 const help = `${name} ${version}
+  ${id} photo IMAGE [--plan PLAN.json] [--compare SAVED CANDIDATE] [--output NEW.png]
   ${id} doctor [--json]
   ${id} tools install [--replay | --vision]
   ${id} files status [--json] | install [PATH] | update [PATH] | uninstall
@@ -95,7 +96,9 @@ const previousFiles = new Map([
     '7f74c9ee90fe44fd6becc0c59f692d20d4723d05ca3fe76b7f5c3a86bb633ffc','833048521da1514359e13663bf25df10a56d32a85b8ecdd614aa79903311f00d']],
   [join('references', 'materials.md'), ['7bd82a5eb97e2866e127ff6b1c8955ec3d03778def463437702f43a0a3c153b8', 'b2223fa2b85d7e8a5d25d7d167523a948dd2f7247fa0888b1e17af8a58977487']],
   [join('tools', 'check_fit.py'), ['7a17cadadefe70cd912cc88a84d0762f22f91482d9eef24d3c8bbd92b40ef9d2']],
+  [join('references', 'quality.md'), ['bf063cffcd3c660419fa97fb2df9a406968de98c356350c7d706404f881d2b09']],
   [join('references', 'photo-fit.md'), [
+    '42c58a913fe6c97cb63f1aafb7b74e0742c6cc66f4e10a9e5703bde1128997ed',
     'c4342e13a0566d0296db8d42c68dd09e35be1c31b22652c55fa8d8cbc2da1884',
     '986a162e0c63b533bc0c10d264ea614303426e827f43a55445fe58bbbcc35057',
     'bfb6f6a4a7b6fdfe4a3fe30865360d37d66a8a20aff8c736bec020740f072d12',
@@ -124,11 +127,15 @@ const previousFiles = new Map([
     'e99a4daf8411619d00618446c083fee5d8953e9246c91bf0c4fda95d4bdfe874']],
   [join('references', 'catalog.md'), ['3457e03594de109373f449f9c9e1045c57e38722f57fea214bd6455d5882d37d']],
   [join('references', 'construction.md'), ['e7fc7a8f5bf7fbca297bcfcc221d89d09cf475385d5250e58112d041f6aae5ff']],
-  [join('references', 'workflow.md'), ['b85d9d278a9ca80af717f4d3bb8783bc19efe88c9ecf85b4d505824d567e8764']],
+  [join('references', 'workflow.md'), [
+    'd31cdb36b840d67c529f85e3612851a84aa14e62774fd8f9c434489ad2ef0c8b',
+    'b85d9d278a9ca80af717f4d3bb8783bc19efe88c9ecf85b4d505824d567e8764',
+  ]],
   [join('scripts', 'report.mjs'), ['adc8c468d7b988cc23c695cd5c4fe5cafc4c215db274c3f855b28481a55db37e', '27c7caea115408d134aea65444c4a52e243045db55b61582d3cdbabb889834a8']],
   [join('scripts', 'depth.py'), ['da0fd3fc6c449980effd0fe8b3bae01da0c6c3018c8a9b2b4b6909752870f7d9']],
   ['USAGE.md', ['ccce3e0998fe865834d8d03e7645009b3d30ef820ebfd5e307aff7995ba89e5a', '4af8ae64db64d95631d7035847337e793ea1370dcd3b45babdd69f3b70d5f883', '9edfe281df199f9f4a304d526bcc7d40e80805668f36cb0679ff480bbf1769ab', 'e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
   ['SKILL.md', [
+    'acc89b3d76fd8ce7b8181f52da91155936749d9eb8f7185187d450fe9940717b',
     '61b433f384054d9e02b3391684c84bab613ba0a45844ff8d92bce77e6b4c074e',
     'f7233a7761563a06f606ae3de5bfcc1bd81366bcee53d245d005337bb5a79a83',
     '04bd402bea5e12c6417015159d2eddc217a5feeebb5d55d532231640a0b3380a',
@@ -191,6 +198,10 @@ async function checkInstalled(from, to, existing, updates) {
 try {
   if (cmd === undefined || cmd === '--help') console.log(help)
   else if (cmd === '--version') console.log(version)
+  else if (cmd === 'photo') {
+    const { photo } = await import('./photo.mjs')
+    await photo(id, args.slice(1))
+  }
   else if (['files','doctor','tools','replay'].includes(cmd)) {
     const { files, fileStatus } = await import('./src/cli/files.mjs')
     const manifest = JSON.parse(await readFile(join(root,'src/cli/previews.json')))
@@ -294,6 +305,12 @@ try {
     console.log(data.message)
   } else throw Error(help)
 } catch (error) {
-  console.error(error.message)
-  process.exitCode = 1
+  if (cmd === 'photo') {
+    const code = error instanceof WebAssembly.RuntimeError ? 'vision_resource_limit' : error.message
+    console.error(JSON.stringify({version:1, error:code, help:id + ' photo --help'}))
+    process.exitCode = 2
+  } else {
+    console.error(error.message)
+    process.exitCode = 1
+  }
 }

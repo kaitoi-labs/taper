@@ -1,20 +1,76 @@
 # Fit details to a photograph
 
+## Choose a photo check
+
+Use the project's CLI for the commands below. If its `--help` lists `photo IMAGE`, run `photo reference.jpg` on the original JPEG or PNG. Open it upright. Place points in the reported pixel grid after orientation, from the top left, x right and y down. Convert clicks on a scaled preview back to that grid. If `photo` is absent, keep the pinned version and [compare by eye or with the optional helper](quality.md#optional-matched-crops).
+
+- **No known dimensions** — work in proportions, mark any assumed size and [match the view](#set-the-view). Skip calibration. You can still [compare renders](#compare-revisions).
+- **One known length** — run `photo reference.jpg --plan segment.json` with the actual endpoints and length. The example below gives 0.5 mm per pixel along that segment. Perspective can change scale elsewhere.
+- **Known points on a flat face** — [measure that plane](#measure-a-plane). Keep the back, raised controls and curved surfaces separate. Never infer depth from a single view.
+
+```json
+{"version":1,"op":"inspect","anchor":{"points_px":[[10,10],[90,10]],"length_mm":40}}
+```
+
+## Measure a plane
+
+Run `photo reference.jpg --plan plane.json`. Replace these illustrative values with independent evidence. Use at least four well-spaced `fit` points with known coordinates in mm. Reserve at least two other known points as `check` landmarks. Measure unknowns as `probe` points. Never borrow dimensions from the model you are testing. In this ideal square the span should be 20 mm.
+
+```json
+{
+  "version":1, "op":"plane", "plane_id":"plate",
+  "landmarks":[
+    {"id":"a","role":"fit","pixel":[10,10],"xy_mm":[0,0]},
+    {"id":"b","role":"fit","pixel":[90,10],"xy_mm":[40,0]},
+    {"id":"c","role":"fit","pixel":[90,90],"xy_mm":[40,40]},
+    {"id":"d","role":"fit","pixel":[10,90],"xy_mm":[0,40]},
+    {"id":"e","role":"check","pixel":[50,20],"xy_mm":[20,5]},
+    {"id":"f","role":"check","pixel":[50,80],"xy_mm":[20,35]},
+    {"id":"left","role":"probe","pixel":[30,50]},
+    {"id":"right","role":"probe","pixel":[70,50]}
+  ],
+  "spans":[["left","right"]]
+}
+```
+
+- Use `"pixel":null` for hidden points. Leave precise clicks alone. For an isolated dark mark add `"dark_radius_px":8` (3–64). For a circular opening probe use `"rim_radius_px":12` (5–64) instead. Check the physical rim against the image since shadows can be off center.
+- For approximate clicks add `"rough":true` at the plan level. Only for similar dark calibration marks with the same explicit radius, also try `"retry_group":["a","b","c","d","e","f"]`. Inspect recovered centers. Never tune clicks to force a desired dimension.
+- To check a probe independently, add `"verify":{"plane_id":"plate","source":"drawing","tolerance_mm":1,"points":[{"id":"left","xy_mm":[10,20]}]}` with real drawing values and tolerance.
+- Read `status` even on exit zero. For `withheld`, report the `reason` and stay with ratios. For `review`, inspect `position_check` and resolve the discrepancy before claiming a match. Even if `accepted`, check each `issue` and use only valid `xy_mm` and non-null `length_mm`. Treat `one_px_each_mm` as click sensitivity. Do not claim manufacturing accuracy.
+- Round to the supported precision. Drive the relevant parameter, e.g. divide a row span by the number of **intervals** for pitch. Rebuild and check an unused feature, its neighbours and the original silhouette. Keep estimates labeled.
+
 ## Check each distinctive part
 
 Start with the supplied view. Align the whole export [once](#set-the-view). Choose tight crops that include a fixed neighbour. Keep their positions across edits, even if a part drifts. For a first build compare the photo and preview, then save the working view for the next comparison.
 
-When the Python tools are ready, use [quality.py with a crop plan](quality.md#optional-matched-crops). Open the `--sheet` output. Without the tools, zoom the same rectangles side by side. For each part, describe one visible difference or the specific evidence for a match.
+Open the photo and first preview side by side. After a change, [compare both revisions](#compare-revisions). For each part, describe one visible difference or the specific evidence for a match.
 
 - Follow both outlines from the seat to the tip. Where does a straight run begin to bend, flatten or narrow?
 - Look for a back edge, visible background or an interior floor. Contrast alone cannot tell a through opening from a pocket, paint or shadow. Mark uncertain depth as inferred.
 - Follow the rim under the edge. Is it sharp, chamfered or rounded? Where does a shoulder flow into the next surface, seat against it or leave a gap?
 
-Reopen the same crops after the correction and a representative edit. Compare against the saved version at the same settings. Restore a better local shape if a refinement loses it. The helper checks your recorded judgments with `--assess`. It cannot infer geometry. Show the most informative comparison and call out unresolved parts.
+Reopen the same crops after the correction and a representative edit. Restore a better local shape if a refinement loses it. Inspect a second angle or an exposed section for depth, fit and hidden details. Show the most informative comparison and call out unresolved parts.
+
+## Compare revisions
+
+Use two real renders. Match the viewpoint, framing and aspect ratio to the reference first. The CLI trusts your alignment. If the views differ, [correct the camera](#set-the-view) before judging shape. On older builds or with only one render, zoom the same rectangles by eye. The [optional Python review](quality.md#optional-matched-crops) has a separate plan format for recording judgments.
+
+Save `review.json` with 1–8 fixed regions. Use fractions of the upright image in left, top, right, bottom order. Include both the whole shape and a defining feature with its neighbour.
+
+```json
+{"version":1,"op":"compare","alignment":"supplied","sheet":true,
+ "regions":[{"id":"Full","rect":[0,0,1,1]},{"id":"Lever","rect":[0.61,0.027,0.998,0.226]}]}
+```
+
+Run `photo reference.jpg --plan review.json --compare saved.png new.png --output review.png`. Use a fresh PNG path. **Open the sheet** and [read each crop](#check-each-distinctive-part) left to right (reference, best saved, candidate). Record the difference, change and remaining uncertainty in the [live report](workflow.md#show-the-build-as-it-takes-shape). Keep the best script and render until the revision passes.
+
+Optional for a dark subject on a light background with transparent renders on identical pixel grids, add `"threshold":200`. Each `mask_counts` pair gives intersection and union. Divide only for nonempty masks. A closer silhouette can hide a lost recess, bore or finish. Check those separately before accepting a revision.
 
 ## Set the view
 
-Anchor the camera to widely spaced points on the housing. Leave a few landmarks out. Accept a [camera fit](shapes.md#fit-a-level-camera) only if those points improve too. If several parts drift together, check perspective or pose before reshaping any of them. Use one scale for the whole view. A known length on a flat panel gives a scale for that plane only.
+Anchor the camera to widely spaced points on the housing. Leave a few landmarks out. Accept a [camera fit](shapes.md#fit-a-level-camera) only if those points improve too. If several parts drift together, check perspective or pose before reshaping any of them. Use one scale for the whole view. One known length gives scale along that segment only.
+
+Save projection, pose, lens and distance (or orthographic span), crop and image size. Exclude the feature under review from the fit. Check spare landmarks at different depths. Auto-framed previews can drift even when part positions stay fixed. Reproject both revisions in the same saved view. If two plausible views reverse the verdict, mark it uncertain and look for independent evidence before changing the shape.
 
 For a tilted, rounded fitting visible in two calibrated views, [fit the wall and the rim together](quality.md#fit-a-rounded-extrusion). Keep independent views out of the solve and verify the candidate on the actual export.
 

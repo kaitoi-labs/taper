@@ -107,11 +107,18 @@ impl Builder {
             })
             .collect()
     }
-    fn cylinder(&mut self, r: f64) {
+    fn cylinder(&mut self, r: f64, angles: &[f64]) {
         let center = self.pair(0., 0.);
-        let ring = self.ring(0., 0., r);
-        for i in 0..self.n {
-            let (a, b) = (ring[i], ring[(i + 1) % self.n]);
+        let ring = if angles.is_empty() {
+            self.ring(0., 0., r)
+        } else {
+            angles
+                .iter()
+                .map(|a| self.pair(r * a.cos(), r * a.sin()))
+                .collect()
+        };
+        for i in 0..ring.len() {
+            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
             self.wall(a, b);
             self.cap(center, a, b);
         }
@@ -198,6 +205,8 @@ pub(crate) enum Sampling {
     Contour,
     // Single local retry for a cut turned part. Never a scene layout.
     Detail,
+    // OBJ retry on splines. Retain all height samples on adjacent rails.
+    FullRails,
     Shared,
     Compact,
     /// Independent grids for turned parts with matching cylindrical seats linked.
@@ -242,6 +251,14 @@ pub fn tessellate(s: &Solid, quality: impl Into<Resolution>) -> Result<Mesh> {
     sampled(s, quality.into(), Sampling::Shared)
 }
 pub(crate) fn sampled(s: &Solid, quality: Resolution, mode: Sampling) -> Result<Mesh> {
+    sampled_on(s, quality, mode, &[])
+}
+pub(crate) fn sampled_on(
+    s: &Solid,
+    quality: Resolution,
+    mode: Sampling,
+    angles: &[f64],
+) -> Result<Mesh> {
     let n = quality.radial;
     check_segments(n)?;
     let mut b = Builder {
@@ -254,7 +271,7 @@ pub(crate) fn sampled(s: &Solid, quality: Resolution, mode: Sampling) -> Result<
         Solid::Grooved(body) => b.mesh = body.mesh.clone(),
         Solid::Composite(c) => b.mesh = c.mesh(quality, mode)?,
         Solid::Shell(s) => b.mesh = s.mesh(n, mode)?,
-        Solid::Revolve(r) => b.mesh = r.sample(quality, mode)?,
+        Solid::Revolve(r) => b.mesh = r.sample(quality, mode, angles)?,
         Solid::Panel(p) => b.mesh = p.mesh(quality)?,
         Solid::Dish(d) => b.mesh = d.mesh(quality)?,
         Solid::Extrude(r) => {
@@ -294,7 +311,7 @@ pub(crate) fn sampled(s: &Solid, quality: Resolution, mode: Sampling) -> Result<
         }
         Solid::Cylinder { radius, height } => {
             b.h = *height;
-            b.cylinder(*radius)
+            b.cylinder(*radius, angles)
         }
     }
     b.mesh.validate()?;

@@ -1,0 +1,17 @@
+{cli} photo IMAGE [--plan PLAN.json] [--compare SAVED CANDIDATE] [--output NEW.png]
+
+Inspect an upright JPEG or PNG locally. With no plan, print pixel dimensions.
+A version 1 JSON plan can also set a scale anchor, measure a plane or compare
+two aligned renders with a reference. No Python, model, or network required.
+
+  {cli} photo reference.jpg
+  {cli} photo reference.jpg --plan holes.json
+  {cli} photo reference.jpg --plan review.json --compare saved.png new.png --output review.png
+
+Example review.json for a supplied camera alignment
+  {"version":1,"op":"compare","alignment":"supplied","sheet":true,"regions":[{"id":"Full","rect":[0,0,1,1]}]}
+
+Use --output only with "sheet":true. Choose a fresh filename.
+Read JSON on stdout. Check status, individual issues and missing values before
+using a measurement. Invalid requests return JSON on stderr and exit 2.
+See docs/photo.md for plane requests, input limits and units.

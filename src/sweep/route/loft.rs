@@ -312,8 +312,12 @@ impl Route {
     // Caps, authored polygon edges and flat shading retain their own groups.
     pub(crate) fn shade_loft(&self, points: &[Point], normals: &mut [Point], limit: f64) {
         if let Source::Sections(rows) = &self.source {
-            if self.is_fair() && !self.rolled && !self.is_spline() && limit < 1. {
-                self.shade_rails(rows, points, normals, limit)
+            if self.is_fair() && !self.rolled && limit < 1. {
+                if self.is_spline() {
+                    self.shade_spline(rows, points, normals, limit)
+                } else {
+                    self.shade_rails(rows, points, normals, limit)
+                }
             }
             return;
         }

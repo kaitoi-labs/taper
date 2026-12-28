@@ -13,6 +13,7 @@ mod contact;
 mod loops;
 mod proximity;
 mod seams;
+mod seats;
 use crate::{
     design::Point,
     eval::{Instance, Scene},
@@ -397,6 +398,10 @@ pub fn encode_mesh<'a>(
         ),
         MeshFile::Obj => {
             let native = quality.chord.is_some();
+            if native && matches!(layout, Layout::Shared | Layout::Assembly) {
+                seats::align(scene, &mut b, quality, layout.sampling(), false);
+                obj::caps::fill(scene, &mut b, quality);
+            }
             let strips = b.refine(scene, layout, native)?;
             obj(
                 scene,
@@ -564,12 +569,18 @@ pub fn publish_with_flush(path: &Path, data: &[u8], flush: Flush) -> Result<()> 
     result.map_err(|e| e.to_string())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Refinement {
+    Base,
+    Cut,
+    Plate,
+}
 pub(crate) struct Batch {
     // In a multi-format delivery, retain the independent samples for
     // STL. It has no part identities to separate coincident triangles.
     print: BTreeMap<usize, Mesh>,
     // Distinguish locally refined meshes from the ordinary sampling and its fallback.
-    refined: Vec<bool>,
+    refined: Vec<Refinement>,
     pub(crate) adaptive_rounds: bool,
     pub(crate) shapes: Vec<Mesh>,
     pub(crate) indices: Vec<usize>,
@@ -614,7 +625,7 @@ fn build(
     mut reuse: Option<&mut MeshCache>,
 ) -> Result<Batch> {
     let mut refined = false;
-    match sample_batch(
+    let mut batch = match sample_batch(
         scene,
         quality,
         frames,
@@ -626,7 +637,14 @@ fn build(
         // the remaining triangle budget. Preserve the original export.
         Err(_) if refined => sample_batch(scene, quality, frames, mode, None, reuse),
         result => result,
+    }?;
+    if quality.chord.is_some()
+        && frames.contains(&true)
+        && matches!(mode, Sampling::Shared | Sampling::Assembly)
+    {
+        seats::align(scene, &mut batch, quality, mode, frames.contains(&false));
     }
+    Ok(batch)
 }
 
 fn sample_batch(
@@ -694,7 +712,11 @@ fn sample_batch(
             if let Some(flag) = refined.as_deref_mut() {
                 *flag |= detailed;
             }
-            batch.refined.push(detailed);
+            batch.refined.push(if detailed {
+                Refinement::Cut
+            } else {
+                Refinement::Base
+            });
             batch.shapes.push(mesh);
             cache.insert(id, index);
             index

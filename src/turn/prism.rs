@@ -3,7 +3,8 @@
 //! Both deliveries consume the same oriented lines and circular arcs.
 mod arrange;
 mod cap;
-pub(crate) use cap::refine_fan;
+mod normals;
+pub(crate) use cap::{refine_fan, space_cap, Seat};
 mod panel;
 pub(crate) use arrange::{fit_roll, roll};
 pub(crate) use panel::imprint;
