@@ -13,7 +13,7 @@ async function defaultBytes() {
 export function createVision(load = defaultBytes) {
   let compiled
   return async function review(job, frames) {
-    if (!Array.isArray(frames) || ![1, 3].includes(frames.length)) throw Error('frame_count')
+    if (!Array.isArray(frames) || ![1, 2, 3].includes(frames.length)) throw Error('frame_count')
     if (frames.some(f => !(f instanceof Uint8Array) || !f.length || f.length > 12 * 1024 * 1024))
       throw RangeError('invalid_frame')
     // Pass file bytes through unchanged. Rust alone validates the plan, including

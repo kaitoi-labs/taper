@@ -706,12 +706,28 @@ impl Route {
                 crate::turn::prism::planar_end(&mut m, i..i + n, i != 0)?;
             }
         } else {
-            // Reserve both ends before adding interior cap points.
-            let outline = mode == Sampling::Assembly
-                && !self.corners.is_empty()
-                && self.pockets.is_empty()
-                && matches!(self.source, Source::Levels(_))
-                && m.faces.len() + 4 * n as usize <= MAX_TRIANGLES;
+            use crate::turn::prism::Fan;
+            // Reserve space at both ends. Fixed sampling can concentrate
+            // every surface column on a single pole, even on a tiny tip.
+            let room = m.faces.len() + 4 * n as usize <= MAX_TRIANGLES;
+            let fixed = room && mode == Sampling::Grid;
+            let refine = match &self.source {
+                Source::Levels(_)
+                    if room
+                        && mode == Sampling::Assembly
+                        && !self.corners.is_empty()
+                        && self.pockets.is_empty() =>
+                {
+                    Some(Fan::Outline)
+                }
+                Source::Sections(_) if error.is_some() => Some(Fan::Adaptive),
+                Source::Sections(_) if fixed && self.is_spline() => Some(Fan::FixedLoft),
+                Source::Levels(_) if fixed && self.is_fair() && self.corners.is_empty() => {
+                    Some(Fan::FixedLoft)
+                }
+                _ => None,
+            }
+            .filter(|_| n >= 64);
             for (i, t) in [(0, stations[0]), (top, *stations.last().unwrap())] {
                 let center = m.vertices.len() as u32;
                 m.vertices.push(self.frame(t)[0]);
@@ -723,11 +739,9 @@ impl Route {
                         [center, a, b]
                     });
                 }
-                if n >= 64
-                    && (outline || error.is_some() && matches!(self.source, Source::Sections(_)))
-                {
+                if let Some(kind) = refine {
                     let start = m.faces.len() - n as usize;
-                    crate::turn::prism::refine_fan(&mut m, start, i != 0, outline)
+                    crate::turn::prism::refine_fan(&mut m, start, i != 0, kind)
                 }
             }
         }

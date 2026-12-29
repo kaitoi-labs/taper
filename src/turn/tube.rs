@@ -25,6 +25,9 @@ impl Tube {
     pub(crate) fn on_profile(&self) -> bool {
         matches!(self.support, Support::Bands(_))
     }
+    pub(crate) fn profile_arc(&self) -> bool {
+        self.curve.is_none() && self.on_profile()
+    }
     pub(crate) fn symmetric(&self) -> bool {
         self.curve.is_none() && !self.on_profile()
     }
@@ -71,8 +74,13 @@ impl Tube {
             hint
         };
         let mut tube = Self::arc(args, wall, false).map_err(anchors)?;
-        if let Ok(i) = tube.mount(bands, tube.r) {
-            return Ok(([i; 2], tube));
+        let lo = tube.z - tube.rz - tube.r;
+        let hi = tube.z + tube.rz + tube.r;
+        if let Ok(i) = Self::mount(bands, tube.x, lo, hi) {
+            // Arcs on smaller bands use the existing profile contact checks.
+            if !bands[i].conical() && bands[i].a[0] == wall {
+                return Ok(([i; 2], tube));
+            }
         }
         let ids = tube.contacts(bands).map_err(anchors)?;
         tube.support = Support::Bands(ids.map(|i| bands[i]));
@@ -112,21 +120,19 @@ impl Tube {
         };
         Ok(tube)
     }
-    fn mount(self, bands: &[Band], r: f64) -> Result<usize> {
-        let Self { x, z, rz, wall, .. } = self;
-        let lo = z - rz - r;
-        let hi = z + rz + r;
+    // The outward straight band must support the whole bend. A wider
+    // shoulder outside this interval does not change the contact radius.
+    fn mount(bands: &[Band], x: f64, lo: f64, hi: f64) -> Result<usize> {
         let index = bands
             .iter()
             .position(|b| {
                 b.center.is_none()
-                    && b.a[0] == wall
-                    && b.b[0] == wall
+                    && b.a[0].max(b.b[0]) > x
                     && b.a[1] + 0.001 < lo
                     && b.b[1] - 0.001 > hi
             })
             .ok_or(
-                "attachment needs a continuous outside cylinder over the full height of the bend",
+                "attachment needs one continuous straight outer profile over the full height of the bend",
             )?;
         for (i, b) in bands.iter().enumerate() {
             if index != i
@@ -195,7 +201,6 @@ impl Tube {
     pub(super) fn path(
         coords: [Length; 8],
         d: [Length; 3],
-        wall: f64,
         bands: &[Band],
     ) -> Result<([usize; 2], Self)> {
         let p = std::array::from_fn(|i| [coords[2 * i].mm(), coords[2 * i + 1].mm()]);
@@ -203,16 +208,25 @@ impl Tube {
         let [[x0, z0], [x1, z1], [x2, z2], [x3, z3]] = p;
         let x = x0.min(x3);
         let depth = start.max(end);
-        if r.min(start).min(end) < 0.001
-            || x <= 0.
-            || x0.max(x3).hypot(r) >= wall - 0.001
-            || z1 != z0
-            || z2 != z3
-            || z3 - z0 <= 2. * depth
+        if r.min(start).min(end) < 0.001 || x <= 0. || z1 != z0 || z2 != z3 || z3 - z0 <= 2. * depth
+        {
+            return Err("joinPath needs rising anchors embedded in the wall, outward horizontal tangents and positive section dimensions".into());
+        }
+        let index = Self::mount(bands, x, z0 - depth, z3 + depth)?;
+        let band = bands[index];
+        let bottom = band.radius(z0 - depth);
+        let top = band.radius(z3 + depth);
+        let wall = bottom.max(top);
+        let seats = |x: f64, z: f64, h: f64| {
+            x.hypot(r) < band.radius(z - h).min(band.radius(z + h)) - 0.001
+        };
+        if bottom.min(top) <= r + 0.001
+            || !seats(x0, z0, start)
+            || !seats(x3, z3, end)
             || x1 <= wall
             || x2 <= wall
         {
-            return Err("joinPath needs rising anchors embedded in the wall, outward horizontal tangents and positive section dimensions".into());
+            return Err("joinPath needs both anchors fully inside the local wall and both controls outside it".into());
         }
         let curve = Curve { p, start, end };
         let tube = Self {
@@ -222,18 +236,22 @@ impl Tube {
             rz: (z3 - z0) / 2.,
             r,
             wall,
-            support: Support::Cylinder,
+            support: if band.conical() {
+                Support::Bands([band; 2])
+            } else {
+                Support::Cylinder
+            },
             curve: Some(curve),
         };
         // Keep both offsets regular and their contacts on opposite
         // arms of the bend. A folded sweep has no unique trim.
-        if tube.point(0., -r, 0.)[0] <= wall + 0.001 || !curve.regular(depth) {
+        if tube.point(0., -r, 0.)[0] <= wall + 0.001 || !curve.regular(top, bottom, r) {
             return Err(
                 "joinPath leaves insufficient clearance or folds the section at a tight bend"
                     .into(),
             );
         }
-        Ok(([tube.mount(bands, depth)?; 2], tube))
+        Ok(([index; 2], tube))
     }
     // In-plane normal offset q, transverse offset y.
     pub fn point(self, t: f64, q: f64, y: f64) -> Point {
@@ -288,7 +306,7 @@ impl Tube {
         sign * ((a + b) / 2.)
     }
     // Flux of (x - wall_x(y), 0, 0) through the exposed tube. The
-    // cylindrical contact patches contribute zero by construction.
+    // field has unit divergence and vanishes on both contact patches.
     pub(super) fn volume(self) -> f64 {
         let sum = |span: f64, f: &dyn Fn(f64) -> f64| {
             let h = span / 8.;
@@ -309,7 +327,15 @@ impl Tube {
                             let v = curve.sample((lo + HALF) / PI + u);
                             let dz = v.dz * (1. + c * v.depth * v.curvature)
                                 - c * (curve.end - curve.start) * v.dx / v.speed;
-                            (v.x + c * v.depth * v.dz / v.speed - wall) * dz
+                            // Use the same exterior as the trim, including the
+                            // change in radius across a sloped contact.
+                            let base = if let Support::Bands(skins) = self.support {
+                                let z = v.z - c * v.depth * v.dx / v.speed;
+                                (skins[0].radius(z).powi(2) - y * y).sqrt()
+                            } else {
+                                wall
+                            };
+                            (v.x + c * v.depth * v.dz / v.speed - base) * dz
                         })
                 });
         }
@@ -370,7 +396,13 @@ impl Curve {
     // On each interval the acceleration is linear, so its norm is
     // bounded by its values at the endpoints. Bound speed from below
     // between samples too, then use curvature <= |a| / speed².
-    fn regular(self, radius: f64) -> bool {
+    fn regular(self, top: f64, bottom: f64, r: f64) -> bool {
+        let radius = self.start.max(self.end);
+        let h = self.p[3][1] - self.p[0][1];
+        let slope = (top - bottom).abs() / (h + 2. * radius);
+        // The wall at offset y is sqrt(R(z)^2-y^2). Bound the steepest
+        // such generator across all transverse samples.
+        let tilt = slope / (1. - (r / top.min(bottom)).powi(2)).sqrt();
         const N: usize = 64;
         let mut left = self.sample(0.);
         for i in 1..=N {
@@ -379,6 +411,24 @@ impl Curve {
             let speed = left.speed.min(right.speed) - acc / (2. * N as f64);
             if speed <= 0. || radius * acc >= 0.98 * speed * speed {
                 return false;
+            }
+            // On a cone require a single crossing per arm. Away from the
+            // wall the path may turn freely. Near it, even the inner
+            // offset must outrun the steepest generator.
+            if slope > 0. {
+                let delta = acc / (2. * N as f64);
+                let reach = left.speed.max(right.speed) + delta;
+                if left.x.min(right.x) - radius - reach / (2. * N as f64) <= top.max(bottom) {
+                    let sign = if i <= N / 2 { 1. } else { -1. };
+                    let dx = (sign * left.dx).min(sign * right.dx) - delta;
+                    let dz = left.dz.max(right.dz) + delta;
+                    let rate = (dx - tilt * dz) * (1. - radius * acc / speed.powi(2));
+                    if rate <= (self.end - self.start).abs() * (1. + tilt)
+                        || (left.z - self.p[0][1] - h / 2.).abs() <= radius + reach / N as f64
+                    {
+                        return false;
+                    }
+                }
             }
             left = right;
         }

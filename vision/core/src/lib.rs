@@ -1,9 +1,12 @@
 //! Pixel coordinates only. No paths, codecs, UI, engine, JSON, or network.
 #![forbid(unsafe_code)]
+pub mod edges;
 pub mod mark;
+pub mod opening;
 pub mod plane;
 pub mod recover;
 pub mod rim;
+pub mod track;
 pub type Result<T> = std::result::Result<T, &'static str>;
 pub type Bounds = [u32; 4];
 pub const MAX_PIXELS: u64 = 16_000_000;
@@ -82,6 +85,10 @@ pub struct Overlap {
     pub union: u64,
 }
 
+fn light(pixel: &[u8], threshold: u8) -> bool {
+    (pixel[0] as u16 + pixel[1] as u16 + pixel[2] as u16) >= 3 * threshold as u16
+}
+
 /// Explicit white-background probe. This never identifies materials or physical depth.
 pub fn overlap(
     photo: (Size, &[u8]),
@@ -103,9 +110,7 @@ pub fn overlap(
         let py = map(y, m.1, p.1);
         for x in x0..x1 {
             let idx = ((py * p.0 + map(x, m.0, p.0)) * 4) as usize;
-            let dark = src[idx + 3] >= 128
-                && (src[idx] as u16 + src[idx + 1] as u16 + src[idx + 2] as u16)
-                    < 3 * threshold as u16;
+            let dark = src[idx + 3] >= 128 && !light(&src[idx..], threshold);
             let object = rgba[((y * m.0 + x) * 4 + 3) as usize] >= 128;
             reference += u64::from(dark);
             union += u64::from(dark || object);

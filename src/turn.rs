@@ -310,7 +310,7 @@ impl Revolve {
                 None,
                 Some(Mount::attach(*args, &bands, self.radial.as_deref())?),
             ),
-            Some(Join::Path(points, d)) => (Some(Tube::path(**points, *d, radius, &bands)?), None),
+            Some(Join::Path(points, d)) => (Some(Tube::path(**points, *d, &bands)?), None),
             None => (None, None),
         };
         if joint.is_some() && self.radial.is_some() {

@@ -47,6 +47,7 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<()> {
         };
         match option.as_str() {
             "--plan" if plan.is_none() => plan = Some(value()?),
+            "--next" if paths.len() == 1 => paths.push(value()?),
             "--compare" if paths.len() == 1 => paths.extend([value()?, value()?]),
             "--output" if output.is_none() => output = Some(value()?),
             _ => return Err("usage"),
@@ -55,6 +56,7 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<()> {
     let job = match plan {
         Some(path) => read(&path, PLAN_LIMIT)?,
         None if paths.len() == 1 && output.is_none() => br#"{"version":1,"op":"inspect"}"#.to_vec(),
+        None if paths.len() == 2 && output.is_none() => br#"{"version":1,"op":"track"}"#.to_vec(),
         None => return Err("plan_required"),
     };
     let frames = paths

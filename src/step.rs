@@ -582,7 +582,7 @@ impl Encoding {
                 Solid::Revolve(body)
                     if body
                         .joint()
-                        .is_some_and(|(_, t)| !t.on_profile() || t.rx != t.rz) =>
+                        .is_some_and(|(_, t)| !t.profile_arc() || t.rx != t.rz) =>
                 {
                     result = Delivery::Fitted
                 }

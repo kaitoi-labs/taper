@@ -361,10 +361,9 @@ fn register(
     }
     let mut pass = true;
     for (name, v) in ["fit", "check"].into_iter().zip(errors) {
-        let rms = (v.iter().map(|e| e * e).sum::<f64>() / v.len() as f64).sqrt();
-        let max = v.iter().copied().fold(0., f64::max);
-        report[name] = json!({"n":v.len(),"rms_px":rms,"max_px":max});
-        pass &= rms <= 2. && max <= 3.;
+        let (stats, ok) = residuals(v.into_iter(), 2.);
+        report[name] = stats;
+        pass &= ok;
     }
     if !pass {
         return withhold(report, "registration_residual");
@@ -373,4 +372,26 @@ fn register(
     report["mapping"] = json!({"center_mm":h.origin_mm,"center_px":h.origin_px,
                         "scale_mm":h.scale_mm,"scale_px":h.scale_px,"h":h.map});
     Ok((report, Some(h)))
+}
+
+/// Apply the same RMS and single-point limit to each independent set.
+pub(super) fn residuals(
+    errors: impl ExactSizeIterator<Item = f64>,
+    tolerance: f64,
+) -> (Value, bool) {
+    let n = errors.len();
+    if n == 0 {
+        return (Value::Null, false);
+    }
+    let mut sum = 0.;
+    let mut max = 0.0_f64;
+    for e in errors {
+        sum += e * e;
+        max = max.max(e);
+    }
+    let rms = (sum / n as f64).sqrt();
+    (
+        json!({"n":n,"rms_px":rms,"max_px":max}),
+        rms <= tolerance && max <= 1.5 * tolerance,
+    )
 }

@@ -4,7 +4,7 @@
 mod arrange;
 mod cap;
 mod normals;
-pub(crate) use cap::{refine_fan, space_cap, Seat};
+pub(crate) use cap::{refine_fan, space_cap, Fan, Seat};
 mod panel;
 pub(crate) use arrange::{fit_roll, roll};
 pub(crate) use panel::imprint;

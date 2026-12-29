@@ -467,7 +467,7 @@ Start with the [working slide](mechanisms.md#inspect-a-mechanism), then try a
 [hinge carrying a slide](mechanisms.md#articulated-assemblies).
 Previewing geometry does not check the physics. Run `mechanism INPUT` with a
 [supporting build](mechanisms.md#verify-motion-and-export) after each edit.
-The 0.9.0 release predates this command.
+This command requires 0.10.0 or later.
 
 ## Choose an output
 
@@ -520,6 +520,7 @@ The packer leaves four pixels around each island at the chosen resolution. Exten
 
 - `--chord` selects a sampling resolution on supported shapes. Check actual surface error separately. `--segments` sets a fixed count from 12 to 512 in multiples of four. Use one option at a time.
 - For a drilled plate the largest round bore sets the required angular grid. Hex sockets keep six sides. Declared fits can increase the grid. The exporter also checks the final rounding allowance.
+- `joinPath` can seat a handle below a wider lip. Keep the whole bend on a single cylindrical or conical band of the turned profile. Embed both ends completely inside the wall at their own heights and place both adjacent controls beyond the widest radius across the bend. Leave room between the ends. A step, rounded shoulder or ambiguous crossing within the mounting span is rejected.
 - Automatic display sampling supports a freeform `joinPath` handle. Use `--segments` to refine it manually. Explicit chord lengths remain unsupported for this handle.
 - Use `--chord 0.2mm --min-radial 40` to keep at least 40 segments on the shared grid for turned profiles and cylinders. A regular inscribed 40-sided cylinder loses about 0.41% of its volume. This setting leaves independently sampled paths, rounded stock and small tool grids free to use their own counts. Use multiples of four from 12 to 512.
 - With adaptive assembly sampling, small solid oval sweeps can use fewer perimeter points. Each sparse ring keeps its four extrema and balances cross-sectional area by moving other points outward by less than 1.1% of the local radius within the chord budget. Use shared sampling for an inscribed section or inspect the STEP solid for tight clearances. Fixed counts, hollow sweeps and declared fits skip this adjustment.

@@ -17,7 +17,7 @@ const [cmd, arg, dest, quality = 'auto', layout = 'assembly', view = 'iso', step
 const id = Object.keys(bin)[0]
 const help = `${name} ${version}
   ${id} mechanism INPUT [--mechanism FILE] [--chord-um N] [--pose NAME | --mjcf] [--output NEW]
-  ${id} photo IMAGE [--plan PLAN.json] [--compare SAVED CANDIDATE] [--output NEW.png]
+  ${id} photo IMAGE [--plan PLAN.json] [--next IMAGE | --compare SAVED CANDIDATE] [--output NEW.png]
   ${id} doctor [--json]
   ${id} tools install [--replay | --vision]
   ${id} files status [--json] | install [PATH] | update [PATH] | uninstall
@@ -89,6 +89,10 @@ async function installSkills(target) {
 
 // Only replace byte-for-byte known versions. Preserve local instructions.
 const previousFiles = new Map([
+  [join('scripts', 'check_seat.py'), ['932058c7d358b196300c943915c59c5d218033f62c002fb199930edb61a998ed']],
+  [join('scripts', 'check-body.mjs'), [
+    '4f01338737817996bbaed91695d444bbe6866a3261c9f925e2584a0223a922ed',
+    '545f60feada9d04a80e9f3287728ca29ab16fc50a7a241f70cbc94cd51060d1f', '77d58cab411c0d134f5b69af2937f8e99cc690eb917cad3d2536fa7df4c21111']],
   [join('scripts', 'quality.py'), ['3397e1c80abd1fa9492e5d7dbd2241a52e1d559ab0105688e44a6f2e0c77d0af']],
   [join('scripts', 'replay_views.py'), ['55b374216873537bf19de7d4e6da80b4e2b5d17da0e30b5eafdefca0ea7105e5']],
   [join('scripts', 'replay_film.py'), [
@@ -100,6 +104,12 @@ const previousFiles = new Map([
   [join('tools', 'check_fit.py'), ['7a17cadadefe70cd912cc88a84d0762f22f91482d9eef24d3c8bbd92b40ef9d2']],
   [join('references', 'quality.md'), ['bf063cffcd3c660419fa97fb2df9a406968de98c356350c7d706404f881d2b09']],
   [join('references', 'photo-fit.md'), [
+    'b5cb94fe371122de9f15daf8a78a3c4bd6d2812ecc11e224d0b57aa0e23e350d',
+    '08a8d89ed3fe6f12cbcf3086903bdf55f7781feae16f119ece023ebf36b7818e',
+    '659122477e48997a93d35aa2ecfaa33c2f41cb04b1281d9303fd8a0365ad4ba0',
+    '295f408c1887468a3a44a56efd556f2a0af6375a688ce39bdb781f1bd895e5bc',
+    '5c81562c5dde6115c17c0185422a43ca1d3b43d083b5cef2ddd29d24d3b3140d',
+    'a3c2f6930942a7425b24ace721991157c88d6435bb6268c7a8c9ef21ba437531',
     '42c58a913fe6c97cb63f1aafb7b74e0742c6cc66f4e10a9e5703bde1128997ed',
     'c4342e13a0566d0296db8d42c68dd09e35be1c31b22652c55fa8d8cbc2da1884',
     '986a162e0c63b533bc0c10d264ea614303426e827f43a55445fe58bbbcc35057',
@@ -127,7 +137,9 @@ const previousFiles = new Map([
     '15bb7152d5ca9110242bf9ca5b64bd09cf1d9b44f5054a70d2688fcd3889c44e',
     'd5b4673e530bafd3b3468157eb8411e7972c950ff9129ba93bae9524c409bd1b',
     'e99a4daf8411619d00618446c083fee5d8953e9246c91bf0c4fda95d4bdfe874']],
-  [join('references', 'catalog.md'), ['3457e03594de109373f449f9c9e1045c57e38722f57fea214bd6455d5882d37d']],
+  [join('references', 'catalog.md'), [
+    'ad07afa46f7d34d869d040fd1fd64eb844ea34b63c1168ebe1ab5533345776c4',
+    '3457e03594de109373f449f9c9e1045c57e38722f57fea214bd6455d5882d37d']],
   [join('references', 'construction.md'), ['e7fc7a8f5bf7fbca297bcfcc221d89d09cf475385d5250e58112d041f6aae5ff']],
   [join('references', 'workflow.md'), [
     'd31cdb36b840d67c529f85e3612851a84aa14e62774fd8f9c434489ad2ef0c8b',
@@ -139,6 +151,11 @@ const previousFiles = new Map([
   ['USAGE.md', [
     '13b3df58714436fe56c479d10e58f73aab665484a45d38702e794da0c1552e7e','ccce3e0998fe865834d8d03e7645009b3d30ef820ebfd5e307aff7995ba89e5a', '4af8ae64db64d95631d7035847337e793ea1370dcd3b45babdd69f3b70d5f883', '9edfe281df199f9f4a304d526bcc7d40e80805668f36cb0679ff480bbf1769ab', 'e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
   ['SKILL.md', [
+    'cb450c310a7caf12c92d97d53e2ad170d2c98817cb9962ba4957ade9f73b78a5',
+    '16306a974af218e0687f8f2cd260409c4b8c850de2abdef23958bc24b065c796',
+    '061546baec6a48aa6fbdfec360d34c9febea311037fdea6a04566d12dced6f6f',
+    'dc992dbe5df545a1de78bdf53fd43de5db8436f21e07f9d0d8598b962538e3d7',
+    '06c332599e7189b3b4778515d86acd470546848f276f78845c1e656d01b0ae67',
     'f009754a17fa0b9b1183e6a53076035ac53fc59aae30b5869e8dccc681282945',
     'aeded00f00a78dea2e5264aacb101c59b6e7de5edb7b3df0f7c298a1e5fef8d4',
     'acc89b3d76fd8ce7b8181f52da91155936749d9eb8f7185187d450fe9940717b',
@@ -177,7 +194,7 @@ async function checkInstalled(from, to, existing, updates) {
         join('scripts', 'replay.py'), join('scripts', 'replay_film.py'), join('scripts', 'replay_views.py'),
         join('scripts', 'replay_cache.py'), join('scripts', 'replay_glb.py'), join('scripts', 'replay_recipe.py'),
         join('scripts', 'replay_step.py'), join('scripts', 'replay_voice.py'), join('scripts', 'replay_sync.py'),
-        join('scripts', 'swatch.py'),
+        join('scripts', 'swatch.py'), join('scripts', 'check-body.mjs'), join('scripts', 'check_seat.py'),
         join('references', 'replay.md'), join('scripts', 'report.mjs'), join('scripts', 'recover.py'), join('scripts', 'trace_mark.py'),
         join('references', 'photo-fit.md'), join('examples', 'parting.' + id),
         join('examples', 'sculpt.' + id), join('examples', 'keycap.' + id)].includes(file)) return

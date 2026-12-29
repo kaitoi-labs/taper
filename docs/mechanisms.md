@@ -21,7 +21,7 @@ eight independently driven groups. Keep the geometry, travel parameter and stop 
 parts. The mass, friction and damping in this example are estimates.
 
 Use the `mechanism` command to check motion, contacts and physical declarations.
-The native CLI requires the opt-in Cargo feature `mechanism`. The development npm
+The native CLI requires the opt-in Cargo feature `mechanism`. The 0.10.0 npm
 package includes a separate WebAssembly module loaded only for this command or
 the [JavaScript API](#mechanisms-in-javascript). Check `mechanism --help` on the
 installed CLI first. The 0.9.0 release predates this syntax.

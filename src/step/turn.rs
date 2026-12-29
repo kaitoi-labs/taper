@@ -190,7 +190,7 @@ impl Writer {
                         if let Some((ids, tube)) = body.joint().filter(|(ids, _)| ids.contains(&k))
                         {
                             if k == ids[0].min(ids[1]) {
-                                anchors = self.bend(tube, &mut faces, tube.on_profile())?;
+                                anchors = self.bend(tube, &mut faces, tube.profile_arc())?;
                             }
                             for (id, trim) in ids.into_iter().zip(&mut anchors) {
                                 if id == k {
