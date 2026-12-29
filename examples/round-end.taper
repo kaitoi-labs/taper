@@ -1,0 +1,16 @@
+// Stack full outlines through the thickness. The round end stays in every outline.
+design Paddle
+param reach = 47mm
+param offset = 9mm
+param width = 30mm
+length half = width/2
+profile ends(x,y,w,h,u,v,a,b) =
+  [(x+cosTurn(w,i,12),y+sinTurn(h,i,12)) for i in range(7)] +
+  [(u+cosTurn(a,6+i,12),v+sinTurn(b,6+i,12)) for i in range(7)]
+profile plan(r,s) = @ends(0mm,0mm,r,r,offset,-reach,s,s)
+profile edge = @plan(10mm,half)
+profile shoulder = @plan(10mm,half-1mm)
+profile face = @plan(8mm,half-4mm)
+part back = loft((0mm,@face),(0.4mm,@shoulder),(3mm,@edge),(6mm,@edge)) |> spline(net) |> color(#215052)
+part seam = loft((6mm,@edge),(6.3mm,@edge)) |> spline(net) |> color(#10191D)
+part front = loft((6.3mm,@edge),(10mm,@edge),(13mm,@shoulder),(13.4mm,@face)) |> spline(net) |> color(#397E83)

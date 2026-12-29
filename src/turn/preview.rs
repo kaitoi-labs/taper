@@ -186,12 +186,17 @@ impl Body {
             return Err("revolved profile exceeds mesh budget".into());
         }
         let grips = if let Some((_, t)) = self.joint().filter(|(_, t)| t.on_profile()) {
-            let (k, steps) = enclosure::Detail {
-                n,
-                r: self.radius,
-                mode,
-            }
-            .grip(t)?;
+            let (k, steps) = if t.curve.is_some() {
+                // Match the section and path samples of a cylindrical seat.
+                (k, n)
+            } else {
+                enclosure::Detail {
+                    n,
+                    r: self.radius,
+                    mode,
+                }
+                .grip(t)?
+            };
             if k * (steps + 1) + count * angles.len() > 500_000 {
                 return Err("attachment exceeds mesh budget".into());
             }

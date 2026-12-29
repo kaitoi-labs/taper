@@ -53,12 +53,13 @@ export async function photo(id, args) {
   while (i < args.length) {
     const option = args[i++]
     if (option === '--plan' && !plan) plan = value()
+    else if (option === '--next' && paths.length === 1) paths.push(value())
     else if (option === '--compare' && paths.length === 1) paths.push(value(), value())
     else if (option === '--output' && !output) output = value()
     else throw Error('usage')
   }
-  if (!plan && (paths.length !== 1 || output)) throw Error('plan_required')
-  const request = plan ? await bounded(plan, 16384) : {version:1, op:'inspect'}
+  if (!plan && (paths.length === 3 || output)) throw Error('plan_required')
+  const request = plan ? await bounded(plan, 16384) : {version:1, op:paths.length === 2 ? 'track' : 'inspect'}
   const frames = []
   for (const path of paths) frames.push(await bounded(path, 12 * 1024 * 1024))
   const {facts, png} = await createVision()(request, frames)

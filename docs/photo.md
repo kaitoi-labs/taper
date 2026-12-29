@@ -49,6 +49,10 @@ In `holes.json`, identify at least four well-spread **fit** landmarks with known
 
 Read `status` before using a result. A withheld registration includes a `reason`. Even with an accepted registration, check each landmark's `issue` and use only reported `xy_mm` and non-null `length_mm`. Check points and fit points each need RMS error at most 2 px and maximum error at most 3 px. The one-pixel shifts indicate sensitivity to a click, not a manufacturing tolerance. A drawing comparison can return `review` if a position differs, is missing or has insufficient resolution. No depth or hidden geometry is inferred.
 
+## Check a loft before detailing
+
+Use `inspect INPUT` on the first draft. A part can include `concentrated_ends` when the size of its first or last section falls below one eighth of the largest. Compare `first_mm` and `last_mm` with `max_mm`. The `measure` is `control_perimeter` for spline control polygons or `section_diagonal` for the width and depth of a fair oval or crowned loft. These are section estimates before meshing. Joined ends at the same height are excluded. A pointed tip may be intentional. For a broad rounded end, compare the thickness in a second view and consider drawing the return in each profile. The advisory makes no change to the model, its validity or its exports.
+
 ## Compare two renders
 
 Use the same viewpoint and framing for the reference and both renders. The command checks aspect ratios and trusts the supplied camera alignment. In `review.json`, use normalized rectangles in left, top, right, bottom order.
@@ -64,8 +68,63 @@ Supply `--output` with a fresh PNG path exactly when `sheet` is true. The sheet 
 
 For a dark subject on a light background, optionally set `threshold` to a byte value. Both renders must then have the same pixel grid and transparent backgrounds. Each region returns intersection and union pixel counts for each render, or null for an empty union. Divide intersection by union to compare silhouettes. Inspect the actual crops for missing details and misleading shadows.
 
+### Check opposite edges
+
+When `photo --help` lists `edge_check`, a comparison region can check a single continuous outline against landmarks at different depths. Use the same comparison command with transparent renders and omit `--output` for the plan below. The camera and point correspondences are supplied by the caller. The tool checks them without moving either render.
+
+```json
+{"version":1,"op":"compare","alignment":"supplied",
+ "regions":[{"id":"Case","rect":[0,0,1,1],"edge_check":{
+   "tolerance_px":1,
+   "near":[[[4,1],[4,1],[4,1]],[[35,1],[35,1],[35,1]]],
+   "far":[[[4,22],[4,22],[4,22]],[[35,22],[35,22],[35,22]]],
+   "rows_px":[[6,12,27],[12,12,27],[17,12,27]]
+ }}]}
+```
+
+This small example uses a 40 × 24 reference. Replace all observations. Coordinates are pixel centers in the upright **photo** grid, even for smaller renders. For example, convert a render x using `(x + 0.5) * photo_width / render_width - 0.5`. Use the two heights for y.
+
+- Choose `tolerance_px` before comparing. Account for picking error and pixel size. Each `near` or `far` item holds three points in photo, saved and candidate order. Keep them off the edited feature and out of the camera fit. Use two or more separated controls at each depth, up to 64 in total. Use empty lists for unknown depths. The tool cannot check their real depth or independence.
+- Supply up to 64 distinct `rows_px` triples of integer y, left x and right x measured on the photograph, strictly inside the crop horizontally. Each render needs three distinct scanlines. Use an isolated, uninterrupted outline with a transparent margin. Alpha ≥128 counts as foreground. Split runs and outlines touching either side of the crop are ambiguous.
+- Read `regions[].edge_check.saved` and `candidate` separately. Each contains near and far RMS and peak errors, plus signed render-minus-photo offsets for each row. Center shift averages left and right offsets. Half-width error is half their difference (right minus left). Positive means rightward or wider.
+- `review` means a depth group exceeds the RMS tolerance or a point exceeds 1.5 times that tolerance. `withheld` means missing or clustered controls (no pair separated by more than twice the tolerance), a poor outline or inadequate sampling. These statuses veto a width diagnosis.
+- For `measured`, read `reason`. All rows must agree on `within_tolerance`, `shift_left`, `shift_right`, `wider` or `narrower`. A one-sided discrepancy or conflicting evidence yields `mixed`. A passing sample cannot establish the hidden shape, solve the camera or prove why an error occurred. Inspect a second view before changing the design.
+
+### Protect an opening across revisions
+
+Choose a saved draft with a good local fit. A series of small changes can move the opening far from that draft. Keep its script, transparent render, camera and comparison plan together. Reuse the same view and threshold for every trial. Run the comparison command above without `--output`.
+
+```json
+{"version":1,"op":"compare","alignment":"supplied","threshold":150,
+ "regions":[{"id":"Loop","rect":[0,0,1,1],
+ "opening_check":{"seed_px":[18,12],"tolerance_px":2}}]}
+```
+
+The example assumes a 40 × 24 photo. On real photos, use a dark subject against a light background. Put the whole opening and a margin inside the region (at most 2 million photo pixels). Pick an integer `seed_px` inside the same background opening in all three views. Use a nonzero byte threshold for mean RGB. Use equal-sized transparent renders. Each model is sampled at the photo pixel centers. Set positive `tolerance_px` before comparing, allowing for registration and sampling uncertainty.
+
+Read `regions[].opening_check` separately from the whole-region comparison.
+
+- A four-connected fill starts at the seed. Alpha below 128 or photo brightness at least the threshold is background. A blocked seed, an opening reaching the crop boundary, a span under three pixels, or insufficient model resolution yields `withheld`. Check manually. The tool cannot verify the seed identifies the same physical gap.
+- `bounds_px` lists the inclusive left, top, right and bottom photo coordinates for reference, saved and candidate. `regressed_edges` names sides whose absolute error increased by more than the tolerance. Opening `mask_counts` contains intersection and union counts for saved and candidate on the photo grid.
+- `lost_px` counts pixels which used to agree with the photo and now disagree. `gained_px` counts the reverse. If newly lost pixels exceed the reference opening’s pixel-edge perimeter times the tolerance, `area_loss` is true, even if the gains are larger.
+- Either kind of loss returns `review`. Inspect the tight crop and confirm camera alignment before making local repairs. `no_loss_detected` only compares two drafts. It cannot prove an accurate contour, depth or fit. No geometry is changed.
+
 ## Limits and diagnostics
 
 Plans use UTF-8 JSON, version 1, up to 16 KiB. Use up to 64 landmarks, 64 spans or 1–8 comparison regions, with unique IDs up to 64 bytes. Each file is limited to 12 MiB per image, 8192 pixels per side and 16 million pixels, with 24 million pixels across all inputs. Errors return JSON on stderr and exit code 2. A withheld measurement is a successful analysis with insufficient evidence.
 
 The npm CLI loads a separate WebAssembly module only for photo work. The geometry module does not include image decoding. Native builds can omit the command with `cargo build --release --no-default-features`.
+
+## Track points in nearby frames
+
+Run `cargo run --release -- photo first.png --next second.png` to find sparse matches. The native CLI and npm use the same optional Rust image library. Supply two JPEG or PNG frames of equal upright dimensions, at least 24 pixels on each side, within the usual image and total pixel limits. Extract stills first if the source is video.
+
+For automatic selection the tracker looks for corners in an 8 × 6 grid. To follow particular landmarks, add `--plan points.json` with a plan like this one.
+
+```json
+{"version":1,"op":"track","points_px":[[120,80],[210,140]]}
+```
+
+Use 1 to 64 distinct integer pixel centers, at least four pixels from the border. Points near a border may have insufficient support at a coarser scale. The result includes `attempted` and `pairs`. Each pair gives `[[x,y],[next_x,next_y]]` in upright pixels. Match by the first coordinate. Unreliable points are omitted. An empty array is a valid result.
+
+This is a local search for small changes between frames. The tracker compares patches at up to three scales, rejects ambiguous peaks and checks the return trip to within one pixel. Large jumps, blur, reflections and repeated patterns can still cause wrong or missing matches. Inspect the pairs on the subject before using them. Use a closer frame for a large jump, or mark corresponding features manually. Motion on a flat background can come from a camera pan. Pairs alone establish neither a camera pose nor 3D distances.

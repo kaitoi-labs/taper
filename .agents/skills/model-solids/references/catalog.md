@@ -11,6 +11,7 @@ Run `example SLUG` with the chosen CLI to print one complete script, for example
 | Mounting ears on a cylindrical hub | `collar` | Change `diameter` to `38mm`. Keep the center bore fixed and let the ears and bolts follow. |
 | Tilted part above a base | `tilt` | Compare `tilt=30deg` and `tilt=32deg`. The foot keeps its thickness but fails the minimum gap at 32°. |
 | Lid, clasp or swing arm | `hinge` | Keep the pin fixed. Compare the free edge closed, midway and open. |
+| A grip with a broad rounded end | `round-end` | [Stack the outlines](photo-fit.md#round-ends). Change `reach` to `57mm`, `width` to `34mm` and `offset` to `-7mm`. Check the seam and the end from below. |
 | Two independent spline profiles | `lever` | Change `reach` to `15mm`. Keep the foot fixed and check the neck in section. |
 | Two independent shoulders | `pedestal` | Widen the top. Verify the lower profile and the slope on each side of the bridge. |
 | Upright lamp on a rotating arm | `lamp` | Change `reach` and `tilt`. Verify the shade and joint still share the same axis. |

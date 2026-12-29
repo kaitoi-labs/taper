@@ -615,10 +615,18 @@ fn slivers(m: &Mesh, start: usize, limit: f64) -> usize {
         .count()
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum Fan {
+    Outline,
+    FixedLoft,
+    Adaptive,
+}
+
 // A wide horizontal loft end may strand hundreds of spokes on one vertex.
 // Keep the rim fixed and try progressively sparser rings toward the center.
 // A concave or uneven rim can invert a strip. Reject the whole trial then.
-pub(crate) fn refine_fan(m: &mut Mesh, start: usize, up: bool, outline: bool) {
+pub(crate) fn refine_fan(m: &mut Mesh, start: usize, up: bool, mode: Fan) {
+    let outline = matches!(mode, Fan::Outline);
     let count = m.faces.len() - start;
     if count < 3 {
         return;
@@ -626,8 +634,8 @@ pub(crate) fn refine_fan(m: &mut Mesh, start: usize, up: bool, outline: bool) {
     let before = slivers(m, start, 0.05);
     let fan = m.faces[start..].to_vec();
     let n = m.vertices.len();
-    let can_split =
-        (outline || before * 4 >= count) && m.faces.len() + count <= crate::mesh::MAX_TRIANGLES;
+    let can_split = (!matches!(mode, Fan::Adaptive) || before * 4 >= count)
+        && m.faces.len() + count <= crate::mesh::MAX_TRIANGLES;
     if can_split {
         m.faces.truncate(start);
         inset_rings(m, &fan, up, outline);
@@ -650,7 +658,10 @@ pub(crate) fn refine_fan(m: &mut Mesh, start: usize, up: bool, outline: bool) {
             if slivers(m, start, 0.05) > 0 {
                 improve(&mut m.faces[start..], |i| xy(m.vertices[i as usize]), up);
             }
-            if slivers(m, start, 0.05) == 0 {
+            let after = slivers(m, start, 0.05);
+            // An uneven section may keep a few thin faces on its rim.
+            // For fixed counts accept only a clean ring or a strict improvement.
+            if after == 0 || matches!(mode, Fan::FixedLoft) && after < before {
                 return;
             }
         }

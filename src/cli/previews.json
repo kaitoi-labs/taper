@@ -1,17 +1,1 @@
-{
-  "version": "0.9.0",
-  "windows": {
-    "x64": {
-      "certificateSha256": "7b179a74310cd8f4cdce7fcce6aa1a1274e8cbb2af7d4f5d08309445afef6195",
-      "sha256": "a9d1d5b0498ad3f980677a29e2cce7f453bcba77d0104ac0558c1ed6264537ce"
-    },
-    "arm64": {
-      "certificateSha256": "7b179a74310cd8f4cdce7fcce6aa1a1274e8cbb2af7d4f5d08309445afef6195",
-      "sha256": "35ceedfe5a152f1d36e61f68d052768145cb24df4101f677b74b33de19cfd197"
-    }
-  },
-  "macos": {
-    "teamId": "26NQW59397",
-    "sha256": "24bc558a7f65242331e6a2073e4e9da1d20a506170193a5a03e9de32c5c4359c"
-  }
-}
+{}

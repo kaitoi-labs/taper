@@ -2,6 +2,8 @@
 #![deny(unsafe_code)]
 mod board;
 mod calibrate;
+mod edge_check;
+mod opening_check;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbaImage};
@@ -30,11 +32,17 @@ struct Anchor {
 struct Region {
     id: String,
     rect: [f64; 4],
+    edge_check: Option<edge_check::Check>,
+    opening_check: Option<opening_check::Check>,
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
+    Track {
+        version: u8,
+        points_px: Option<Vec<[i32; 2]>>,
+    },
     Plane {
         version: u8,
         plane_id: String,
@@ -120,6 +128,37 @@ pub fn run(request: &[u8], inputs: &[Vec<u8>]) -> Result<Output> {
     let job = serde_json::from_slice(request).map_err(|_| "invalid_request")?;
     let mut budget = TOTAL_PIXELS;
     match job {
+        Request::Track {
+            version: 1,
+            points_px,
+        } => {
+            if inputs.len() != 2 {
+                return Err("expected_two_frames");
+            }
+            let mut gray = |buf: &[u8]| -> Result<_> {
+                let mut im = decode(buf, &mut budget)?;
+                for p in im.pixels_mut().filter(|p| p[3] == 0) {
+                    p.0 = [0; 4]
+                }
+                Ok(image::imageops::grayscale(&im))
+            };
+            let a = gray(&inputs[0])?;
+            let b = gray(&inputs[1])?;
+            if a.dimensions() != b.dimensions() {
+                return Err("different_dimensions");
+            }
+            let t = photo_core::track::track(
+                Size(a.width(), a.height()),
+                &a,
+                &b,
+                points_px.as_deref(),
+            )?;
+            Ok(facts(
+                json!({"version":1,"op":"track","upright":a.dimensions(),"coordinates":"px",
+                "attempted":t.attempted, "pairs":t.pairs,"depth":null,"scale_mm_per_px":null}),
+                vec![],
+            ))
+        }
         Request::Plane {
             version: 1,
             plane_id,
@@ -168,14 +207,18 @@ pub fn run(request: &[u8], inputs: &[Vec<u8>]) -> Result<Output> {
                 return Err("alignment_required");
             }
             validate(&regions)?;
+            if threshold.is_none() && regions.iter().any(|r| r.opening_check.is_some()) {
+                return Err("opening_threshold_required");
+            }
             let im: Vec<_> = inputs
                 .iter()
                 .map(|v| decode(v, &mut budget))
                 .collect::<Result<_>>()?;
             let reference = size(&im[0]);
+            let edges = regions.iter().any(|r| r.edge_check.is_some());
             for frame in &im[1..] {
                 reference.same_view(size(frame))?;
-                if threshold.is_some() && !frame.pixels().any(|p| p[3] < 128) {
+                if (edges || threshold.is_some()) && !frame.pixels().any(|p| p[3] < 128) {
                     return Err("transparent_background_required");
                 }
             }
@@ -208,9 +251,15 @@ pub fn run(request: &[u8], inputs: &[Vec<u8>]) -> Result<Output> {
                         scores.push(score.map(|s| json!([s.intersection, s.union])));
                     }
                 }
-                summary.push(
-                    json!({"id":reg.id,"boxes_px":bounds,"cells_px":cells,"mask_counts":scores}),
-                );
+                let mut row =
+                    json!({"id":reg.id,"boxes_px":bounds,"cells_px":cells,"mask_counts":scores});
+                if let Some(check) = &reg.edge_check {
+                    row["edge_check"] = check.compare(reg, &im)?;
+                }
+                if let Some(check) = &reg.opening_check {
+                    row["opening_check"] = check.compare(reg, &im, threshold)?;
+                }
+                summary.push(row);
             }
             let out = if let Some(b) = board {
                 b.encode()?

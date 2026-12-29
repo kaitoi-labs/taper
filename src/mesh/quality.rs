@@ -143,7 +143,7 @@ impl Resolution {
                     adaptive |= tool > 0.
                         || body.pull.is_some()
                         || body.prisms().is_some() && body.profile().any(|(_, _, c)| c.is_some());
-                    body.joint().filter(|(_, t)| !t.on_profile()).map_or(
+                    body.joint().filter(|(_, t)| !t.profile_arc()).map_or(
                         body.radius().max(tool),
                         |(_, t)| {
                             // The cubic uses a full grid along the path. Size the

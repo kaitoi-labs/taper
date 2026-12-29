@@ -1,17 +1,26 @@
-{cli} photo IMAGE [--plan PLAN.json] [--compare SAVED CANDIDATE] [--output NEW.png]
+{cli} photo IMAGE [--plan PLAN.json] [--next IMAGE | --compare SAVED CANDIDATE] [--output NEW.png]
 
-Inspect an upright JPEG or PNG locally. With no plan, print pixel dimensions.
+Inspect an upright JPEG or PNG locally. With one image, print pixel dimensions.
 A version 1 JSON plan can also set a scale anchor, measure a plane or compare
 two aligned renders with a reference. No Python, model, or network required.
 
   {cli} photo reference.jpg
+  {cli} photo first.png --next second.png
   {cli} photo reference.jpg --plan holes.json
   {cli} photo reference.jpg --plan review.json --compare saved.png new.png --output review.png
+
+Use --next with nearby frames of equal upright size for sparse pixel pairs.
+An optional track plan supplies points_px. Empty pairs indicate missing evidence.
+No depth, camera pose or scale is inferred.
 
 Example review.json for a supplied camera alignment
   {"version":1,"op":"compare","alignment":"supplied","sheet":true,"regions":[{"id":"Full","rect":[0,0,1,1]}]}
 
+For a continuous outline, optional edge_check inside a region compares measured
+photo edges with render alpha after checking spare near and far landmarks.
+For an enclosed gap on a light background, set threshold and add opening_check
+to a region with seed_px and tolerance_px to flag local losses across revisions.
 Use --output only with "sheet":true. Choose a fresh filename.
 Read JSON on stdout. Check status, individual issues and missing values before
 using a measurement. Invalid requests return JSON on stderr and exit 2.
-See docs/photo.md for plane requests, input limits and units.
+See docs/photo.md for plane and edge checks, input limits and units.

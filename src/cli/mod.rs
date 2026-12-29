@@ -27,7 +27,7 @@ fn run() -> Result<()> {
         }
         "" | "-h" | "--help" => {
             let photo = if cfg!(all(feature = "photo", not(target_arch = "wasm32"))) {
-                format!("\n  {NAME} photo IMAGE [--plan PLAN.json] [--compare SAVED CANDIDATE] [--output NEW.png]")
+                format!("\n  {NAME} photo IMAGE [--plan PLAN.json] [--next IMAGE | --compare SAVED CANDIDATE] [--output NEW.png]")
             } else {
                 String::new()
             };

@@ -18,6 +18,32 @@ pub fn params(source: &str) -> Result<serde_json::Value> {
     Ok(serde_json::Value::Array(values))
 }
 
+// A real point is valid. Flag strong compression for review in inspect
+// without changing validation or introducing a mesh pass.
+fn concentrated_ends(
+    mut sizes: impl Iterator<Item = f64>,
+    measure: &str,
+) -> Option<serde_json::Value> {
+    let first = sizes.next()?;
+    let (mut peak, mut last) = (first, first);
+    for size in sizes {
+        peak = peak.max(size);
+        last = size;
+    }
+    (8. * first.min(last) < peak).then(|| {
+        serde_json::json!({
+            "measure": measure, "first_mm": first, "last_mm": last, "max_mm": peak
+        })
+    })
+}
+
+fn perimeter(ring: &[[f64; 3]]) -> f64 {
+    ring.iter()
+        .zip(ring.iter().cycle().skip(1))
+        .map(|(p, q)| (p[0] - q[0]).hypot(p[1] - q[1]))
+        .sum()
+}
+
 pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
     use serde_json::json;
     let parent = |i: Option<usize>| i.map(|n| &s.groups()[n].name);
@@ -181,14 +207,30 @@ pub fn inspect(s: &Scene, c: &Changes) -> serde_json::Value {
                     let mut info=json!({"kind":"loft","levels_mm":levels,"unit_outline":t.outline()});
                     if let Some(r) = t.rim(){info["rim_mm"]=json!(r);}
                     if let Some(c) = t.crown(){info["crown_percent"]=json!(c);}
-                    if t.is_fair() { info["fair"]=json!(true); }
+                    if t.is_fair() {
+                        info["fair"]=json!(true);
+                        if t.outline().is_empty() && !t.open_foot() {
+                            let spans = levels.iter().map(|v| v[0].hypot(v[1]));
+                            if let Some(ends) = concentrated_ends(spans, "section_diagonal") {
+                                info["concentrated_ends"]=ends;
+                            }
+                        }
+                    }
                     if !t.centers().is_empty() { info["centers_mm"]=json!(t.centers()); }
                     info
                 },
                 crate::sweep::route::Source::Sections(rings)=>{
                     let mut info = json!({"kind":"loft","sections_mm":rings,"centers_mm":t.centers()});
                     if t.is_fair(){info["fair"]=json!(true);}
-                    if t.is_spline(){info["spline"]=json!(true);}
+                    if t.is_spline(){
+                        info["spline"]=json!(true);
+                        if !t.open_foot(){
+                            let loops = rings.iter().map(|r| perimeter(r));
+                            if let Some(ends) = concentrated_ends(loops, "control_perimeter") {
+                                info["concentrated_ends"]=ends;
+                            }
+                        }
+                    }
                     if let Some(r)=t.rim_radius_mm(){info["rim_radius_mm"]=json!(r);}
                     if let Some((right,floor,lift,rows))=t.inlay(){
                         info["inlay"]=json!({"right_xy":right,"floor_mm":floor,"lift_mm":lift,"z_left_right_mm":rows});
