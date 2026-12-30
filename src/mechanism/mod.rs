@@ -18,6 +18,7 @@ mod probes;
 mod query;
 mod schema;
 mod script;
+mod sequence;
 mod travel;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
@@ -135,7 +136,9 @@ pub fn inspect_script(
         (Some(_), Some(_)) => {
             return Err("use either an inline mechanism or a companion file".into())
         }
-        (Some(block), None) if !block.other.is_empty() => {
+        (Some(block), None)
+            if !block.other.is_empty() || !block.loose.is_empty() || !block.motors.is_empty() =>
+        {
             return assembly::evaluate(source, block, chord_um).map(Some)
         }
         (Some(block), None) => (block.first, block.paths),

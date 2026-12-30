@@ -293,6 +293,12 @@ fn id(s: &str) -> Result<String> {
         Err(format!("invalid identifier {s:?}"))
     }
 }
+/// Use the model's millidegree grammar for physical tolerances.
+#[cfg(feature = "mechanism")]
+pub(crate) fn angle_literal(token: &str) -> Result<f64> {
+    Ok(f64::from(fields::rotation_angle(token, &Vars::default())?) / 1000.)
+}
+
 /// A length with explicit units, using the same grammar as the model.
 pub fn length_literal(token: &str) -> Result<Length> {
     dim(token, &Vars::default())

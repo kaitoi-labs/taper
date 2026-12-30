@@ -13,6 +13,7 @@ use crate::{
     language::{length_literal, reveal, split, Statement},
     Result,
 };
+use std::collections::BTreeMap;
 
 fn once<T>(slot: &mut Option<T>, value: T, key: &str) -> Result<()> {
     if slot.replace(value).is_some() {
@@ -117,11 +118,54 @@ fn property(op: &str, fields: &[&str]) -> Result<Override> {
     })
 }
 
+/// A force-limited position servo. Gains use SI units for the attached joint.
+#[derive(serde::Serialize)]
+pub(super) struct Motor {
+    pub kp: f64,
+    pub kv: f64,
+    pub limit: f64,
+    unit: String,
+    origin: String,
+    source: String,
+}
+
+impl Motor {
+    fn parse(kind: Kind, args: [&str; 4]) -> Result<Self> {
+        let [gain, drag, effort, note] = args;
+        let (kp, kv, unit) = match kind {
+            Kind::Slide => ("N/m", "N*s/m", "N"),
+            Kind::Hinge => ("N*m/rad", "N*m*s/rad", "N*m"),
+        };
+        let value = |s: &str, suffix: &str| {
+            number(
+                s.strip_suffix(suffix)
+                    .ok_or_else(|| format!("expected motor value in {suffix}"))?,
+            )
+        };
+        let (kp, kv, limit) = (value(gain, kp)?, value(drag, kv)?, value(effort, unit)?);
+        if kp <= 0. || kv < 0. || limit <= 0. {
+            return Err(
+                "motor requires positive gain and effort limit and nonnegative damping".into(),
+            );
+        }
+        let (origin, source) = provenance(note)?;
+        Ok(Self {
+            kp,
+            kv,
+            limit,
+            unit: unit.into(),
+            origin,
+            source,
+        })
+    }
+}
+
 #[derive(Default)]
 struct Physics {
     coverage: Option<String>,
     base: Option<Body>,
     moving: Option<Body>,
+    loose: Vec<Body>,
     contributions: Vec<(String, Material)>,
     overrides: Vec<(String, Override)>,
     friction: Option<Quantity>,
@@ -134,37 +178,42 @@ impl Physics {
         fn body<'a>(
             base: &'a mut Option<Body>,
             moving: &'a mut Body,
+            loose: &'a mut [Body],
             name: &str,
         ) -> Result<&'a mut Body> {
             if moving.name == name {
                 return Ok(moving);
             }
-            base.as_mut()
-                .filter(|b| b.name == name)
+            base.iter_mut()
+                .chain(loose)
+                .find(|b| b.name == name)
                 .ok_or_else(|| format!("unknown body {name}"))
         }
         for (name, material) in self.contributions.drain(..) {
-            body(&mut self.base, &mut moving, &name)?
+            body(&mut self.base, &mut moving, &mut self.loose, &name)?
                 .contributions
                 .push(material);
         }
         for (name, item) in self.overrides.drain(..) {
-            body(&mut self.base, &mut moving, &name)?
+            body(&mut self.base, &mut moving, &mut self.loose, &name)?
                 .overrides
                 .push(item);
         }
         Ok(moving)
     }
-    fn finish(mut self) -> Result<Description> {
+    fn finish(mut self) -> Result<(Description, Vec<Body>)> {
         let moving = self.moving_body()?;
         let base = self.base.ok_or("missing base body")?;
-        Ok(Description {
-            coverage: self.coverage.ok_or("expected coverage all or selected")?,
-            base,
-            moving,
-            friction: self.friction.ok_or("missing friction")?,
-            damping: self.damping.ok_or("missing damping")?,
-        })
+        Ok((
+            Description {
+                coverage: self.coverage.ok_or("expected coverage all or selected")?,
+                base,
+                moving,
+                friction: self.friction.ok_or("missing friction")?,
+                damping: self.damping.ok_or("missing damping")?,
+            },
+            self.loose,
+        ))
     }
 }
 
@@ -174,6 +223,9 @@ pub(super) struct Script {
     pub(super) name: String,
     pub(super) first: Spec,
     pub(super) other: Vec<Link>,
+    pub(super) loose: Vec<Body>,
+    pub(super) motors: BTreeMap<String, Motor>,
+    pub(super) sequences: super::sequence::Sequences,
     pub(super) paths: super::clearance::Paths,
 }
 impl Script {
@@ -196,6 +248,7 @@ pub(super) struct Link {
 }
 
 struct Section {
+    motor: Option<Motor>,
     joint: Plan,
     physics: Option<Physics>,
     grasp: Option<Grip>,
@@ -224,11 +277,22 @@ fn parse(design: &str, name: &str, fields: &[Statement], line: &mut usize) -> Re
     let end = cuts.next().unwrap_or(fields.len());
     let mut paths = super::clearance::Paths::default();
     let first = section(name, &fields[..end], line, &mut paths)?;
+    let mut motors = BTreeMap::new();
+    if let Some(drive) = first.motor {
+        motors.insert(first.joint.group.clone(), drive);
+    }
+    let (physics, loose) = match first.physics {
+        Some(data) => {
+            let (desc, free) = data.finish()?;
+            (Some(desc), free)
+        }
+        None => (None, Vec::new()),
+    };
     let mut first = Spec {
         version: 1,
         design: design.into(),
         joint: first.joint,
-        physics: first.physics.map(Physics::finish).transpose()?,
+        physics,
         grasp: first.grasp,
         checks: first.checks,
     }
@@ -253,6 +317,9 @@ fn parse(design: &str, name: &str, fields: &[Statement], line: &mut usize) -> Re
             let physics = match (first.physics.is_some(), part.physics) {
                 (false, None) => None,
                 (true, Some(mut x)) => {
+                    if !x.loose.is_empty() {
+                        return Err("declare loose bodies only on the first joint".into());
+                    }
                     if x.coverage.is_some() || x.base.is_some() || x.friction.is_some() {
                         return Err(
                             "declare base, coverage and friction only on the first joint".into(),
@@ -262,6 +329,9 @@ fn parse(design: &str, name: &str, fields: &[Statement], line: &mut usize) -> Re
                 }
                 _ => return Err("provide physics for every joint or none".into()),
             };
+            if let Some(drive) = part.motor {
+                motors.insert(part.joint.group.clone(), drive);
+            }
             other.push(Link {
                 joint: part.joint,
                 physics,
@@ -275,12 +345,30 @@ fn parse(design: &str, name: &str, fields: &[Statement], line: &mut usize) -> Re
     if paths.segments.is_empty() && !paths.allowed.is_empty() {
         return Err("allow_contact requires a sweep".into());
     }
-    Ok(Script {
+    if !motors.is_empty() && first.physics.is_none() {
+        return Err("motor requires joint physics".into());
+    }
+    if !loose.is_empty() && !paths.segments.is_empty() {
+        return Err("a prescribed sweep cannot predict loose body motion".into());
+    }
+    if (!loose.is_empty() || !motors.is_empty())
+        && (first.grasp.is_some() || first.checks.is_some())
+    {
+        return Err(
+            "grasp and obstacle probes require a passive joint without loose bodies".into(),
+        );
+    }
+    let mut script = Script {
+        sequences: Default::default(),
+        loose,
+        motors,
         name: name.into(),
         first,
         other,
         paths,
-    })
+    };
+    script.sequences = super::sequence::parse(&script, fields, line)?;
+    Ok(script)
 }
 
 fn sweep(poses: [String; 2], mut rest: &[&str]) -> Result<Segment> {
@@ -339,6 +427,7 @@ fn section(
     let mut site = None;
     let mut poses = Vec::new();
     let mut physics = None;
+    let mut motor = None;
     let mut grasp = None;
     let mut test_stop = None;
     let mut obstacles = Vec::new();
@@ -346,6 +435,7 @@ fn section(
         *line = field.first;
         let words = split(&field.code, ' ')?;
         match words.as_slice() {
+            ["sequence", ..] => {} // Resolved after collecting all joints.
             ["sweep", from, to, rest @ ..] => {
                 let poses = [from.to_string(), to.to_string()];
                 let segment = sweep(poses, rest)?;
@@ -412,7 +502,10 @@ fn section(
                 let p = physics.get_or_insert_with(Physics::default);
                 once(&mut p.coverage, format!("{scope} solids"), "coverage")?;
             }
-            [role @ ("base" | "moving"), body, mode @ ("boxes" | "colliders"), parts @ ..]
+            ["motor", kp, kv, "limit", effort, note] => {
+                once(&mut motor, [*kp, *kv, *effort, *note], "motor")?;
+            }
+            [role @ ("base" | "moving" | "loose"), body, mode @ ("boxes" | "colliders"), parts @ ..]
                 if !parts.is_empty() =>
             {
                 let (mut contact_boxes, mut contact_cylinders) = (Vec::new(), Vec::new());
@@ -435,22 +528,21 @@ fn section(
                     }
                 }
                 let p = physics.get_or_insert_with(Physics::default);
-                let slot = if *role == "base" {
-                    &mut p.base
-                } else {
-                    &mut p.moving
+                let data = Body {
+                    name: body.to_string(),
+                    contact_boxes,
+                    contact_cylinders,
+                    contributions: Vec::new(),
+                    overrides: Vec::new(),
                 };
-                once(
-                    slot,
-                    Body {
-                        name: body.to_string(),
-                        contact_boxes,
-                        contact_cylinders,
-                        contributions: Vec::new(),
-                        overrides: Vec::new(),
-                    },
-                    role,
-                )?;
+                match *role {
+                    "base" => once(&mut p.base, data, role)?,
+                    "moving" => once(&mut p.moving, data, role)?,
+                    _ if p.loose.len() >= 8 => {
+                        return Err("at most 8 loose bodies per mechanism".into())
+                    }
+                    _ => p.loose.push(data),
+                }
             }
             [op @ ("mass" | "density"), body, parts, raw, note] => {
                 let unit = if *op == "mass" { "kg" } else { "kg/m3" };
@@ -524,6 +616,7 @@ fn section(
         poses,
     };
     Ok(Section {
+        motor: motor.map(|args| Motor::parse(kind, args)).transpose()?,
         joint,
         physics,
         grasp,

@@ -1,5 +1,5 @@
 //! Fixed-base joint trees. Part ownership comes from the design, never a second hierarchy.
-//! Indices 0..n follow declaration order. Slot n is the stationary base.
+//! Indices 0..n follow declaration order. Slot n is the stationary base, followed by loose bodies.
 use super::{
     physical::BodyData,
     pose::{check_frame, direction, part_frame, Axis},
@@ -73,6 +73,27 @@ impl Tree {
         Ok(Self { parent, owner })
     }
 
+    // Mass contributors own both the visible geometry and the collision proxies.
+    // A loose part cannot anchor a joint or ride on another link.
+    fn assign_loose(&mut self, script: &Script) -> Result<()> {
+        let base = self.parent.len();
+        for (i, body) in script.loose.iter().enumerate() {
+            for part in body.contributions.iter().flat_map(|c| &c.parts) {
+                let slot = self
+                    .owner
+                    .get_mut(part)
+                    .ok_or_else(|| format!("unknown loose part {part}"))?;
+                if *slot != base || script.links().any(|(p, _)| &p.fixed.part == part) {
+                    return Err(format!(
+                        "loose part {part} is already assigned or anchors a joint"
+                    ));
+                }
+                *slot = base + 1 + i;
+            }
+        }
+        Ok(())
+    }
+
     fn members(&self, i: usize) -> BTreeSet<String> {
         self.owner
             .iter()
@@ -101,6 +122,12 @@ impl Tree {
                 .base
                 .bind(self.members(self.parent.len()), meshes, all)?,
         );
+        for body in &script.loose {
+            if !names.insert(&body.name) {
+                return Err(format!("duplicate body {}", body.name));
+            }
+            bodies.push(body.bind(self.members(bodies.len()), meshes, true)?);
+        }
         Ok(bodies)
     }
 
@@ -193,7 +220,7 @@ fn stations(limit: &[f64]) -> impl Iterator<Item = Vec<f64>> + '_ {
     })
 }
 
-pub(super) fn evaluate(source: &str, script: Script, chord_um: i64) -> Result<Inspection> {
+pub(super) fn evaluate(source: &str, mut script: Script, chord_um: i64) -> Result<Inspection> {
     let plans: Vec<_> = script.links().map(|(p, _)| p).collect();
     let params = report::params(source)?;
     let (start, limit): (Vec<_>, Vec<_>) = plans
@@ -205,7 +232,8 @@ pub(super) fn evaluate(source: &str, script: Script, chord_um: i64) -> Result<In
     let named = named_poses(&plans, &limit)?;
     let doc = Document::open(&edited(source, &settings(&script, &vec![0.; plans.len()]))?)?;
     let rest = doc.current().scene();
-    let tree = Tree::bind(rest, &plans)?;
+    let mut tree = Tree::bind(rest, &plans)?;
+    tree.assign_loose(&script)?;
     let axes = plans
         .iter()
         .map(|p| Axis::from(rest, &p.fixed))
@@ -289,6 +317,9 @@ pub(super) fn evaluate(source: &str, script: Script, chord_um: i64) -> Result<In
                 "solids": body.contributions, "excluded": body.omitted
             });
             super::physical::record(&mut entry, &colliders[i]);
+            if i > plans.len() {
+                entry["free"] = json!(true);
+            }
             records.push(entry);
         }
         let links = script
@@ -305,6 +336,9 @@ pub(super) fn evaluate(source: &str, script: Script, chord_um: i64) -> Result<In
             "gravity_m_s2": GRAVITY, "friction": f.friction, "coverage": f.coverage,
             "links": links, "base": f.base, "bodies": records
         });
+        if !script.motors.is_empty() {
+            report["physics"]["motors"] = json!(script.motors);
+        }
         if !script.paths.segments.is_empty() {
             let (passed, clearance) =
                 super::clearance::inspect(&script.paths, &tree, &plans, &axes, &named, &colliders)?;
@@ -328,6 +362,10 @@ pub(super) fn evaluate(source: &str, script: Script, chord_um: i64) -> Result<In
                 });
             }
         }
+    }
+    if !script.sequences.is_empty() {
+        super::sequence::bind(&mut script.sequences, &tree, rest)?;
+        report["sequences"] = json!(script.sequences);
     }
     let resolved = Resolved {
         script,

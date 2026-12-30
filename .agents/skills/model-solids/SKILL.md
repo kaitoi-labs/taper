@@ -11,6 +11,8 @@ Work in the user's project. Resolve `skill` to the folder containing SKILL.md. U
 
 Check `--version` and the relevant lines of `--help` once. Start from the example below or the existing design. Check the target reader’s `spec brief`, then look up only unfamiliar operations in `spec` or [one example](references/catalog.md). Preserve existing language declarations. Leave new files unmarked by default. For 0.8.0 use compatible operations only.
 
+Write and revise the design directly in the modeling script. Keep it as the editable source of truth. Use parameters, expressions, layouts and components for relationships and repeats. If the language cannot express a calculation, compute just those values separately and document them in the script. Do not generate or overwrite the design with Python or another program unless the user requests a generator.
+
 Before building, name a likely edit, what follows it and what must stay fixed. Give independent choices their own `param` even when their values happen to match. Derive related lengths and locations once. Keep fixed stock, margins and clearances fixed. Expose useful controls sparingly.
 
 Here the pins and both holes move together. A thicker pin also grows its hole, keeping 0.1 mm radial clearance.
@@ -33,7 +35,7 @@ each p in pins {
 }
 ```
 
-Check the target reader’s `spec brief`. Without `layout`, reuse named lengths in explicit cuts and positions. Without `each`, write an assertion for every key. For keyed instances, write shared fit and contact rules once as above. Keep distinct checks for one-off features. A vertical gap alone misses sideways drift. Check a fixed landmark or a driven offset along the relevant axis too. Use mm or um even for zero lengths. Z is up. Boxes and cylinders are centered in XY and start at Z zero. Use stable keys and components for repeats. For plain turned sleeves use a hollow `revolve` profile. Keep the script independently rebuildable. If a generator simplifies real math, deliver its source too.
+Check the target reader’s `spec brief`. Without `layout`, reuse named lengths in explicit cuts and positions. Without `each`, write an assertion for every key. For keyed instances, write shared fit and contact rules once as above. Keep distinct checks for one-off features. A vertical gap alone misses sideways drift. Check a fixed landmark or a driven offset along the relevant axis too. Use mm or um even for zero lengths. Z is up. Boxes and cylinders are centered in XY and start at Z zero. Use stable keys and components for repeats. For plain turned sleeves use a hollow `revolve` profile. Keep the script independently rebuildable.
 
 For joints, motion checks or simulator export, use the [mechanism workflow](references/mechanisms.md). Check `mechanism --help` first. Prefer one inline block, label assumptions and rerun `mechanism INPUT` after edits. Require `passed: true` before handing off a pose or MJCF. A preview alone cannot verify motion or physics.
 
@@ -53,7 +55,7 @@ For joints, motion checks or simulator export, use the [mechanism workflow](refe
 Keep plain faces uniform. Long triangles can stretch vertex colors into false highlights. Match material scale to the photo. Use [native procedural finishes](references/materials.md) before external scripts. Use `style(sans)` for printed words. For [lettering, real grooves, brushed metal or bright emitters](references/construction.md#read-the-small-details), test a close-up. Choose the smallest adequate texture, often 256 px for simple surfaces, 512 for patterns or up to 1024 for close details. Check the GLB under a second light and across seams.
 
 - **Save the first working model.** Run `check INPUT`. Keep essential checks inline. Derive moving heights. Check radial clearance, seating and allowed play at each distinct joint. For existing files, `seats INPUT` can suggest radial checks. Verify values against the brief before reuse with `--checks FILE`. A part name can later identify a moving body. Preserve its key and keep motion constraints separate from static checks. Fix measured mismatches. For unsupported checks keep the last valid model, verify on STEP and disclose uncertainty.
-- **Try one meaningful edit on a copy.** For example, `save INPUT TRIAL --set pitch=46mm`, then `views TRIAL trial-views top iso`. Check what moves, the mating features and one fixed dimension. Repair a broken relationship at its source. Deliver the requested values. State what you tested and which edits still require a generator.
+- **Try one meaningful edit on a copy.** For example, `save INPUT TRIAL --set pitch=46mm`, then `views TRIAL trial-views top iso`. Check what moves, the mating features and one fixed dimension. Repair a broken relationship at its source. Deliver the requested values. State what you tested and which values were precomputed.
 - For revisions, preserve the original. Both `check --set` and `check --against` expect no change unless you list each intended `--expect kind=path`. Use `inspect INPUT --set name=value` to explore freely. Save a verified repair before further refinement. See [quality gates](references/quality.md).
 
 Use `deliver INPUT NEW_FOLDER` for final GLB, STEP and STL. Add OBJ with `export INPUT OUT.obj --chord auto`. Sample commands for a fresh folder, only when trying the keyboard:

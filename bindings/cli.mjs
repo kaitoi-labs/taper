@@ -16,6 +16,7 @@ if (args[0] === 'deliver' && args.length >= 5 && args.at(-2) === '--atlas') {
 const [cmd, arg, dest, quality = 'auto', layout = 'assembly', view = 'iso', stepLayout = 'auto'] = args
 const id = Object.keys(bin)[0]
 const help = `${name} ${version}
+  ${id} simulate INPUT [--mechanism FILE] [--chord-um N] [--install] [--no-open]
   ${id} mechanism INPUT [--mechanism FILE] [--chord-um N] [--pose NAME | --mjcf] [--output NEW]
   ${id} photo IMAGE [--plan PLAN.json] [--next IMAGE | --compare SAVED CANDIDATE] [--output NEW.png]
   ${id} doctor [--json]
@@ -89,6 +90,11 @@ async function installSkills(target) {
 
 // Only replace byte-for-byte known versions. Preserve local instructions.
 const previousFiles = new Map([
+  [join('references', 'mechanisms.md'), [
+    '684c941cca99be4c40212409cc2f4724e80da6cf673958790395b01612d68704',
+    '801c32c532543d4330e7fb2cdef61a44efd72be6ee05051283dcbeae8a66363c',
+    'd013cb4cd32561f838a5b86a777133d7bc9c67337d25419930c3d06225f0ccea',
+    'a52ce158fd25ade25c4a32d095eff1f00f9b75cea969fa7fba174af0b6c522f9']],
   [join('scripts', 'check_seat.py'), ['932058c7d358b196300c943915c59c5d218033f62c002fb199930edb61a998ed']],
   [join('scripts', 'check-body.mjs'), [
     '4f01338737817996bbaed91695d444bbe6866a3261c9f925e2584a0223a922ed',
@@ -96,6 +102,8 @@ const previousFiles = new Map([
   [join('scripts', 'quality.py'), ['3397e1c80abd1fa9492e5d7dbd2241a52e1d559ab0105688e44a6f2e0c77d0af']],
   [join('scripts', 'replay_views.py'), ['55b374216873537bf19de7d4e6da80b4e2b5d17da0e30b5eafdefca0ea7105e5']],
   [join('scripts', 'replay_film.py'), [
+    'f3171fd1c2798b5b51a2469c3593ee291b7285cc0bfc0b9ef57dcb258adbf500',
+    'fee333d2c7fe1e0d85ba1713434717392428f71d432dfd07e9185c7fefd8d6d8',
     'abc6c1c857b7891d14371c20e4b4ac6087a1757bde00f1bb8a9815f7dfb77be5','94c8522ff9830d166cebaf5d605c86d6adf7a00e59d5e9efd6f7da516a8566ab',
     '2455816f6bd08acfc7cdcdddb29ad980dc4cd7695fa54e535d872cf172331973']],
   [join('references', 'replay.md'), [
@@ -145,12 +153,16 @@ const previousFiles = new Map([
     'd31cdb36b840d67c529f85e3612851a84aa14e62774fd8f9c434489ad2ef0c8b',
     'b85d9d278a9ca80af717f4d3bb8783bc19efe88c9ecf85b4d505824d567e8764',
   ]],
-  [join('scripts', 'report.mjs'), ['adc8c468d7b988cc23c695cd5c4fe5cafc4c215db274c3f855b28481a55db37e', '27c7caea115408d134aea65444c4a52e243045db55b61582d3cdbabb889834a8',
+  [join('scripts', 'report.mjs'), [
+    '4d8245af036b58abfcd2ea4fe218c1e1260eb8e8084f930ba0c8cf93ca2a50fc',
+    'bacc5437e8ef68b5bddaa1fa81fe2b7ea66a8d79db87caa6f3699e05091079ad',
+    'adc8c468d7b988cc23c695cd5c4fe5cafc4c215db274c3f855b28481a55db37e', '27c7caea115408d134aea65444c4a52e243045db55b61582d3cdbabb889834a8',
     '928ae3d209c14c03a2a3baa7d206e3b56199ba6970560814d726252f46a9ca94']],
   [join('scripts', 'depth.py'), ['da0fd3fc6c449980effd0fe8b3bae01da0c6c3018c8a9b2b4b6909752870f7d9']],
   ['USAGE.md', [
     '13b3df58714436fe56c479d10e58f73aab665484a45d38702e794da0c1552e7e','ccce3e0998fe865834d8d03e7645009b3d30ef820ebfd5e307aff7995ba89e5a', '4af8ae64db64d95631d7035847337e793ea1370dcd3b45babdd69f3b70d5f883', '9edfe281df199f9f4a304d526bcc7d40e80805668f36cb0679ff480bbf1769ab', 'e7411cb9899ba4dc33e0c4a0bc29cda1810e9a51003ea756be37246cbcc09633', '67362b63d1dcfeb2ffa7c1d72bdadff059af4b9950a061ae6c34f9f02062411a']],
   ['SKILL.md', [
+    'e6143f9c02f0bb940538c9523921bf99af2805ee4966a14d559487a7a26b55b0',
     'cb450c310a7caf12c92d97d53e2ad170d2c98817cb9962ba4957ade9f73b78a5',
     '16306a974af218e0687f8f2cd260409c4b8c850de2abdef23958bc24b065c796',
     '061546baec6a48aa6fbdfec360d34c9febea311037fdea6a04566d12dced6f6f',
@@ -222,6 +234,10 @@ async function checkInstalled(from, to, existing, updates) {
 try {
   if (cmd === undefined || cmd === '--help') console.log(help)
   else if (cmd === '--version') console.log(version)
+  else if (cmd === 'simulate') {
+    const { simulate } = await import('./src/cli/simulate/server.mjs')
+    await simulate(id, args.slice(1), [process.execPath, process.argv[1]])
+  }
   else if (cmd === 'mechanism') {
     const { mechanism } = await import('./src/cli/mechanism.mjs')
     const { createMechanism } = await import('./mechanism.mjs')

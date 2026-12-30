@@ -9,9 +9,103 @@ An editable design can also describe how its parts move. Keep a single script fo
 | [Check a motion](#check-a-path-between-poses) | Physical bodies, collision proxies and a sweep | Separation along the specified path, with optional [minimum gap](#require-a-minimum-gap) or [first contact](#require-first-contact-at-closure) |
 | [Export to a simulator](#verify-motion-and-export) | Mass sources, colliders, friction and damping | An MJCF model in SI units, with visual meshes, joints, inertias and keyframes |
 
-**Scope.** The optional module describes a fixed-base assembly. A simulator supplies time, controls, external forces and free-body motion. A successful closing check alone cannot establish a stable grasp. To evaluate lifting or placing a loose object, give the object a free joint in a simulator and record the applied forces, relative slip and final pose. Hardware predictions need separate measurements.
+**Scope.** The optional module describes a fixed-base assembly, loose bodies and force-limited position motors. MuJoCo integrates the motion and resolves contacts. A closing check alone cannot establish a stable grasp. Measure slip, lift and final pose under load. Hardware predictions need independent measurements.
 
 [Native and npm commands](#verify-motion-and-export) · [Rust and JSON companions](#companion-files) · [JavaScript](#mechanisms-in-javascript)
+
+## Try the local viewer
+
+The local viewer requires 0.11.0 or newer with the optional mechanism module. Check for `simulate --help` in the CLI. Version 0.10.0 supports MJCF export only.
+
+1. Choose a design that passes `mechanism INPUT --mjcf`. Supply the same `--mechanism FILE` for an explicit companion or `--chord-um N` for visual sampling.
+2. Run `simulate INPUT --install` after the executable name on first use. This checks the design, then uses npm to install MuJoCo 4.2.0 and Three.js 0.178.0 into a versioned directory under the CLI’s per-user tools folder. Both launchers need Node.js 20.11+ and a browser with WebGL 2 and WebAssembly. Python is optional for separate analyses.
+3. Next time use `simulate INPUT`. The command serves the checked model and viewer assets on the loopback address. Use `--no-open` to print the local URL without opening a tab. Keep the terminal running. Stop with Ctrl-C and rerun after editing the design.
+
+Choose a saved pose or move a joint slider to stage the assembly at rest. Press **Run** to advance the physics. Pull a moving part to apply a point force and release it to let the simulator take over. Drag the background to orbit, right-drag to pan and scroll to zoom. **F** restores framing, **R** restores the initial pose and **Defaults** restores the physical settings. The step button advances 10 ms.
+
+The controls come from the exported hinges, slides and keyframes. The physics sliders multiply the declared values for this session. A multiplier on zero damping still gives zero. Inspect the collision shapes and contact points to see what the solver uses. The ground grid is visual only. The design stays unchanged. A run illustrates the model and its assumptions. Keep the path checks and any hardware measurements separate.
+
+### Loose objects and powered joints
+
+Check that the build lists "loose BODY" and "motor KP" in its language reference. Both are optional inline declarations. For example, add these lines to the first slide of an assembly with a separate pin and cap.
+
+    loose workpiece colliders cylinder(pin) box(cap)
+    mass workpiece (pin,cap) 0.050kg estimated("Trial payload")
+    motor 16000N/m 52N*s/m limit 8N estimated("Jaw servo")
+
+Each loose body can translate and rotate independently under gravity, contact and pulling. Its mass or density lists assign its parts, including details with no collider. Give each part a single owner. Remove these parts from the base and keep them outside moving groups. Choose actual contact shapes. Include a supporting surface or the payload will fall. Up to eight loose bodies can be declared in the first joint. The body frame starts at its computed center of mass. Reset and keyframes restore the original payload pose.
+
+Put one motor in each joint you want to power. For a hinge use, for example, "motor 4N*m/rad 0.1N*m*s/rad limit 1N*m estimated(\"Hinge servo\")". The first gain multiplies position error. The second opposes velocity, in addition to passive joint damping. The final value caps force or torque in both directions. Use positive gains and effort limits. Velocity damping can be zero.
+
+- **Drive** commands targets and starts the simulation. Watch the force or torque next to each motor and the actual joint position under **Mechanism**. A stalled motor can exert its full rated effort. Passive joints keep moving freely. Use **Loose bodies** to read vertical travel relative to the initial pose.
+- **Mechanism** stages a pose and clears velocity. Staging a named pose also returns every loose part to its starting position. Use **Drive** to carry a load through a sequence without resetting it.
+- In MJCF, use SI units for controls in actuator order. Each keyframe includes the motor targets. On a plain simulator reset the default control is zero. The browser initializes each target from its joint position.
+- These extensions use the assembly report, even on a single joint. A sweep follows prescribed motion only. Run it on a separate design without loose bodies. Single-joint grasp and obstacle probes require a passive mechanism without loose bodies. Use contact simulation to test the powered design.
+
+### Run a sequence under load
+
+Add one line per step inside the mechanism. Use existing pose names. The example
+assumes two powered jaws with colliders named `padL` and `padR` and a loose
+body named `workpiece`. Each name groups steps in declaration order.
+
+    sequence transfer close 400ms grip workpiece padL padR 0.8mm
+    sequence transfer raised 400ms lift 9mm
+    sequence transfer across 400ms
+    sequence transfer down 400ms
+    sequence transfer release 400ms release
+
+Open the simulation and choose **Run transfer**. It starts at the current
+state. **Pause** keeps your place, **Stop** cancels the remaining commands and
+**Reset** restores the initial pose. A manual target, pose edit or drag cancels
+the sequence. Use the speed control to inspect a difficult step in slow motion.
+Time is simulated, in integer milliseconds from 100 to 60000 per step, with
+64 steps total. Plain motor moves like `sequence home open 800ms` also work.
+
+- Each step commands the pose's motor targets. Passive joints remain free.
+  The viewer pauses on completion or the first failed check. It flags an error
+  above 0.2 mm or 1 degree at the deadline. It detects a stall after 100 ms at
+  99% of rated effort with this error and speed below 0.5 mm/s or 1 degree/s.
+  A loaded gripping jaw can intentionally stop short.
+- `grip` requires opposing normal forces on the named payload from two distinct
+  motorized links. Use the two actual collision part names. The next step must
+  use `lift`. It verifies a minimum rise of the payload center of mass along
+  world +Z and no other loaded contact. Grip, lift and release each require at
+  least 40 ms of continuous evidence at the end of the step.
+- From closure until release, the viewer checks the center's displacement in
+  both pad frames. Exceeding the declared drift or losing opposing contact for
+  16 ms stops the run. A plain `release` requires both pads unloaded and
+  another loaded contact. It can pass on an obstacle.
+
+For a transfer where the destination matters, replace the first and last
+checks above and add a return move. Here `pin` is the payload collider,
+`plate` is a fixed support collider and `goal` is a fixed part marking the drop.
+
+    sequence transfer close 400ms grip workpiece padL padR 0.8mm rotation 5deg
+    sequence transfer raised 400ms lift 9mm
+    sequence transfer across 400ms
+    sequence transfer down 400ms
+    sequence transfer release 400ms release pin on plate at goal within 0.5mm clear 1mm
+    sequence home open 800ms
+
+- Optional `rotation` measures the shortest change in payload orientation
+  relative to either pad from closure until release. A pin spinning in place
+  can exceed this limit while its center barely moves. A turn with both
+  jaws follows the arm. Choose an angle strictly between 0 and 180 degrees.
+- The named collider must rest on the support with upward contact, the pads
+  unloaded and no other support. Its center must lie within the stated
+  horizontal distance of the marker's origin in world XY. Use positive
+  lengths for both limits. Allow time for the load to settle.
+- At verified release and on each subsequent motor sequence step, the viewer
+  checks the distance from every moving link collider to every collider on
+  this load. It stops below the gap or outside the target. Run **home**
+  from the placed state. Support must persist. The next grip or a reset
+  clears the placement check. Free play between runs is unmonitored.
+
+The viewer samples contact, rotation and motor checks about every 4 ms.
+It samples the return gap and position each physics step. These discrete
+checks do not certify continuous clearance or hardware performance.
+The mechanism report and MJCF custom text `sequences` store the plan.
+External simulators must supply a controller to execute it.
 
 ## Inspect a mechanism
 
@@ -21,8 +115,8 @@ eight independently driven groups. Keep the geometry, travel parameter and stop 
 parts. The mass, friction and damping in this example are estimates.
 
 Use the `mechanism` command to check motion, contacts and physical declarations.
-The native CLI requires the opt-in Cargo feature `mechanism`. The 0.10.0 npm
-package includes a separate WebAssembly module loaded only for this command or
+The native CLI requires the opt-in Cargo feature `mechanism`. The npm package
+includes a separate WebAssembly module loaded on demand for `mechanism`, `simulate` or
 the [JavaScript API](#mechanisms-in-javascript). Check `mechanism --help` on the
 installed CLI first. The 0.9.0 release predates this syntax.
 
@@ -196,8 +290,8 @@ mechanism arm {
   drivers are outside this model.
 - To inspect the result in an environment with MuJoCo installed, open the XML
   in its viewer, pause and adjust individual joints. Resume to see the effect
-  of gravity and damping. Named poses store positions. An external controller
-  supplies any forces that hold or drive them.
+  of gravity and damping. Named poses store positions. A joint needs a motor or an external
+  force to hold a load against gravity.
 
 ### Choose collision shapes
 
