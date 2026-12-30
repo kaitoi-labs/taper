@@ -13,7 +13,11 @@ mechanism NAME { ... } optional, one declaration per line after the moving group
   coverage all|selected
   base BODY boxes PART...
   moving BODY boxes PART...
-  base|moving BODY colliders cylinder(PART) box(PART)... (one or more, any order)
+  loose BODY boxes PART... (free body, first joint only)
+  sequence NAME POSE TIMEms [grip BODY PAD PAD DRIFT [rotation ANGLE] | lift HEIGHT | release]
+  release may add PART on SUPPORT at MARK within TOL clear GAP (fixed target XY and return gap)
+  motor KP KV limit EFFORT SOURCE (slide N/m N*s/m N, hinge N*m/rad N*m*s/rad N*m)
+  base|moving|loose BODY colliders cylinder(PART) box(PART)... (one or more, any order)
   mass BODY (PART,...) <value>kg SOURCE
   density BODY (PART,...) <value>kg/m3 SOURCE
   center BODY TARGET (x,y,z) SOURCE
@@ -62,7 +66,8 @@ pub(super) fn block<'a, 'b>(
             "hinge" | "slide" => joint = true,
             "axis" | "bearing" | "site" | "pose" | "coverage" | "base" | "moving" | "mass"
             | "density" | "friction" | "damping" | "grasp" | "test_stop" | "obstacle"
-            | "center" | "inertia" | "sweep" | "allow_contact" => {}
+            | "center" | "inertia" | "sweep" | "allow_contact" | "loose" | "motor" | "sequence" => {
+            }
             _ => return Err(format!("unexpected mechanism declaration {key}")),
         }
         if field.opens() {

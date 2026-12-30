@@ -158,7 +158,8 @@ Each script describes parts and how their dimensions relate. In the keyboard abo
 | Learn the language | [First script](docs/guide.md#from-a-script-to-a-part) · [Syntax, units and parameters](docs/guide.md#write-a-design) · [Examples](examples) |
 | Measure a reference | [Photo dimensions, calibrated landmarks and side-by-side render checks](docs/photo.md) · [Track points in nearby frames](docs/photo.md#track-points-in-nearby-frames) · Run `photo --help` for the options. |
 | Give parts a finish | [Editable recipes](docs/guide.md#editable-material-recipes) · [Program a material](docs/guide.md#write-a-procedural-material) · [Advanced texture helper](.agents/skills/model-solids/references/materials.md) |
-| Check a moving assembly | [Optional mechanisms](docs/mechanisms.md) · [Clearance and contact](docs/mechanisms.md#check-a-path-between-poses) · [MJCF export](docs/mechanisms.md#verify-motion-and-export) · npm 0.10.0 or native `--features mechanism` |
+| Try loose parts and motorized joints in a browser | [Local physics viewer](docs/mechanisms.md#try-the-local-viewer) · `taper simulate INPUT --install` on first use |
+| Check a moving assembly | [Optional mechanisms](docs/mechanisms.md) · [Clearance and contact](docs/mechanisms.md#check-a-path-between-poses) · [MJCF export](docs/mechanisms.md#verify-motion-and-export) · npm 0.11.0 or native `--features mechanism` |
 | Make a video | [Recorded builds and reconstructions](.agents/skills/model-solids/references/replay.md) · [Quality and format](#make-a-build-replay) |
 
 The [modeling guide](docs/guide.md) walks through complete designs. Run `spec brief` or `spec` with your installed CLI for its exact syntax and limits. The development branch can include features ahead of the published package.

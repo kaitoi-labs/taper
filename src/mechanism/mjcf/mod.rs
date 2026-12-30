@@ -22,6 +22,9 @@ fn metres(p: Point) -> String {
 fn axes([x, y, _]: Basis) -> String {
     format!("{} {}", vec(x), vec(y))
 }
+fn relative(p: Point, origin: Point) -> Point {
+    std::array::from_fn(|i| p[i] - origin[i])
+}
 fn inertial(v: &Properties) -> String {
     let [[xx, xy, xz], [_, yy, yz], [_, _, zz]] = v.inertia_kg_m2;
     format!(
@@ -156,7 +159,9 @@ pub(super) fn write(d: &Resolved) -> Result<String> {
     let (base, moving) = d.bodies.as_ref().ok_or("missing mass properties")?;
     let (_, factor) = units(p.kind);
     let scene = d.authored.scene();
-    let art = visual::encode(scene, 2, |id| usize::from(d.binding.members.contains(id)))?;
+    let art = visual::encode(scene, 2, |id| {
+        (usize::from(d.binding.members.contains(id)), [0.; 3])
+    })?;
     let metadata = format!(
         r#"    <text name="driver" data="{}"/><text name="upper_stop" data="{}"/>
     <text name="moving_group" data="{}"/><text name="site_part" data="{}"/>
@@ -219,8 +224,33 @@ pub(super) fn assembly(d: &assembly::Resolved) -> Result<String> {
         .ok_or("physical properties are required for MJCF")?;
     let scene = d.authored.scene();
     let n = d.tree.parent.len();
-    let art = visual::encode(scene, n + 1, |id| d.tree.owner[id])?;
+    // Free coordinates are located at each center of mass. Keep presentation,
+    // contacts and inertia in that same frame, including after an authored edit.
+    let loose = d.bodies[n + 1..]
+        .iter()
+        .map(|b| b.sample(scene))
+        .collect::<Result<Vec<_>>>()?;
+    let art = visual::encode(scene, d.bodies.len(), |id| {
+        let slot = d.tree.owner[id];
+        (
+            slot,
+            if slot > n {
+                loose[slot - n - 1].center_mm
+            } else {
+                [0.; 3]
+            },
+        )
+    })?;
     let mut meta = String::new();
+    if !d.script.sequences.is_empty() {
+        let data = serde_json::to_string(&d.script.sequences).map_err(|e| e.to_string())?;
+        writeln!(
+            meta,
+            r#"    <text name="sequences" data="{}"/>"#,
+            xml(&data)
+        )
+        .unwrap();
+    }
     for (p, _) in d.script.links() {
         writeln!(
             meta,
@@ -240,16 +270,66 @@ pub(super) fn assembly(d: &assembly::Resolved) -> Result<String> {
     // MJCF indexes coordinates in body traversal order, independent of declaration order.
     let mut order = Vec::with_capacity(n);
     children(d, n, &art, &mut out, &mut order)?;
-    out.push_str("    </body>\n  </worldbody>\n  <keyframe>\n");
+    out.push_str("    </body>\n");
+    let mut free_q = String::new();
+    for (k, mut props) in loose.into_iter().enumerate() {
+        let slot = n + 1 + k;
+        let body = &d.bodies[slot];
+        let origin = props.center_mm;
+        props.center_mm = [0.; 3];
+        let label = xml(&body.label);
+        writeln!(
+            out,
+            r#"    <body name="{label}" pos="{}">
+      <freejoint name="free:{label}"/>
+      {}"#,
+            metres(origin),
+            inertial(&props)
+        )
+        .unwrap();
+        let mut parts = body.proxies(scene)?;
+        for part in &mut parts {
+            part.pose.center_mm = relative(part.pose.center_mm, origin);
+        }
+        colliders(&mut out, &parts);
+        out.push_str(&art.bodies[slot]);
+        out.push_str("    </body>\n");
+        write!(free_q, " {} 1 0 0 0", metres(origin)).unwrap();
+    }
+    out.push_str("  </worldbody>\n");
+    // Controls follow actuator declaration order, independent of qpos traversal.
+    let mut controls = Vec::new();
+    if !d.script.motors.is_empty() {
+        out.push_str("  <actuator>\n");
+        for (i, (plan, _)) in d.script.links().enumerate() {
+            let Some(motor) = d.script.motors.get(&plan.group) else {
+                continue;
+            };
+            let factor = units(plan.kind).1;
+            controls.push((i, factor));
+            writeln!(out,r#"    <position name="motor:{}" joint="{}" kp="{}" kv="{}" ctrllimited="true" ctrlrange="0 {}" forcelimited="true" forcerange="-{limit} {limit}"/>"#,xml(&plan.group), xml(&plan.name), motor.kp,motor.kv,factor*d.limit[i],limit=motor.limit).unwrap();
+        }
+        out.push_str("  </actuator>\n");
+    }
+    out.push_str("  <keyframe>\n");
     for (name, q) in &d.named {
         let positions = order
             .iter()
             .map(|&(i, factor)| (q[i] * factor).to_string())
             .collect::<Vec<_>>()
             .join(" ");
+        let mut ctrl = String::new();
+        if !controls.is_empty() {
+            let targets = controls
+                .iter()
+                .map(|&(i, factor)| (q[i] * factor).to_string())
+                .collect::<Vec<_>>()
+                .join(" ");
+            ctrl = format!(r#" ctrl="{targets}""#);
+        }
         writeln!(
             out,
-            r#"    <key name="{}" qpos="{}"/>"#,
+            r#"    <key name="{}" qpos="{}{free_q}"{ctrl}/>"#,
             xml(name),
             positions
         )

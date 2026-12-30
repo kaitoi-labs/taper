@@ -12,7 +12,11 @@ pub struct Art {
     pub assets: String,
     pub bodies: Vec<String>,
 }
-pub fn encode(scene: &Scene, count: usize, owner: impl Fn(&str) -> usize) -> Result<Art> {
+pub fn encode(
+    scene: &Scene,
+    count: usize,
+    owner: impl Fn(&str) -> (usize, super::Point),
+) -> Result<Art> {
     let res = Resolution::by_chord(scene, Length::nanometres(32_000)?)?;
     let mut meshes = BTreeMap::new();
     let mut finishes = BTreeMap::new();
@@ -49,7 +53,9 @@ pub fn encode(scene: &Scene, count: usize, owner: impl Fn(&str) -> usize) -> Res
             }
             s.push_str("\"/>\n");
         }
-        let target = &mut out.bodies[owner(&p.path)];
+        let (body, origin) = owner(&p.path);
+        let target = &mut out.bodies[body];
+        let point = super::relative(p.frame.point(p.at), origin);
         let mut basis = p.frame.axes;
         if reflected {
             basis[0] = basis[0].map(|v| -v);
@@ -80,7 +86,7 @@ pub fn encode(scene: &Scene, count: usize, owner: impl Fn(&str) -> usize) -> Res
             let [m, rgh, alpha] = [metal, rough, opacity].map(|v| f64::from(v) / 100.);
             writeln!(out.assets,r#"    <material name="f{mat}" rgba="{r} {g} {b} {alpha}" metallic="{m}" roughness="{rgh}"/>"#).unwrap();
         }
-        writeln!(target,r#"      <geom class="visual" name="{}" mesh="v{id}" pos="{}" xyaxes="{}" material="f{mat}"/>"#,xml(&p.path),metres(p.frame.point(p.at)),axes(basis)).unwrap();
+        writeln!(target,r#"      <geom class="visual" name="{}" mesh="v{id}" pos="{}" xyaxes="{}" material="f{mat}"/>"#,xml(&p.path),metres(point),axes(basis)).unwrap();
     }
     Ok(out)
 }

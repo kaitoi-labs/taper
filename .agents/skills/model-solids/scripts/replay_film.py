@@ -175,7 +175,7 @@ def excerpt(before, after, cols, selected=None, edit=None):
 TOKENS = re.compile(
     r'//.*|#[0-9A-Fa-f]{6,8}|"(?:\\.|[^"\\])*"|(?<=\))kg\*m2\b|[A-Za-z_]\w*|'
     r'-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?'
-    r'(?:mm|um|nm|cm|deg|rad|in|m|kg/m3|kg|N\*s/m|N\*m\*s/rad)?|\|>|\s+|.'
+    r'(?:ms|mm|um|nm|cm|deg|rad|in|m|kg/m3|kg|N\*s/m|N\*m\*s/rad|N/m|N\*m/rad|N\*m|N)?|\|>|\s+|.'
 )
 KEYWORDS = set(
     "design language param length angle count part body color material solid profile group "
@@ -185,7 +185,7 @@ KEYWORDS = set(
 )
 DECLARATIONS = set(
     "mechanism hinge slide axis bearing site pose coverage base moving mass density "
-    "center inertia friction damping grasp test_stop obstacle sweep allow_contact".split()
+    "center inertia friction damping grasp test_stop obstacle sweep allow_contact loose motor sequence".split()
 )
 
 
