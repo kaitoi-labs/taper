@@ -11,7 +11,7 @@ Work in the user's project. Resolve `skill` to the folder containing SKILL.md. U
 
 Check `--version` and the relevant lines of `--help` once. Start from the example below or the existing design. Check the target reader’s `spec brief`, then look up only unfamiliar operations in `spec` or [one example](references/catalog.md). Preserve existing language declarations. Leave new files unmarked by default. For 0.8.0 use compatible operations only.
 
-Write and revise the design directly in the `.taper` file. Keep it as the editable source of truth. Use parameters, expressions, layouts and components for relationships and repeats. If the language cannot express a calculation, compute just those values separately and document them in the script. Do not generate or overwrite the design with Python or another program unless the user requests a generator.
+Write and revise the design directly in the modeling script. Keep it as the editable source of truth. Use parameters, expressions, layouts and components for relationships and repeats. If the language cannot express a calculation, compute just those values separately and document them in the script. Do not generate or overwrite the design with Python or another program unless the user requests a generator.
 
 Before building, name a likely edit, what follows it and what must stay fixed. Give independent choices their own `param` even when their values happen to match. Derive related lengths and locations once. Keep fixed stock, margins and clearances fixed. Expose useful controls sparingly.
 
