@@ -1,0 +1,77 @@
+design Gimbal
+param yaw = 18deg
+param panLimit = 92deg
+param pitch = 12deg
+param tiltLimit = 48deg
+param travel = 7mm
+param stroke = 25mm
+param counter = 4mm
+param balance = 16mm
+part foot = box(80mm,50mm,6mm)
+part hub = cylinder(15mm,8mm) |> at(0mm,0mm,7mm)
+part post = box(12mm,10mm,20mm) |> at(0mm,0mm,15mm)
+part axle = cylinder(4mm,4mm) |> at(0mm,0mm,35mm)
+part link = box(32mm,7mm,5mm) |> at(0mm,0mm,35mm)
+part probe = box(8mm,6mm,6mm) |> at(12mm,0mm,41mm)
+part weight = box(7mm,7mm,7mm) |> at(-13mm,0mm,15mm)
+group extend {
+ members probe
+ at travel 0mm 0mm
+}
+group tilt {
+ members link extend
+ rotate 0deg -pitch 0deg
+ pivot 0mm 0mm 35mm
+}
+group slideBack {
+ members weight
+ at -counter 0mm 0mm
+}
+group turn {
+ members hub post axle tilt slideBack
+ rotate 0deg 0deg yaw
+}
+mechanism table {
+ slide extend by travel to stroke
+ axis link x
+ site endTip probe (4mm,0mm,3mm) x
+ pose home 0
+ pose target 0.36
+ pose stop 1
+ coverage all
+ base fixed boxes foot
+ mass fixed (foot) 0.5kg estimated("Fixture")
+ moving tool boxes probe
+ mass tool (probe) 0.008kg estimated("Tool")
+ damping 0.25N*s/m estimated("Tool damping")
+ friction 0.23 estimated("Dry")
+ slide slideBack by counter to balance
+ axis post -x
+ site load weight (0mm,0mm,1mm) -x
+ pose target 0.85
+ pose home 0
+ pose stop 1
+ moving ballast boxes weight
+ mass ballast (weight) 0.012kg estimated("Weight")
+ damping 0.4N*s/m estimated("Counterweight")
+ hinge turn by yaw to panLimit
+ axis foot z
+ bearing hub z
+ site origin hub (0mm,0mm,8mm) z
+ pose home 0
+ pose stop 1
+ pose target 0.5
+ moving tableBody boxes hub post
+ density tableBody (hub,post,axle) 2850kg/m3 estimated("Casting")
+ damping 0.03N*m*s/rad estimated("Turn damping")
+ hinge tilt by pitch to tiltLimit
+ axis axle -y
+ bearing link -y
+ site nose link (16mm,0mm,2.5mm) x
+ pose stop 1
+ pose target 0.25
+ pose home 0
+ moving carrier boxes link
+ mass carrier (link) 0.044kg estimated("Carrier")
+ damping 0.01N*m*s/rad estimated("Pitch damping")
+}

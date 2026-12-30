@@ -110,6 +110,18 @@ Both CLIs use the same statement editor. The preview command writes only PNGs an
 
 </details>
 
+### Try a simulation
+
+With 0.11.1 or newer, try the built-in Walkman from any directory.
+
+```sh
+taper simulate example walkman
+```
+
+Choose **open** and press **Run** to watch the cassette lid move. The npm CLI asks before installing the optional viewer on first use. Drag the lid to pull it, then press **R** to reset.
+
+Run `taper simulate example` to list the [hinged player](examples/walkman.taper), [gimbal](examples/gimbal.taper) and [pick-and-place arm](examples/arm.taper). The [viewer guide](docs/mechanisms.md#try-the-local-viewer) covers controls and editable copies.
+
 <details>
 <summary><strong>Other install options</strong> · Skills only or a single project</summary>
 
@@ -159,7 +171,7 @@ Each script describes parts and how their dimensions relate. In the keyboard abo
 | Measure a reference | [Photo dimensions, calibrated landmarks and side-by-side render checks](docs/photo.md) · [Track points in nearby frames](docs/photo.md#track-points-in-nearby-frames) · Run `photo --help` for the options. |
 | Give parts a finish | [Editable recipes](docs/guide.md#editable-material-recipes) · [Program a material](docs/guide.md#write-a-procedural-material) · [Advanced texture helper](.agents/skills/model-solids/references/materials.md) |
 | Try loose parts and motorized joints in a browser | [Local physics viewer](docs/mechanisms.md#try-the-local-viewer) · Pass `simulate INPUT --install` to the CLI on first use |
-| Check a moving assembly | [Optional mechanisms](docs/mechanisms.md) · [Clearance and contact](docs/mechanisms.md#check-a-path-between-poses) · [MJCF export](docs/mechanisms.md#verify-motion-and-export) · npm 0.11.0 or native `--features mechanism` |
+| Check a moving assembly | [Optional mechanisms](docs/mechanisms.md) · [Clearance and contact](docs/mechanisms.md#check-a-path-between-poses) · [MJCF export](docs/mechanisms.md#verify-motion-and-export) · npm 0.11.0 or newer, or native `--features mechanism` |
 | Make a video | [Recorded builds and reconstructions](.agents/skills/model-solids/references/replay.md) · [Quality and format](#make-a-build-replay) |
 
 The [modeling guide](docs/guide.md) walks through complete designs. Run `spec brief` or `spec` with your installed CLI for its exact syntax and limits. The development branch can include features ahead of the published package.

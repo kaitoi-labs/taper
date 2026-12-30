@@ -1,9 +1,10 @@
 // Optional host tool. The existing mechanism command owns parsing, checks and MJCF.
 import { spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rename, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { homedir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
+import { createInterface } from 'node:readline/promises'
 import { join } from 'node:path'
 
 const packages = { '@mujoco/mujoco':'4.2.0', three:'0.178.0' }
@@ -28,11 +29,25 @@ async function installed(dir) {
   } catch { return false }
 }
 
-async function runtime(id, install) {
+async function confirmInstall() {
+  const prompt = createInterface({ input:process.stdin, output:process.stderr })
+  try {
+    const answer = await prompt.question('Install the optional MuJoCo and Three.js viewer for this user via npm? [y/N] ')
+    return /^y(es)?$/i.test(answer.trim())
+  } finally { prompt.close() }
+}
+
+async function runtime(id, flags, example) {
+  let install = flags.has('--install')
   const root = join(homedir(), '.' + id, 'tools')
   const dir = join(root, 'simulate-' + Object.values(packages).join('-'))
   if (!(await installed(dir))) {
-    if (!install) throw Error('Missing optional viewer. Repeat the command with --install to add MuJoCo and Three.js in ' + dir)
+    if (!install && example && !flags.has('--no-open') && process.stdin.isTTY && process.stderr.isTTY)
+      install = await confirmInstall()
+    if (!install) {
+      const retry = example ? 'Run ' + id + ' simulate example ' + example + ' --install' : 'Repeat the command with --install'
+      throw Error('Missing optional viewer. ' + retry + ' to add MuJoCo and Three.js in ' + dir)
+    }
     await mkdir(root, { recursive:true })
     const tmp = await mkdtemp(join(root, '.simulate-'))
     try {
@@ -105,13 +120,61 @@ async function serve(xml, dir, embedded, open) {
   return server
 }
 
+// Only offer checked, self-contained designs. The regular example command owns
+// the source in both npm packages and standalone native executables.
+const demos = new Map([
+  ['arm', 'Pick up a block. Run place, then returnHome.'],
+  ['gimbal', 'Move two hinges and two slides. Try the target pose.'],
+  ['walkman', 'Open the cassette lid. Choose open and press Run.']
+])
+
+function listExamples(id) {
+  return [id + ' simulate example NAME',
+    ...Array.from(demos, ([name, hint]) => '  ' + name.padEnd(10) + hint),
+    'Print the editable script with ' + id + ' example NAME.'
+  ].join('\n')
+}
+
+function run([exe,...prefix], ...args) {
+  const result = spawnSync(exe, [...prefix,...args],
+    { maxBuffer:128*1024*1024, stdio:['ignore','pipe','inherit'] })
+  if (result.error) throw result.error
+  if (result.status !== 0 || !result.stdout.length)
+    throw Error('Simulation requires a checked mechanism with physical properties and MJCF export.')
+  return result.stdout
+}
+
+async function snapshot(id, command, input, options, example) {
+  const compile = path => run(command, 'mechanism', path, ...options, '--mjcf')
+  if (!example) return compile(input)
+  // Isolate the bundled design from local files and sibling mechanism descriptions.
+  const source = run(command, 'example', example)
+  const dir = await mkdtemp(join(tmpdir(), id + '-example-'))
+  try {
+    const file = join(dir, example + '.' + id)
+    await writeFile(file, source, { flag:'wx' })
+    return compile(file)
+  } finally { await rm(dir, { recursive:true, force:true }) }
+}
+
 export async function simulate(id, [input,...args], command, embedded) {
-  const usage = id + ' simulate INPUT [--mechanism FILE] [--chord-um N] [--install] [--no-open]'
+  const flagsHelp = ' [--chord-um N] [--install] [--no-open]'
+  const usage = id + ' simulate INPUT [--mechanism FILE]' + flagsHelp + '\n' +
+    id + ' simulate example [NAME]' + flagsHelp
   if (input === '--help' && !args.length) {
-    console.log(usage + '\nCheck and open a local physics snapshot. --install adds the optional MuJoCo and Three.js runtime once via npm. --no-open prints the URL without launching a browser.')
+    console.log(usage + '\nCheck and open a local physics snapshot. --install adds the optional MuJoCo and Three.js runtime once via npm. --no-open prints the URL without launching a browser.\nRun ' + id + ' simulate example to list the demos.')
     return
   }
   if (!input || input.startsWith('-')) throw Error(usage)
+  let example
+  if (input === 'example') {
+    if (!args.length || (args.length === 1 && args[0] === '--help')) {
+      console.log(listExamples(id))
+      return
+    }
+    example = args.shift()
+    if (!demos.has(example)) throw Error('Unknown simulation example. Choose one of these:\n' + listExamples(id))
+  }
   const flags = new Set()
   const options = []
   for (let i=0; i<args.length; i++) {
@@ -119,15 +182,12 @@ export async function simulate(id, [input,...args], command, embedded) {
     if (flags.has(key)) throw Error(usage)
     flags.add(key)
     if (key === '--no-open' || key === '--install') continue
+    if (example && key === '--mechanism') throw Error('Bundled examples already include their mechanism.')
     if (!['--mechanism','--chord-um'].includes(key) || !args[i+1] || args[i+1].startsWith('--'))
       throw Error(usage)
     options.push(key,args[++i])
   }
-  const result = spawnSync(command[0], [...command.slice(1),'mechanism',input,...options,'--mjcf'],
-    { maxBuffer:128*1024*1024, stdio:['ignore','pipe','inherit'] })
-  if (result.error) throw result.error
-  if (result.status !== 0 || !result.stdout.length)
-    throw Error('Simulation requires a checked mechanism with physical properties and MJCF export.')
-  const dir = await runtime(id, flags.has('--install'))
-  return serve(result.stdout, dir, embedded, !flags.has('--no-open'))
+  const xml = await snapshot(id, command, input, options, example)
+  const dir = await runtime(id, flags, example)
+  return serve(xml, dir, embedded, !flags.has('--no-open'))
 }

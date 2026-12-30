@@ -2,7 +2,7 @@
 
 Use the executable selected in the [skill](../SKILL.md). Check `mechanism --help` before using the command. Older installations can lack it. A missing command means that verification is unavailable on this build. Keep the editable source and report that limit.
 
-For hands-on simulation, check `simulate --help` first. Use `simulate INPUT` on a design that passes `mechanism INPUT --mjcf`. Add `--no-open` for a local link. First use may require `--install` for the optional browser runtime via npm. Respect the user's installation preferences. Show how to choose a pose, press Run and pull a moving part. Distinguish staging with sliders from applying forces. Check proxy coverage and identify estimated properties. For an older CLI, offer the checked MJCF in an external simulator.
+For hands-on simulation, check `simulate --help` first. If the user wants a demo and the command lists `simulate example`, use `simulate example walkman` for a hinge, `simulate example gimbal` for linked motion, or `simulate example arm` for a grasp and release. For the arm run `place` then `returnHome`. Use `example NAME` to obtain an editable copy. The gallery player has no mechanism. Use `simulate INPUT` on a design that passes `mechanism INPUT --mjcf`. Add `--no-open` for a local link. First use may require `--install` for the optional browser runtime via npm. Respect the user's installation preferences. Show how to choose a pose, press Run and pull a moving part. Distinguish staging with sliders from applying forces. Check proxy coverage and identify estimated properties. For an older CLI, offer the checked MJCF in an external simulator.
 
 ## Describe only what the task requires
 

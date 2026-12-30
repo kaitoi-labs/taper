@@ -17,6 +17,7 @@ const [cmd, arg, dest, quality = 'auto', layout = 'assembly', view = 'iso', step
 const id = Object.keys(bin)[0]
 const help = `${name} ${version}
   ${id} simulate INPUT [--mechanism FILE] [--chord-um N] [--install] [--no-open]
+  ${id} simulate example [NAME] [--chord-um N] [--install] [--no-open]
   ${id} mechanism INPUT [--mechanism FILE] [--chord-um N] [--pose NAME | --mjcf] [--output NEW]
   ${id} photo IMAGE [--plan PLAN.json] [--next IMAGE | --compare SAVED CANDIDATE] [--output NEW.png]
   ${id} doctor [--json]
@@ -91,6 +92,7 @@ async function installSkills(target) {
 // Only replace byte-for-byte known versions. Preserve local instructions.
 const previousFiles = new Map([
   [join('references', 'mechanisms.md'), [
+    '3b7a876c9034ae8b8d20c5f5d56c4209e2d4db4ded6cccdf8104abc77f13cb82',
     '684c941cca99be4c40212409cc2f4724e80da6cf673958790395b01612d68704',
     '801c32c532543d4330e7fb2cdef61a44efd72be6ee05051283dcbeae8a66363c',
     'd013cb4cd32561f838a5b86a777133d7bc9c67337d25419930c3d06225f0ccea',
@@ -209,7 +211,9 @@ async function checkInstalled(from, to, existing, updates) {
         join('scripts', 'swatch.py'), join('scripts', 'check-body.mjs'), join('scripts', 'check_seat.py'),
         join('references', 'replay.md'), join('scripts', 'report.mjs'), join('scripts', 'recover.py'), join('scripts', 'trace_mark.py'),
         join('references', 'photo-fit.md'), join('examples', 'parting.' + id),
-        join('examples', 'sculpt.' + id), join('examples', 'keycap.' + id)].includes(file)) return
+        join('examples', 'sculpt.' + id), join('examples', 'keycap.' + id),
+        join('examples', 'arm.' + id), join('examples', 'gimbal.' + id),
+        join('examples', 'walkman.' + id)].includes(file)) return
       const { dir, name, ext } = parse(file)
       if (dir !== 'examples' || !['.md', '.' + id].includes(ext)
         || !files.has(join(dir, name + (ext === '.md' ? '.' + id : '.md')))) throw conflict
