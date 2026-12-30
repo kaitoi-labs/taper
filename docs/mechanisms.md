@@ -17,6 +17,22 @@ An editable design can also describe how its parts move. Keep a single script fo
 
 The local viewer requires 0.11.0 or newer with the optional mechanism module. Check for `simulate --help` in the CLI. Version 0.10.0 supports MJCF export only.
 
+### Try a bundled example
+
+With 0.11.1 or newer, run `simulate example` after the executable name to list the available models. If `simulate --help` only shows the file form, that version needs a local script. The original gallery player has no mechanism.
+
+| Command after the executable name | What to try |
+| --- | --- |
+| `simulate example walkman` | Choose **open**, press **Run** and drag the lid. |
+| `simulate example gimbal` | Select **target** and adjust the two hinges and two slides. |
+| `simulate example arm` | Click **Run place**. Once the block lands and the sequence finishes, click **Run returnHome**. |
+
+The examples use estimated physical properties. On first use the interactive npm CLI asks before downloading the viewer. For a noninteractive launch or a native build, add `--install` on first use. Add `--no-open` to print a local link. Listing the examples requires no viewer.
+
+To edit a model, run `example walkman` after the executable name and redirect its output to a new script. Change `opening` from `50deg` to `20deg` and run `simulate` with that file. The bundled example stays unchanged.
+
+### Use your own script
+
 1. Choose a design that passes `mechanism INPUT --mjcf`. Supply the same `--mechanism FILE` for an explicit companion or `--chord-um N` for visual sampling.
 2. Run `simulate INPUT --install` after the executable name on first use. This checks the design, then uses npm to install MuJoCo 4.2.0 and Three.js 0.178.0 into a versioned directory under the CLI’s per-user tools folder. Both launchers need Node.js 20.11+ and a browser with WebGL 2 and WebAssembly. Python is optional for separate analyses.
 3. Next time use `simulate INPUT`. The command serves the checked model and viewer assets on the loopback address. Use `--no-open` to print the local URL without opening a tab. Keep the terminal running. Stop with Ctrl-C and rerun after editing the design.

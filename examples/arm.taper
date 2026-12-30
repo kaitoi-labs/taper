@@ -1,0 +1,134 @@
+design QuarterTurn
+param reach = 58mm
+param swing = 0deg
+param arc = 90deg
+param elevation = 0mm
+param stroke = 18mm
+param inside = 0mm
+param outside = 0mm
+param squeeze = 5.3mm
+param offset = 0mm
+length middle = scale(reach,1,2)
+part skid = box(118mm,118mm,5mm) |> round(2.2mm) |> at(22mm,22mm,0mm) |> color(#23353B)
+part table = box(114mm,114mm,3mm) |> round(1.2mm)
+ |> socket = cutCylinder(2.4mm,4mm,reach-22mm,-22mm,26mm)
+ |> dock = cutCylinder(2.4mm,4mm,-22mm,reach-22mm,26mm)
+ |> at(22mm,22mm,5mm) |> color(#52666D)
+part startMark = cylinder(26mm,0.6mm) |> at(reach,0mm,7.4mm) |> color(#ABC3C7)
+part endMark = cylinder(26mm,0.6mm) |> at(0mm,reach,7.4mm) |> color(#60DDB6)
+part foot = cylinder(34mm,5mm) |> at(0mm,0mm,8mm) |> color(#124C4F)
+part column = cylinder(22mm,41mm) |> at(0mm,0mm,13mm) |> color(#A9BCC0)
+part band = cylinder(26mm,4mm) |> at(0mm,0mm,54mm) |> color(#1C3437)
+part hub = cylinder(23.6mm,16mm) |> at(0mm,0mm,58.15mm) |> color(#19736F)
+part cover = cylinder(16mm,2mm) |> at(0mm,0mm,74.15mm) |> color(#A9BCC0)
+part arrow = box(8mm,1.8mm,0.3mm) |> round(0.1mm) |> at(3mm,0mm,76.15mm) |> color(#FF7837)
+part spine = box(reach-17mm,14mm,12mm) |> round(1.4mm) |> at(middle+1mm,0mm,60mm) |> color(#19736F)
+part trim = box(reach-24mm,1mm,3.8mm) |> round(0.4mm) |> at(middle+1mm,-7mm,64mm) |> color(#84C6B9)
+part guide = box(18mm,21mm,17mm) |> round(1.25mm)
+ |> aperture = cutCylinder(-1mm,18mm,0mm,0mm,7.6mm)
+ |> at(reach,0mm,58mm) |> color(#24454D)
+part coupler = cylinder(11mm,3mm) |> at(reach,0mm,75mm) |> color(#FF7837)
+part piston = cylinder(7mm,19mm) |> at(reach,0mm,38.5mm) |> color(#C7D0D4)
+part carriage = box(17mm,39mm,8mm) |> round(0.95mm) |> at(reach,0mm,31mm) |> color(#C3CED0)
+part runner = box(11mm,37mm,2.8mm) |> round(0.45mm) |> at(reach,0mm,28.2mm) |> color(#1C3437)
+part inner = box(13mm,7mm,17mm) |> round(0.76mm) |> at(reach,-16.5mm,10.8mm) |> color(#207D76)
+part outer = box(13mm,7mm,17mm) |> round(0.76mm) |> at(reach,16.5mm,10.8mm) |> color(#207D76)
+part gripA = box(12mm,2mm,13mm) |> at(reach,-12mm,11.8mm) |> color(#182532)
+part gripB = box(12mm,2mm,13mm) |> at(reach,12mm,11.8mm) |> color(#182532)
+part block = box(16mm,12mm,17mm) |> round(0.8mm) |> at(reach+offset,0mm,8mm) |> color(#FF7837)
+part badge = box(4mm,9mm,0.6mm) |> round(0.2mm) |> at(reach+offset+4mm,0mm,25mm) |> color(#FFE3A3)
+group north {
+ members outer gripB
+ at 0mm -outside 0mm
+}
+group south {
+ members inner gripA
+ at 0mm inside 0mm
+}
+group elevator {
+ members piston carriage runner north south
+ at 0mm 0mm elevation
+}
+group turret {
+ members hub cover arrow spine trim guide coupler elevator
+ rotate 0deg 0deg swing
+}
+finish steel = surface(79,32,29) on #A9BCC0 #C3CED0 #C7D0D4
+finish paint = surface(16,37,23) on *
+mechanism rotary {
+ hinge turret by swing to arc
+ axis foot z
+ bearing hub z
+ site dial hub (0mm,0mm,16mm) z
+ pose ready 0
+ pose clearDock 1
+ pose clearHome 0
+ pose pinch 0
+ pose high 0
+ pose swingOver 1
+ pose docked 1
+ pose unload 1
+ coverage all
+ base bench colliders box(skid) box(table) cylinder(foot) cylinder(column) cylinder(band)
+ mass bench (skid,table,startMark,endMark,foot,column,band) 0.54kg estimated("Fixed table")
+ loose parcel boxes block badge
+ mass parcel (block,badge) 0.035kg estimated("Boxed sample")
+ moving rotaryLink colliders cylinder(hub) cylinder(cover) box(arrow) box(spine) box(trim) box(guide) cylinder(coupler)
+ mass rotaryLink (hub,cover,arrow,spine,trim,guide,coupler) 0.074kg estimated("Turret")
+ friction 0.65 estimated("Pad contact")
+ motor 1.6N*m/rad 0.065N*m*s/rad limit 0.008N*m estimated("Swivel motor")
+ damping 0.001N*m*s/rad estimated("Bearing loss")
+ slide elevator by elevation to stroke
+ axis guide z
+ site rail carriage (0mm,0mm,4mm) z
+ pose ready 0
+ pose clearDock 1
+ pose clearHome 1
+ pose pinch 0
+ pose high 1
+ pose swingOver 1
+ pose docked 0
+ pose unload 0
+ moving head colliders cylinder(piston) box(carriage) box(runner)
+ mass head (piston,carriage,runner) 0.048kg estimated("Lift head")
+ motor 16000N/m 76N*s/m limit 3N estimated("Lift motor")
+ damping 0.2N*s/m estimated("Slide loss")
+ slide south by inside to squeeze
+ axis carriage y
+ site padOne gripA (0mm,1mm,6mm) y
+ pose ready 0
+ pose clearDock 0
+ pose clearHome 0
+ pose pinch 1
+ pose high 1
+ pose swingOver 1
+ pose docked 1
+ pose unload 0
+ moving fingerA boxes inner gripA
+ mass fingerA (inner,gripA) 0.032kg estimated("Jaw")
+ motor 9000N/m 35N*s/m limit 4N estimated("Jaw motor")
+ damping 0.2N*s/m estimated("Slide loss")
+ slide north by outside to squeeze
+ axis carriage -y
+ site padTwo gripB (0mm,-1mm,6mm) -y
+ pose ready 0
+ pose clearDock 0
+ pose clearHome 0
+ pose pinch 1
+ pose high 1
+ pose swingOver 1
+ pose docked 1
+ pose unload 0
+ moving fingerB boxes outer gripB
+ mass fingerB (outer,gripB) 0.032kg estimated("Jaw")
+ motor 9000N/m 35N*s/m limit 4N estimated("Jaw motor")
+ damping 0.2N*s/m estimated("Slide loss")
+ sequence place pinch 350ms grip parcel gripA gripB 0.8mm rotation 5deg
+ sequence place high 400ms lift 9mm
+ sequence place swingOver 950ms
+ sequence place docked 400ms
+ sequence place unload 400ms release block on table at endMark within 0.5mm clear 1mm
+ sequence returnHome clearDock 400ms
+ sequence returnHome clearHome 1050ms
+ sequence returnHome ready 400ms
+}
