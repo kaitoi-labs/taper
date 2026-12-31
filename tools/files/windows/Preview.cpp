@@ -20,7 +20,7 @@
 
 static const CLSID handler = {0x5ec2215e, 0xe443, 0x465a, {0x9c, 0x88, 0xa7, 0x90, 0x92, 0x58, 0xd8, 0x3c}};
 static LONG objects;
-constexpr ULONG limit = 262144;
+static const ULONG limit = static_cast<ULONG>(script_preview_limit());
 static void decode(const char *text, wchar_t *dst, int n) {
   MultiByteToWideChar(CP_UTF8, 0, text, -1, dst, n);
 }
@@ -28,7 +28,7 @@ static void decode(const char *text, wchar_t *dst, int n) {
 struct Request {
   LONG refs = 1, stop = 0;
   ULONG length = 0;
-  BYTE bytes[limit + 1]{};
+  BYTE *bytes = new (std::nothrow) BYTE[limit + 1];
   UINT width = 0, height = 0;
   wchar_t name[64]{}, info[128]{};
   HBITMAP bitmap = nullptr;
@@ -41,6 +41,7 @@ struct Request {
   HMODULE self = nullptr;
   Request() { InterlockedIncrement(&objects); }
   ~Request() {
+    delete[] bytes;
     delete[] uv;
     delete[] tiles;
     delete[] indices;
@@ -104,9 +105,12 @@ struct Request {
     r.side = GLsizei(size);
   }
   void render(bool interactive = false) {
-    if (length <= limit)
-      script_preview_mapped(bytes, length, width, height, this, cancelled, receive,
-                            interactive ? receiveModel : nullptr, receiveMaps);
+    script_preview_report(bytes, length, width, height, this, cancelled, receive,
+                          interactive ? receiveModel : nullptr, receiveMaps,
+                          [](void *p, const char *message) {
+                            auto &r = *static_cast<Request *>(p);
+                            decode(message, r.info, 128);
+                          });
   }
   static DWORD WINAPI start(void *ctx) {
     auto *job = static_cast<Request *>(ctx);
@@ -124,8 +128,8 @@ static void source(HWND edit, Request &r) {
   if (!text)
     return;
   text[0] = L' ';
-  int end = 1 + MultiByteToWideChar(CP_UTF8, 0, reinterpret_cast<const char *>(r.bytes), r.length, text + 1,
-                                    r.length);
+  int end = 1 + MultiByteToWideChar(CP_UTF8, 0, reinterpret_cast<const char *>(r.bytes),
+                                    std::min(r.length, limit), text + 1, r.length);
   int n = 0;
   for (int i = 0; i < end; i++) {
     if (text[i] == L'\r' && text[i + 1] == L'\n')
@@ -406,7 +410,7 @@ class Viewer final : public IInitializeWithStream,
     DrawTextW(dc, label, -1, &line, fmt);
     line = {unit(10), unit(32), r.right - unit(8), unit(55)};
     if (ready)
-      DrawTextW(dc, job->bitmap ? job->info : L"Source preview", -1, &line, fmt);
+      DrawTextW(dc, job->info[0] ? job->info : L"Source preview", -1, &line, fmt);
     int top = unit(60), height = r.bottom - top;
     if (ready && job->bitmap && height > 0 && r.right > 0) {
       int w = std::min(int(r.right), height * int(job->width) / int(job->height)),
@@ -485,9 +489,13 @@ public:
     Request *r = new (std::nothrow) Request();
     if (!r)
       return E_OUTOFMEMORY;
-    while (r->length < sizeof r->bytes) {
+    if (!r->bytes) {
+      r->release();
+      return E_OUTOFMEMORY;
+    }
+    while (r->length < limit + 1) {
       ULONG count = 0;
-      HRESULT hr = input->Read(r->bytes + r->length, ULONG(sizeof r->bytes - r->length), &count);
+      HRESULT hr = input->Read(r->bytes + r->length, limit + 1 - r->length, &count);
       if (FAILED(hr)) {
         r->release();
         return hr;

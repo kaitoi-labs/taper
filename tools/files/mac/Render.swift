@@ -25,7 +25,7 @@ final class Render: @unchecked Sendable {
   private let lock = NSLock()
   private var stopped = false
   private static let slots = DispatchSemaphore(value: 2)
-  private static let limit = 262144
+  private static let limit = script_preview_limit()
 
   func stop() {
     lock.withLock {
@@ -34,7 +34,7 @@ final class Render: @unchecked Sendable {
   }
 
   func load(_ url: URL, width: Int, height: Int, interactive: Bool = false) throws -> (
-    String, Picture?
+    String, Picture?, String?
   ) {
     let fd = open(url.path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
     guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
@@ -46,23 +46,30 @@ final class Render: @unchecked Sendable {
     }
     let bytes = try file.read(upToCount: Self.limit + 1) ?? Data()
     let source = String(decoding: bytes.prefix(Self.limit), as: UTF8.self)
-    guard bytes.count <= Self.limit, st.st_size == bytes.count else {
-      return (source + "\n…", nil)
+    if bytes.count > Self.limit {
+      return (source + "\n…", nil, "Over 1 MiB · source truncated")
     }
-    guard Self.slots.wait(timeout: .now() + 1) == .success else { return (source, nil) }
+    guard st.st_size == bytes.count else {
+      return (source, nil, "Incomplete read · reopen the file")
+    }
+    guard Self.slots.wait(timeout: .now() + 1) == .success else {
+      return (source, nil, "Preview busy · try again")
+    }
     defer { Self.slots.signal() }
-    return (source, draw(bytes, width, height, interactive))
+    let (picture, reason) = draw(bytes, width, height, interactive)
+    return (source, picture, reason)
   }
 
   private struct Target {
     let job: Render
     let width, height: Int
     var picture: Picture?
+    var reason: String?
     var mesh: OrbitMesh?
     var maps: OrbitMaps?
   }
 
-  private func draw(_ bytes: Data, _ w: Int, _ h: Int, _ interactive: Bool) -> Picture? {
+  private func draw(_ bytes: Data, _ w: Int, _ h: Int, _ interactive: Bool) -> (Picture?, String?) {
     let receive:
       @convention(c) (
         UnsafeMutableRawPointer?, UnsafePointer<DisplayVertex>?, Int, UnsafePointer<UInt32>?, Int
@@ -76,7 +83,7 @@ final class Render: @unchecked Sendable {
     var target = Target(job: self, width: w, height: h)
     let ok = withUnsafeMutablePointer(to: &target) { target in
       bytes.withUnsafeBytes { raw in
-        script_preview_mapped(
+        script_preview_report(
           raw.bindMemory(to: UInt8.self).baseAddress, raw.count, UInt32(w), UInt32(h), target,
           { ptr in
             let job = ptr!.assumingMemoryBound(to: Target.self).pointee.job
@@ -102,10 +109,14 @@ final class Render: @unchecked Sendable {
             ptr?.assumingMemoryBound(to: Target.self).pointee.maps = OrbitMaps(
               uv: Data(bytes: uv, count: count * MemoryLayout<SIMD2<Float>>.stride),
               pixels: Data(bytes: tiles, count: side * side * layers * 4), side: side, count: layers)
+          },
+          { ptr, message in
+            guard let message else { return }
+            ptr?.assumingMemoryBound(to: Target.self).pointee.reason = String(cString: message)
           })
       }
     }
-    return ok ? target.picture : nil
+    return (ok ? target.picture : nil, target.reason)
   }
 }
 

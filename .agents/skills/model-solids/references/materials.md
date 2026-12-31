@@ -2,6 +2,16 @@
 
 Start with the native finish. Look for a repeat, direction, wear boundary or change in reflection that identifies the surface. Estimate spacing from several repeats across a known dimension. Separate pigment from highlights and shadows. Use geometry for holes, silhouette changes and working grooves. If a [preset](quality.md#optional-surface-maps) fits, use it. Prefer a native block when the CLI supports it. For custom code, external graphics or finer baking, write a small Python file beside the design. Keep the pattern and its parameters in that file. Leave the installed helper alone.
 
+## Clear covers and polished metal
+
+Model the wall, cavity, rim and any visible object behind the cover. Inspect a section to catch a filled cavity or a second wall occupying the same space. Put opaque print on its own finish. A visible seam or highlight alone does not justify another layer.
+
+For clear acrylic try `surface(0,4,48) |> ior(1.49) |> glass(99)` on a near-neutral light color. Use the same high transmission on a clear lip. Several gray low-transmission layers can hide the inside. Increase roughness or tint only where the reference shows haze or color. Reserve `opacity` for thin overlays.
+
+For polished chrome try `surface(100,11,48)` on a light neutral metal. A bright room can make chrome look like gray paint. Compare a broad reflection and a dark edge under [two lighting directions](preview.md). Increase roughness for a softer brushed finish.
+
+Reopen the exported GLB in a transmission-capable renderer. Check that a real edge stays visible through the wall, lettering stays opaque and a highlight moves when the lights swap. A quick shaded preview can miss transmission. Keep the finish in the script and change only lighting for this check.
+
 ## Author fields in the design
 
 Check the active CLI's full `spec` for `material(name,object)`. Older versions may only support uniform finishes or the exported GLB helper. Start with the fewest fields justified by the reference. Use one mask to connect effects that have the same cause. For example, oxidation reduces exposed metal while increasing roughness.

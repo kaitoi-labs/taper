@@ -128,3 +128,19 @@ For automatic selection the tracker looks for corners in an 8 × 6 grid. To foll
 Use 1 to 64 distinct integer pixel centers, at least four pixels from the border. Points near a border may have insufficient support at a coarser scale. The result includes `attempted` and `pairs`. Each pair gives `[[x,y],[next_x,next_y]]` in upright pixels. Match by the first coordinate. Unreliable points are omitted. An empty array is a valid result.
 
 This is a local search for small changes between frames. The tracker compares patches at up to three scales, rejects ambiguous peaks and checks the return trip to within one pixel. Large jumps, blur, reflections and repeated patterns can still cause wrong or missing matches. Inspect the pairs on the subject before using them. Use a closer frame for a large jump, or mark corresponding features manually. Motion on a flat background can come from a camera pan. Pairs alone establish neither a camera pose nor 3D distances.
+
+## Measure a side profile
+
+Use a near side-on view and a straight reference on the same plane. Mark the two reference points in increasing order of their model coordinate (`along_mm`). Set `inside_px` on the side toward which depth increases. For example, for a black shell with a 100 mm mounting face, save this as `side.json`.
+
+```json
+{"version":1,"op":"profile","points_px":[[40,20],[240,20]],"along_mm":[0,100],"inside_px":[140,90],"scan_mm":[-4,64],"cuts":[10,30,50,70,90],"near":[10,50],"far":[10,90],"threshold":180,"click_px":2}
+```
+
+Run `cargo run --release -- photo side.jpg --plan side.json > trace.json`. The program scans perpendicular to the marked line from −4 to 64 mm at each cut. Include background beyond each visible edge. Provide 3–32 ordered cuts (increasing or decreasing) at least two pixels apart. Give increasing ranges **along the line** for the visible near and far edges. Omit a hidden edge. At least one range is required.
+
+- Set `subject` to `dark` (default), `light` or `color` (largest minus smallest RGB channel). Pick a threshold from 13 to 243. Use a region with a single continuous subject. Only bridge a known stripe with `max_gap_px` (0–16, default 0).
+- Set `click_px` from 0.5 to 8 for point placement uncertainty. The tool varies both marks and the threshold (±12). It withholds clipped or ambiguous edges. Fewer than three usable cuts return `withheld`.
+- Read `samples_mm` as near and far heights relative to the line. `samples_deg` gives the signed change in slope angle between adjacent sections in cut order. `profile` and `turns` give near minimum, near maximum, far minimum and far maximum for each cut. Missing values stay null. Review the image for false edges and connected shadows before comparing a model.
+
+The ranges describe sensitivity to the chosen settings. They exclude uncertainty in the scale, perspective and occlusion. This projection cannot verify a hidden surface, a physical radius or a 3D depth. Compare a second view before changing a well-supported shape.

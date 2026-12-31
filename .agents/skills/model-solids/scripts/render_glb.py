@@ -19,6 +19,7 @@ def arguments():
     parser.add_argument("--samples", type=int, default=32)
     parser.add_argument("--transparent", action="store_true", help="Remove the floor and background")
     parser.add_argument("--mirror-lights", action="store_true", help="Swap the studio lights left to right at the same view")
+    parser.add_argument("--reflection-cards", action="store_true", help="Add studio reflections for polished metal and clear covers")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     if not bpy.app.background:
         parser.error("Run in a new Blender background process")
@@ -33,7 +34,7 @@ def arguments():
     return args
 
 
-def frame(scene, args, *, mirror_lights=False):
+def frame(scene, args, *, mirror_lights=False, reflection_cards=False):
     az, el = map(radians, (args.azimuth, args.elevation))
     eye = Vector((sin(az) * cos(el), -cos(az) * cos(el), sin(el)))
     right = Vector((cos(az), sin(az), 0))
@@ -72,6 +73,8 @@ def frame(scene, args, *, mirror_lights=False):
         floor.diffuse_color = (0.54, 0.52, 0.49, 1)
         floor.roughness = 0.7
         bpy.context.object.data.materials.append(floor)
+        if reflection_cards:
+            bpy.context.object.visible_glossy = False
 
     def light(label, a, b, c, w, h, power, color):
         area = bpy.data.lights.new(label, "AREA")
@@ -84,11 +87,21 @@ def frame(scene, args, *, mirror_lights=False):
             a = -a
         box.location = center + size * (right * a + eye * b + up * c)
         box.rotation_euler = (center - box.location).to_track_quat("-Z", "Y").to_euler()
+        return box
 
     light("Key", -0.8, 1.25, 1.4, 1.1, 0.88, 65, (1, 0.945, 0.86))
     light("Strip", 1.15, 0.36, 0.58, 0.24, 1.55, 26, (0.84, 0.92, 1))
     light("Rim", -0.58, -0.84, 1.45, 1.55, 0.38, 60, (1, 0.94, 0.85))
     light("Fill", -1.23, -0.1, 0.18, 0.28, 1.2, 12, (0.91, 0.96, 1))
+
+    if reflection_cards:
+        # A broad sweep and a strip below eye level break up flat reflections.
+        # Leave direct diffuse lighting and the imported materials alone.
+        for card in (
+            light("Sweep", -0.90, 1.14, -1.22, 2.0, 1.32, 8.5, (1, 0.98, 0.95)),
+            light("Edge", 0.87, 0.81, -0.84, 0.34, 1.7, 2.5, (0.93, 0.97, 1)),
+        ):
+            card.visible_diffuse = card.visible_transmission = card.visible_volume_scatter = False
 
 
 def main():
@@ -121,7 +134,7 @@ def main():
     scene.world.color = (0.33, 0.35, 0.38)
     bpy.ops.import_scene.gltf(filepath=str(args.source.resolve()))
     bpy.context.view_layer.update()
-    frame(scene, args, mirror_lights=args.mirror_lights)
+    frame(scene, args, mirror_lights=args.mirror_lights, reflection_cards=args.reflection_cards)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     scene.render.filepath = str(args.output.resolve())
     bpy.ops.render.render(write_still=True)

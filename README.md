@@ -13,6 +13,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="examples">Examples</a> ·
   <a href="#install-the-cli-and-agent-skills">Install skills</a> ·
+  <a href="#try-a-simulation">Simulation</a> ·
   <a href="#documentation">Documentation</a> ·
   <a href="#portable-build">WebAssembly</a>
 </p>
@@ -37,7 +38,7 @@ npm install -g @kaitoi/taper
 taper skills install --global
 ```
 
-Start a new agent session to load the skills. For detailed models from photos, we recommend **GPT-6.3 Astra** with **at least High reasoning**. We used **Max** for the original gallery. Ask your agent to compare each preview with the reference photo as it works.
+Start a new agent session to load the skills. For detailed models from photos, we recommend **GPT-6.3 Astra** with **at least High reasoning**. We used **Max** for the original gallery. For a curved object, include a side view and one known dimension if you have them. Ask the agent to compare the shape in each view and share its [live HTML report](.agents/skills/model-solids/references/workflow.md#show-the-build-as-it-takes-shape) as it works.
 
 ### Preview scripts in Finder or File Explorer
 
@@ -64,16 +65,20 @@ You can also install previews without a global CLI using `npx @kaitoi/taper@late
 
 </details>
 
-**Optional checks for photo and CAD work**
+### Work from a photo
 
-The first command reports available tools. Run the second only if you want the extra checks. It downloads missing tools into an isolated environment for your account. Add `--vision` for photo analysis or `--replay` for just the Python tools needed to make a video.
+Run `taper photo reference.jpg` to read the upright image dimensions locally. The [photo guide](docs/photo.md) shows how to measure a surface using known landmarks and compare a model with the photo. These checks, modeling and exports work without Python.
+
+**Optional tools**
+
+The first command lists available tools. The second sets up optional Python helpers for tracing, assembly checks and STEP inspection in an isolated environment for your account. Add `--vision` for just the image tools or `--replay` for just the Python tools used to make videos.
 
 ```sh
 taper doctor
 taper tools install
 ```
 
-Modeling and exports work without Python. Both commands use Node.js 20.11 or newer. Blender is detected separately.
+Both commands use Node.js 20.11 or newer. Blender is detected separately.
 
 ### Build the keyboard
 
@@ -168,13 +173,13 @@ Each script describes parts and how their dimensions relate. In the keyboard abo
 | I want to… | Start here |
 | --- | --- |
 | Learn the language | [First script](docs/guide.md#from-a-script-to-a-part) · [Syntax, units and parameters](docs/guide.md#write-a-design) · [Examples](examples) |
-| Measure a reference | [Photo dimensions, calibrated landmarks and side-by-side render checks](docs/photo.md) · [Track points in nearby frames](docs/photo.md#track-points-in-nearby-frames) · Run `photo --help` for the options. |
+| Measure a reference | [Photo dimensions, calibrated landmarks and side-by-side render checks](docs/photo.md) · [Track points in nearby frames](docs/photo.md#track-points-in-nearby-frames) · Run `taper photo --help` for the options. |
 | Give parts a finish | [Editable recipes](docs/guide.md#editable-material-recipes) · [Program a material](docs/guide.md#write-a-procedural-material) · [Advanced texture helper](.agents/skills/model-solids/references/materials.md) |
-| Try loose parts and motorized joints in a browser | [Local physics viewer](docs/mechanisms.md#try-the-local-viewer) · Pass `simulate INPUT --install` to the CLI on first use |
+| Try loose parts and motorized joints in a browser | [Local physics viewer](docs/mechanisms.md#try-the-local-viewer) · Run `taper simulate INPUT --install` with your own mechanism file |
 | Check a moving assembly | [Optional mechanisms](docs/mechanisms.md) · [Clearance and contact](docs/mechanisms.md#check-a-path-between-poses) · [MJCF export](docs/mechanisms.md#verify-motion-and-export) · npm 0.11.0 or newer, or native `--features mechanism` |
 | Make a video | [Recorded builds and reconstructions](.agents/skills/model-solids/references/replay.md) · [Quality and format](#make-a-build-replay) |
 
-The [modeling guide](docs/guide.md) walks through complete designs. Run `spec brief` or `spec` with your installed CLI for its exact syntax and limits. The development branch can include features ahead of the published package.
+The [modeling guide](docs/guide.md) walks through complete designs. Run `taper spec brief` or `taper spec` to check the syntax and limits of your installed version. The development branch can include features ahead of the published package.
 
 ## Gallery
 
@@ -414,11 +419,11 @@ echo "$out"
 
 ## Skill locations
 
-The [global npm skill install](#install-the-cli-and-agent-skills) puts the folders below in your home directory. For Kaitoi Code and Desktop, that’s `~/.kaitoi/skills/` on macOS and Linux or `%USERPROFILE%\.kaitoi\skills` on Windows. For one project, omit `--global` when installing the skills from the project root.
+The [global npm skill install](#install-the-cli-and-agent-skills) puts the folders below in your home directory. For [Kaitoi Code](https://kaitoi.io/free/) and [Kaitoi Desktop](https://kaitoi.io/desktop/), that’s `~/.kaitoi/skills/` on macOS and Linux or `%USERPROFILE%\.kaitoi\skills` on Windows. For one project, omit `--global` when installing the skills from the project root.
 
 | Agent | Project folder |
 | --- | --- |
-| Kaitoi Code and Desktop | `.kaitoi/skills/` |
+| [Kaitoi Code](https://kaitoi.io/free/) and [Kaitoi Desktop](https://kaitoi.io/desktop/) | `.kaitoi/skills/` |
 | [Codex](https://learn.chatgpt.com/docs/build-skills) and [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `.agents/skills/` |
 | [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` |
 
@@ -432,7 +437,7 @@ For a custom directory, replace `--global` in the skills command with its path. 
 
 [Replay](.agents/skills/model-solids/references/replay.md) reconstructs a build from a finished script or uses [working revisions saved in a report](.agents/skills/model-solids/references/replay.md#save-real-checkpoints). Ask your agent to record checkpoints before modeling if you want the real progression. Recording retains draft source.
 
-Run `doctor` with your CLI to check the tools. If Python 3.11+ or Pillow is missing, `tools install --replay` can set up both in a private environment on supported systems. Older CLIs offer `tools install --vision`. Install FFmpeg with libx264 separately for movies.
+Run `taper doctor` to check the tools. If Python 3.11+ or Pillow is missing, `taper tools install --replay` can set up both in a private environment on supported systems. Older CLIs offer `taper tools install --vision`. Install FFmpeg with libx264 separately for movies.
 
 Try this quick preview in the folder where you [built the keyboard](#build-the-keyboard).
 

@@ -1,4 +1,7 @@
 //! The block language is a front end. Field signatures drive discovery and decoding.
+/// Maximum UTF-8 bytes per design, including comments and whitespace.
+pub const MAX_SOURCE_BYTES: usize = 1 << 20;
+
 mod fields;
 mod finish;
 use fields::decode;

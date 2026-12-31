@@ -4,6 +4,7 @@ mod board;
 mod calibrate;
 mod edge_check;
 mod opening_check;
+mod profile;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbaImage};
@@ -39,6 +40,7 @@ struct Region {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
+    Profile(profile::Plan),
     Track {
         version: u8,
         points_px: Option<Vec<[i32; 2]>>,
@@ -180,6 +182,12 @@ pub fn run(request: &[u8], inputs: &[Vec<u8>]) -> Result<Output> {
                 rough,
                 &retry_group,
             )
+        }
+        Request::Profile(plan) => {
+            if inputs.len() != 1 {
+                return Err("expected_one_frame");
+            }
+            plan.measure(&decode(&inputs[0], &mut budget)?)
         }
         Request::Inspect { version: 1, anchor } => {
             if inputs.len() != 1 {

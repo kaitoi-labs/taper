@@ -46,13 +46,18 @@ pub(super) fn detail(s: &Solid, base: &Mesh, q: Resolution) -> Option<Mesh> {
 // Test the smallest angle using the two longest sides, without
 // normalizing either vector or computing inverse trigonometric functions.
 pub(super) fn thin(v: &[Point], tri: [u32; 3]) -> bool {
-    let minimum = 10_f64.to_radians().sin().powi(2);
+    let (area, sides) = angle_terms(v, tri);
+    area <= 10_f64.to_radians().sin().powi(2) * sides
+}
 
+// Squared sine of the smallest angle as a ratio, so the thin
+// triangle test can compare without division.
+pub(super) fn angle_terms(v: &[Point], tri: [u32; 3]) -> (f64, f64) {
     let [a, b, c] = tri.map(|i| v[i as usize]);
     let [u, v, w] = [sub(b, a), sub(c, a), sub(c, b)];
     let [x, y, z] = [u, v, w].map(|e| dot(e, e));
     let n = cross(u, v);
-    dot(n, n) <= minimum * (x * y).max(z * x.max(y))
+    (dot(n, n), (x * y).max(z * x.max(y)))
 }
 
 pub(super) fn grids(scene: &Scene, q: Resolution) -> Result<BTreeMap<Id, usize>> {

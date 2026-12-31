@@ -31,6 +31,16 @@ bool script_preview_mapped(const uint8_t *source, size_t length, uint32_t width,
                            void (*model)(void *, const DisplayVertex *, size_t, const uint32_t *, size_t),
                            void (*maps)(void *, const float *uv, size_t vertices,
                                         const uint8_t *tiles, size_t side, size_t count));
+// The reporting form explains a source-only fallback. The message is
+// borrowed for this callback only. A NULL problem callback is allowed.
+size_t script_preview_limit(void);
+bool script_preview_report(const uint8_t *source, size_t length, uint32_t width, uint32_t height,
+                           void *context, bool (*stopped)(void *),
+                           void (*frame)(void *, const uint8_t *, const char *, const char *),
+                           void (*model)(void *, const DisplayVertex *, size_t, const uint32_t *, size_t),
+                           void (*maps)(void *, const float *uv, size_t vertices,
+                                        const uint8_t *tiles, size_t side, size_t count),
+                           void (*problem)(void *, const char *));
 #ifdef __cplusplus
 }
 #endif

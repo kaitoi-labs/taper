@@ -16,6 +16,8 @@ No depth, camera pose or scale is inferred.
 Example review.json for a supplied camera alignment
   {"version":1,"op":"compare","alignment":"supplied","sheet":true,"regions":[{"id":"Full","rect":[0,0,1,1]}]}
 
+Use a profile plan to estimate visible side heights and turns from a straight
+reference. Supply the scale, inward direction, visibility and cuts.
 For a continuous outline, optional edge_check inside a region compares measured
 photo edges with render alpha after checking spare near and far landmarks.
 For an enclosed gap on a light background, set threshold and add opening_check

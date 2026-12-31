@@ -4,6 +4,7 @@ mod atlas;
 pub(crate) use atlas::paint::material_maps;
 mod reuse;
 pub use reuse::MeshCache;
+mod caps;
 mod obj;
 use obj::{arity, cell, obj, polygons};
 mod glb;
@@ -124,6 +125,7 @@ impl<'a> Target<'a> {
                     .map(|m| (0, m))
                     .into_iter()
                     .collect(),
+                paint: BTreeMap::new(),
                 refined: vec![full.refined[full.indices[*i]]],
                 shapes: vec![mesh],
                 indices: vec![0],
@@ -239,8 +241,8 @@ fn prepare_preview(
     resolve: fn(&str) -> Result<Scene>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(Scene, Batch)> {
-    if source.is_empty() || source.len() > 262144 {
-        return Err("expected 1–262144 UTF-8 bytes".into());
+    if source.is_empty() || source.len() > crate::language::MAX_SOURCE_BYTES {
+        return Err("expected 1–1048576 UTF-8 bytes".into());
     }
     let check = || {
         if cancelled() {
@@ -370,6 +372,9 @@ fn snapshot_impl(
     })
 }
 
+// The geometry guest calls this with a constant GLB format. Specialize
+// that call so the linker can discard OBJ-only mesh operations on WebAssembly.
+#[cfg_attr(target_arch = "wasm32", inline(always))]
 pub fn encode_mesh<'a>(
     scene: impl Into<Target<'a>>,
     kind: MeshFile,
@@ -386,6 +391,15 @@ pub fn encode_mesh<'a>(
         layout.sampling(),
         cache.as_deref_mut(),
     )?;
+    if matches!(kind, MeshFile::Glb) {
+        caps::refine(
+            scene,
+            &mut b,
+            quality,
+            layout.sampling(),
+            target.atlas.is_some(),
+        );
+    }
     match kind {
         MeshFile::Glb => glb(
             scene,
@@ -398,9 +412,11 @@ pub fn encode_mesh<'a>(
         ),
         MeshFile::Obj => {
             let native = quality.chord.is_some();
-            if native && matches!(layout, Layout::Shared | Layout::Assembly) {
-                seats::align(scene, &mut b, quality, layout.sampling(), false);
-                obj::caps::fill(scene, &mut b, quality);
+            if matches!(layout, Layout::Shared | Layout::Assembly) {
+                if native {
+                    seats::align(scene, &mut b, quality, layout.sampling(), false);
+                }
+                obj::ends::fill(scene, &mut b, quality);
             }
             let strips = b.refine(scene, layout, native)?;
             obj(
@@ -486,11 +502,7 @@ pub(crate) fn assemble(
             },
         );
     }
-    let batch = target.build(n, &[true, false], mode, cache.as_deref_mut())?;
-    files.insert(
-        "view.glb",
-        glb(scene, &batch, mode, None, producer, target.atlas, cache)?,
-    );
+    let mut batch = target.build(n, &[true, false], mode, cache.as_deref_mut())?;
     files.insert("print.stl", stl(scene, &batch, producer)?);
     if let Some(view) = preview {
         files.insert(
@@ -498,6 +510,14 @@ pub(crate) fn assemble(
             crate::preview::view(scene, &batch, view, false, producer)?,
         );
     }
+    // Finish the print and preview outputs before changing the display grid.
+    if archive.is_none() {
+        caps::refine(scene, &mut batch, n, mode, target.atlas.is_some());
+    }
+    files.insert(
+        "view.glb",
+        glb(scene, &batch, mode, None, producer, target.atlas, cache)?,
+    );
     Ok(files)
 }
 
@@ -510,7 +530,8 @@ pub(crate) fn streams(
     layout.check(false)?;
     let mut cache = target.cache.take();
     let mode = layout.sampling();
-    let batch = target.build(n, &[true], mode, cache.as_deref_mut())?;
+    let mut batch = target.build(n, &[true], mode, cache.as_deref_mut())?;
+    caps::refine(target.scene(), &mut batch, n, mode, target.atlas.is_some());
     glb::streams(
         target.scene(),
         &batch,
@@ -581,6 +602,7 @@ pub(crate) struct Batch {
     print: BTreeMap<usize, Mesh>,
     // Distinguish locally refined meshes from the ordinary sampling and its fallback.
     refined: Vec<Refinement>,
+    paint: BTreeMap<usize, caps::Paint>,
     pub(crate) adaptive_rounds: bool,
     pub(crate) shapes: Vec<Mesh>,
     pub(crate) indices: Vec<usize>,
@@ -660,6 +682,7 @@ fn sample_batch(
     let lightweight = assembly && mode == Sampling::Lightweight;
     let mut batch = Batch {
         print: BTreeMap::new(),
+        paint: BTreeMap::new(),
         refined: vec![],
         adaptive_rounds: assembly && quality.chord.is_some(),
         shapes: vec![],
@@ -672,6 +695,20 @@ fn sample_batch(
     } else {
         (mode, BTreeMap::new())
     };
+    // Only change previously impossible exports. Count every placement,
+    // even when the local tube mesh can be shared through the cache.
+    let path_cost = |p: &Instance| match &*p.solid {
+        crate::eval::Solid::Tube(t) => t.fixed_path_faces(quality.radial),
+        _ => None,
+    };
+    let fit_paths = quality.chord.is_none()
+        && (64..=512).contains(&quality.radial)
+        && scene
+            .parts()
+            .iter()
+            .filter_map(path_cost)
+            .try_fold(crate::mesh::MAX_TRIANGLES, usize::checked_sub)
+            .is_none();
     let mut count = 0;
     for p in scene.parts() {
         let id = Arc::as_ptr(&p.solid);
@@ -697,6 +734,7 @@ fn sample_batch(
                 {
                     (quality, Sampling::Assembly)
                 }
+                None if fit_paths && path_cost(p).is_some() => (quality, Sampling::PathBudget),
                 None => (quality, mode),
             };
             let request = reuse::Request {

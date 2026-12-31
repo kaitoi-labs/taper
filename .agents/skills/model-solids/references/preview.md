@@ -18,6 +18,8 @@ The script frames the actual mesh, adds a studio floor and lights, and renders a
 
 For a [finish check](delivery.md#estimate-a-finish), repeat the command with a fresh filename and append `--mirror-lights`. This moves the lights to the opposite sides of the frame and preserves the camera, exposure and materials.
 
+For polished metal or a transparent cover, add `--reflection-cards` to the Blender command. It adds a broad reflection and a narrow one below eye level and takes the floor out of glossy rays. The camera still sees the floor unless you also request `--transparent`. Try `--mirror-lights` with the cards to check a second angle. The helper leaves the GLB and its materials untouched.
+
 For animated previews use Eevee and check moving highlights and transparent parts over consecutive frames. This helper produces stills only. If Blender is unavailable, report that and use the exported GLB or preview image.
 
 ## Inspect a STEP export

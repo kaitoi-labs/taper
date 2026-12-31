@@ -13,6 +13,7 @@ enum Spacing {
     Trim,
     Outline,
     Turning,
+    Retry(f64),
     Graded,
 }
 
@@ -31,28 +32,62 @@ pub(super) fn improve(
     if !(64..=4096).contains(&old.faces.len()) || body.rounding.is_some() {
         return None;
     }
+    let mut baseline = None;
+    let mut fit = |mode| {
+        let m = layout(old, body, room, mode)?;
+        let before = baseline.get_or_insert_with(|| measure(old, refined));
+        let after = measure(&m, true);
+        after
+            .improves(before, old.faces.len(), m.faces.len())
+            .then_some(m)
+    };
     if old.faces.len() < 128 {
         return if !turned && body.has_arcs() {
-            fit(old, body, room, refined, Spacing::Graded)
+            fit(Spacing::Graded)
         } else {
             None
         };
     }
-    // Preserve a successful plate layout. Only try the more specialized
-    // spacing on failed shallow or stepped cuts and on straight outlines.
-    if turned {
-        return fit(old, body, room, refined, Spacing::Turning);
-    }
-    if body.has_arcs() {
-        if let Some(m) = grid::fill(old, body, room) {
-            return Some(m);
+    // Retain any successful layout before considering a different pitch.
+    if turned || body.has_arcs() {
+        let first = if turned {
+            fit(Spacing::Turning)
+        } else {
+            grid::fill(old, body, room)
+                .or_else(|| fit(Spacing::Plate))
+                .or_else(|| fit(Spacing::Trim))
+        };
+        if first.is_some() {
+            return first;
         }
-        fit(old, body, room, refined, Spacing::Plate)
-            .or_else(|| fit(old, body, room, refined, Spacing::Trim))
+        // On extrusions, limit this pass to flat plates with simple cuts.
+        // Splitting the long sides of a sampled tool profile can change
+        // the normal at a tangent point.
+        if !turned
+            && (body.faces.iter().filter(|f| f.cap.is_some()).count() != 2
+                || body.tools.values().any(
+                    |t| matches!(&t.outline, prism::Footprint::Polygon(points) if points.len() > 4),
+                ))
+        {
+            return recessed(old, body, room, refined);
+        }
+        // Straight edges allow wider spacing. Keep every curved wall
+        // sample and reject any increase in long, narrow faces.
+        let before = baseline.unwrap_or_else(|| measure(old, refined));
+        if before.peak < 12 || before.thin == 0 {
+            return None;
+        }
+        let scale = if turned { 1.6 } else { 2.5 };
+        let m = layout(old, body, room, Spacing::Retry(scale))?;
+        let after = measure(&m, true);
+        (after.peak < before.peak
+            && after.stretched <= before.stretched
+            && after.improves(&before, old.faces.len(), m.faces.len()))
+        .then_some(m)
     } else {
-        fit(old, body, room, refined, Spacing::Outline).or_else(|| {
+        fit(Spacing::Outline).or_else(|| {
             if old.faces.len() <= 512 {
-                fit(old, body, room, refined, Spacing::Graded)
+                fit(Spacing::Graded)
             } else {
                 None
             }
@@ -60,7 +95,7 @@ pub(super) fn improve(
     }
 }
 
-fn fit(old: &Mesh, body: &Boundary, room: usize, refined: bool, mode: Spacing) -> Option<Mesh> {
+fn layout(old: &Mesh, body: &Boundary, room: usize, mode: Spacing) -> Option<Mesh> {
     let point = |i: u32| old.vertices[i as usize];
     let xy = |i| {
         let [x, y, _] = key(point(i));
@@ -97,8 +132,8 @@ fn fit(old: &Mesh, body: &Boundary, room: usize, refined: bool, mode: Spacing) -
     let (lo, hi) = body.z_range();
     // Closely sampled outlines (including lettering) and shallow trims
     // need fewer interior points than a deep plate.
-    let turning = matches!(mode, Spacing::Turning);
-    let alternate = !(turning || matches!(mode, Spacing::Plate));
+    let pocket = matches!(mode, Spacing::Turning | Spacing::Retry(_));
+    let alternate = !(pocket || matches!(mode, Spacing::Plate));
     let light = graded || matches!(mode, Spacing::Outline) || (alternate && hi - lo < pitch);
     let straight: std::collections::BTreeSet<_> = body
         .faces
@@ -157,17 +192,17 @@ fn fit(old: &Mesh, body: &Boundary, room: usize, refined: bool, mode: Spacing) -
             }
         } else if light {
             3.
-        } else if turning {
-            // A shallow pocket in turned stock meets a densely sampled
-            // circular rim. Grade the long, straight tool edges into it.
+        } else if let Spacing::Retry(scale) = mode {
+            scale
+        } else if pocket {
             1.25
         } else {
             1.75
         };
     let limit = old.faces.len()
-        + room.min(old.faces.len() * if stepped || turning || graded { 2 } else { 1 });
+        + room.min(old.faces.len() * if stepped || pocket || graded { 2 } else { 1 });
     let mut near = Vec::new();
-    if graded || stepped || turning || (light && matches!(mode, Spacing::Trim)) {
+    if graded || stepped || pocket || (light && matches!(mode, Spacing::Trim)) {
         near.resize(old.vertices.len(), f64::INFINITY);
         for &[a, b, _] in &walls {
             if point(a)[2] == point(b)[2] {
@@ -276,41 +311,87 @@ fn fit(old: &Mesh, body: &Boundary, room: usize, refined: bool, mode: Spacing) -
         for f in group {
             split(&mut m.faces, &mut cuts, f);
         }
-        prism::space_cap(&mut m, start, i == 1, limit, &rim, light)?;
+        // Cap refinement only inserts triangles. Stop if the unrefined
+        // cap already exceeds the available budget.
+        if m.faces.len() > limit {
+            return None;
+        }
+        prism::space_cap(
+            &mut m,
+            start,
+            i == 1,
+            limit,
+            prism::Spacing::Plate { rim: &rim, light },
+        )?;
+        // The opposite cap shares no edges with the first cap. Its
+        // triangles cannot remove an acute corner left on this side.
+        if i == 0 && m.faces.len() > start && measure(&m, true).thin != 0 {
+            return None;
+        }
     }
     if !cuts.is_empty() || m.faces.len() > limit {
         return None;
     }
     m.validate().ok()?;
-    better(old, &m, refined, true).then_some(m)
+    Some(m)
 }
 
 pub(super) fn better(old: &Mesh, m: &Mesh, refined: bool, grid: bool) -> bool {
     // Judge the emitted polygons, including the walls and any paired cells.
     // Mesh face counts here are triangle equivalents, so comparing triangle
     // fractions also preserves the fraction of quads in the output.
-    let (peak, thin, tris) = quality(old, refined);
-    let (next, left, rest) = quality(m, grid);
-    thin > 0 && left == 0 && next <= peak && rest * old.faces.len() <= tris * m.faces.len()
+    measure(m, grid).improves(&measure(old, refined), old.faces.len(), m.faces.len())
 }
 
-fn quality(m: &Mesh, refined: bool) -> (usize, usize, usize) {
+#[derive(Default)]
+pub(in crate::output) struct Quality {
+    pub(in crate::output) peak: usize,
+    pub(in crate::output) thin: usize,
+    pub(in crate::output) tris: usize,
+    stretched: usize,
+    pub(in crate::output) worst_thin: f64,
+    pub(in crate::output) busy: usize,
+}
+
+impl Quality {
+    fn improves(&self, old: &Self, before: usize, after: usize) -> bool {
+        old.thin > 0
+            && self.thin == 0
+            && self.peak <= old.peak
+            && self.tris * before <= old.tris * after
+    }
+}
+
+fn measure(m: &Mesh, refined: bool) -> Quality {
+    scan(m, refined, |_| {})
+}
+
+// Keep the pairings used for the score. The cap writer can emit them
+// directly instead of building a second edge map and sorting again.
+pub(in crate::output) fn scan(m: &Mesh, refined: bool, mut emit: impl FnMut([u32; 4])) -> Quality {
     let mut degree = vec![0; m.vertices.len()];
-    let (mut thin, mut tris) = (0, 0);
+    let mut result = Quality::default();
     let mut count = |q: [u32; 4]| {
+        emit(q);
         let size = arity(q);
-        tris += usize::from(size == 3);
+        result.tris += usize::from(size == 3);
+        let (mut shortest, mut longest) = (f64::INFINITY, 0_f64);
         let v = q.map(|i| m.vertices[i as usize]);
         for i in 0..size {
             degree[q[i] as usize] += 1;
             let x = sub(v[(i + 1) % size], v[i]);
             let y = sub(v[(i + size - 1) % size], v[i]);
+            shortest = shortest.min(dot(x, x));
+            longest = longest.max(dot(x, x));
             let cos = dot(x, y);
             // cos²(10°), avoiding inverse trig and normalization per corner.
             if cos > 0. && cos * cos > 0.9698463103929541 * dot(x, x) * dot(y, y) {
-                thin += 1;
+                result.thin += 1;
+                result.worst_thin = result.worst_thin.max(cos * cos / (dot(x, x) * dot(y, y)));
             }
         }
+        // Compare squared edge lengths for an aspect ratio over 8:1.
+        result.stretched += usize::from(longest > 64. * shortest);
     };
     if refined {
         borders(
@@ -323,7 +404,11 @@ fn quality(m: &Mesh, refined: bool) -> (usize, usize, usize) {
     } else {
         polygons(m).for_each(&mut count)
     }
-    (degree.into_iter().max().unwrap_or(0), thin, tris)
+    for d in degree {
+        result.peak = result.peak.max(d);
+        result.busy += usize::from(d >= 8);
+    }
+    result
 }
 fn zip(m: &mut Mesh, l: &[u32], r: &[u32]) {
     let (mut i, mut j) = (0, 0);
@@ -339,4 +424,117 @@ fn zip(m: &mut Mesh, l: &[u32], r: &[u32]) {
         };
         m.faces.push([a, b, c]);
     }
+}
+
+// Existing grids take precedence. On a plate with a deep circular
+// pocket, preserve all wall samples and spend the remaining allowance
+// independently on the two outside caps. No shared edge may move.
+fn recessed(old: &Mesh, body: &Boundary, room: usize, refined: bool) -> Option<Mesh> {
+    if body.tools.is_empty() || body.tools.len() > 16 {
+        return None;
+    }
+    let before = measure(old, refined);
+    if before.peak < 12 || before.thin == 0 {
+        return None;
+    }
+    let mut m = old.clone();
+    let limit = m.faces.len() + room.min(2 * m.faces.len());
+    ends::floors(&mut m, body, limit)?;
+    let boundary = m.vertices.len();
+    let (lo, hi) = body.z_range();
+    for (z, up) in [(lo, false), (hi, true)] {
+        let mut cap = Vec::new();
+        m.faces.retain(|t| {
+            if t.iter().all(|&j| m.vertices[j as usize][2] == z) {
+                cap.push(*t);
+                false
+            } else {
+                true
+            }
+        });
+        let start = m.faces.len();
+        m.faces.extend(cap);
+        let budget = if up {
+            limit
+        } else {
+            (m.faces.len() + limit) / 2
+        };
+        prism::space_cap(&mut m, start, up, budget, prism::Spacing::End { boundary })?;
+    }
+    let after = measure(&m, true);
+    if (after.peak > 10 && after.peak * 2 > before.peak)
+        || after.thin >= before.thin
+        || after.stretched > before.stretched
+        || after.tris * old.faces.len() > before.tris * m.faces.len()
+        || m.faces.len() > limit
+    {
+        return None;
+    }
+    m.validate().ok()?;
+    Some(m)
+}
+
+// Boolean plates can have several horizontal levels, including ledges and
+// through cuts. Work only on crowded levels. All input vertices stay fixed.
+pub(super) fn layered(old: &Mesh, room: usize) -> Option<Mesh> {
+    let n = old.faces.len();
+    if !(96..=8192).contains(&n) || room < 2 {
+        return None;
+    }
+    let before = measure(old, false);
+    if before.peak < 12 || before.thin == 0 {
+        return None;
+    }
+
+    let boundary = old.vertices.len();
+    let mut m = Mesh {
+        vertices: old.vertices.clone(),
+        faces: Vec::with_capacity(n),
+    };
+    let mut levels = BTreeMap::<_, Vec<_>>::new();
+    for &face in &old.faces {
+        if flat(old, face) {
+            let [a, b, c] = face.map(|id| old.vertices[id as usize]);
+            let up = cross(sub(b, a), sub(c, a))[2] > 0.;
+            levels.entry((a[2].to_bits(), up)).or_default().push(face);
+        } else {
+            m.faces.push(face);
+        }
+    }
+    // Each spacing pass visits the whole vertex array. Bound the number
+    // of passes on models with many small steps.
+    if levels.len() > 32 {
+        return None;
+    }
+    let limit = n + room.min(n);
+    let mut count = vec![0usize; boundary];
+    let mut left = n - m.faces.len();
+    for ((_, up), level) in levels {
+        let start = m.faces.len();
+        left -= level.len();
+        let mut peak = 0;
+        for &i in level.iter().flatten() {
+            count[i as usize] += 1;
+            peak = peak.max(count[i as usize]);
+        }
+        for &i in level.iter().flatten() {
+            count[i as usize] = 0;
+        }
+        m.faces.extend_from_slice(&level);
+        if peak >= 12 {
+            let cap = (m.faces.len() + level.len() * 3 / 2).min(limit - left);
+            prism::space_cap(&mut m, start, up, cap, prism::Spacing::End { boundary })?;
+        }
+    }
+    let after = measure(&m, true);
+    if after.peak >= before.peak
+        || after.thin >= before.thin
+        || after.stretched > before.stretched
+        || after.tris * n > before.tris * m.faces.len()
+        || m.faces.len() > limit
+    {
+        return None;
+    }
+    m.validate().ok()?;
+    Some(m)
 }

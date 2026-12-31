@@ -473,7 +473,7 @@ This command requires 0.10.0 or later.
 
 **Which tool made this file?** Look for the engine name and version in GLB `asset.generator`, STEP `FILE_NAME`, the first 80 bytes of a binary STL, or a header comment in OBJ and PPM. These labels leave the model and preview pixels untouched. Other tools can change or remove them during conversion. The HTML viewer identifies the tool that generated the page, even when the STEP came from elsewhere.
 
-For a quick view of an assembly, use \`preview examples/sideboard.taper scene.ppm\`. For assemblies and mixed sampling plans, a bare preview or GLB export automatically selects a display target when supported. Use `--chord auto` to apply that choice to a delivery or a single part. Supply an explicit chord and layout to compare manufacturing tolerances. Fixed-only shapes and simple single-part views retain the 160-segment default. `--segments 160` always requests the fixed grid.
+For a quick view of an assembly, use \`preview examples/sideboard.taper scene.ppm\`. For assemblies and mixed sampling plans, a bare preview or GLB export automatically selects a display target when supported. Use `--chord auto` to apply that choice to a delivery or a single part. Supply an explicit chord and layout to compare manufacturing tolerances. Fixed-only shapes and simple single-part views retain the 160-segment default. `--segments 160` requests the fixed grid, with the cubic path exception below.
 
 ```sh
 cargo run --quiet --release -- preview examples/cup.taper "$out/cup.ppm"
@@ -522,6 +522,8 @@ The packer leaves four pixels around each island at the chosen resolution. Exten
 - For a drilled plate the largest round bore sets the required angular grid. Hex sockets keep six sides. Declared fits can increase the grid. The exporter also checks the final rounding allowance.
 - `joinPath` can seat a handle below a wider lip. Keep the whole bend on a single cylindrical or conical band of the turned profile. Embed both ends completely inside the wall at their own heights and place both adjacent controls beyond the widest radius across the bend. Leave room between the ends. A step, rounded shoulder or ambiguous crossing within the mounting span is rejected.
 - Automatic display sampling supports a freeform `joinPath` handle. Use `--segments` to refine it manually. Explicit chord lengths remain unsupported for this handle.
+- If cubic paths alone exceed the one-million-triangle limit, fixed exports with 64 or more segments retain the ring count and the authored knots. They space rings more closely at bends. The overall limit still applies. A single part that fits on its own retains its fixed grid.
+- With automatic OBJ sampling, spline walls can retain extra rows where they reduce narrow triangles. On a plate, circular pocket floors can use their own quad grids. The exporter keeps mixed faces where four corners would twist or cross a boundary. Inspect the OBJ loops and the triangles of the target format separately.
 - Use `--chord 0.2mm --min-radial 40` to keep at least 40 segments on the shared grid for turned profiles and cylinders. A regular inscribed 40-sided cylinder loses about 0.41% of its volume. This setting leaves independently sampled paths, rounded stock and small tool grids free to use their own counts. Use multiples of four from 12 to 512.
 - With adaptive assembly sampling, small solid oval sweeps can use fewer perimeter points. Each sparse ring keeps its four extrema and balances cross-sectional area by moving other points outward by less than 1.1% of the local radius within the chord budget. Use shared sampling for an inscribed section or inspect the STEP solid for tight clearances. Fixed counts, hollow sweeps and declared fits skip this adjustment.
 - Within a compact or assembly GLB, repeated instances can share byte-identical local geometry, including normals, indices and any UVs. Each part keeps its name, placement and material. Instancing cuts storage while the number of displayed triangles stays the same.
@@ -1084,7 +1086,7 @@ cargo rustc --lib --release --target wasm32-unknown-unknown --crate-type cdylib
 node tools/guest.mjs target/wasm32-unknown-unknown/release/modeling.wasm examples/relief.taper "$(mktemp -d)/bundle" 20
 ```
 
-The [example host](../tools/guest.mjs) accepts a script of at most 256 KiB. `input(bytes)` reserves guest memory. Copy UTF-8 there, then call `run(chord_um, layout, view)`. Layouts 0–3 select compact, shared, rings or assembly. The Node example accepts the layout after the chord value. Use `auto` for automatic quality with assembly layout. The raw interface reserves `0xffffffff` for this target and takes an explicit layout code. Views 0–5 select iso, front, back, left, right or top. Read `result_ptr(id)` and `result_len(id)` against the current memory buffer. Slot 0 contains UTF-8 status. On a zero return, slots 1–4 contain GLB, STEP, STL and PPM. A nonzero return leaves just the error in slot 0. Copy results before another input or run. Discard the instance on a trap. Use host memory and runtime limits for untrusted designs. This provisional interface requires chord and STEP support for the whole scene.
+The [example host](../tools/guest.mjs) accepts a script of at most 1 MiB. The analysis request accepts up to 3 MiB total for two scripts plus checks and options. Each script stays within the 1 MiB limit. `input(bytes)` reserves guest memory. Copy UTF-8 there, then call `run(chord_um, layout, view)`. Layouts 0–3 select compact, shared, rings or assembly. The Node example accepts the layout after the chord value. Use `auto` for automatic quality with assembly layout. The raw interface reserves `0xffffffff` for this target and takes an explicit layout code. Views 0–5 select iso, front, back, left, right or top. Read `result_ptr(id)` and `result_len(id)` against the current memory buffer. Slot 0 contains UTF-8 status. On a zero return, slots 1–4 contain GLB, STEP, STL and PPM. A nonzero return leaves just the error in slot 0. Copy results before another input or run. Discard the instance on a trap. Use host memory and runtime limits for untrusted designs. This provisional interface requires chord and STEP support for the whole scene.
 
 
 For Node or a browser, the [JavaScript binding](../bindings/index.mjs) accepts the module bytes. Ordinary builds each use a fresh instance. Use a worker for larger scenes.
@@ -1124,6 +1126,19 @@ instrument.dispose()
 
 Use `loader.loadAsync(url)` to fetch a script. The returned group stays in the scene while edits run in order. A failed edit retains the last valid source and meshes. Resolve `instrument.getPart('chassis')` again after an edit because child meshes and materials are replaced. Use the full part path for instances. For a slider, coalesce frequent input events. Set `loader.options.direct = true` before loading to share vertex and index arrays in one buffer. GLB is the default. Benchmark on your designs before switching. Embedded images still require decoding.
 
+For live authoring, reuse this group and camera. Call `await instrument.setSource(text)` with the whole revised script. Keep at most one update in progress and one pending text value. Replace that pending text as the author types. If a build rejects, show the error next to the editor and leave the last good model visible. Store the selected part path and resolve it again with `getPart` after each successful update. Clear the selection if the part disappeared.
+
+```js
+const declarations = await instrument.getParameters()
+const controls = declarations.filter(d => d.kind === 'param')
+const proposed = { knob: '20mm' }
+const changes = await instrument.getChanges(proposed)
+const affected = new Set(Object.values(changes).flat())
+if (affected.has('dials.gain.grip')) await instrument.setParameters(proposed)
+```
+
+These queries run on demand in the model worker. Declarations include the expression, value, unit and line. Keep derived lengths read-only. A change report describes that particular edit. A different value can affect a different set of parts. Inspect fit and the final exports separately.
+
 ### Preview a script
 
 Use the preview API for a thumbnail or an inspection view. It reads the script once, samples the assembly and returns only the image, design name, part count and approximate dimensions in millimetres.
@@ -1134,7 +1149,7 @@ const card = build.preview('design Plate\npart body = box(64mm,40mm,6mm)\n',
 await writeFile('plate.ppm', card.ppm)
 ```
 
-The default size is 900 × 600. Choose iso, front, back, left, right or top. Each side accepts 1–2048 pixels, up to 1,048,576 pixels total. The input limit is 256 KiB of UTF-8. Use a worker for synchronous WebAssembly calls in an interactive UI. Rust callers can use `output::snapshot` with a cancellation callback or `output::interactive_preview` for the still plus an optional display mesh. Cancellation is cooperative. The dimensions come from the mesh, so use the design and CAD checks to verify a fit.
+The default size is 900 × 600. Choose iso, front, back, left, right or top. Each side accepts 1–2048 pixels, up to 1,048,576 pixels total. The input limit is 1 MiB of UTF-8. Use a worker for synchronous WebAssembly calls in an interactive UI. Rust callers can use `output::snapshot` with a cancellation callback or `output::interactive_preview` for the still plus an optional display mesh. Cancellation is cooperative. The dimensions come from the mesh, so use the design and CAD checks to verify a fit.
 
 #### Optional desktop previews
 
@@ -1161,7 +1176,9 @@ On Windows, check **Settings → System → About → System type** and run `nod
 - With Xcode, Rust and Python 3.11+ on macOS, run `python3 tools/files/mac/build.py target/viewer`. Quote the resulting .app path. The default build uses an ad hoc signature for the host architecture.
 - In a native x64 or ARM64 Visual Studio developer prompt with the matching Rust MSVC toolchain, run `tools\files\windows\build.cmd` from the checkout. Use `target\release\Preview.dll` as the path.
 
-Drag the model to orbit and scroll to zoom. On macOS, Shift-drag or drag with the middle mouse button to pan. You can also pinch to zoom. Double-click to reset the view in the standalone Mac viewer or the Explorer pane. Finder can open the file on double-click. In Quick Look, press Space to close the preview and Space again to restore the original view. Select Source to read the highlighted script. Thumbnails use a still. The viewer uses a still when graphics support is unavailable or the complete model exceeds the 48 MB display budget. Above 500,000 triangles it first tries sharing vertices within each part, preserving sharp edges and materials. Incomplete or over-budget scripts fall back to source, truncated at 256 KiB. The native viewers check for cancellation or a two-second deadline between stages. A single modeling operation can take longer. Preview shading approximates the materials. For final inspection use the full exports.
+On macOS, `files status --json` and `doctor --json` show the preview and thumbnail bundles selected by PlugInKit under `providers`. Check the paths if Finder only shows code. If another copy is selected, close the preview, move any older test app out of the way and run `files update`. Diagnostics are read-only. Disabled extensions can be enabled in System Settings.
+
+Drag the model to orbit and scroll to zoom. On macOS, Shift-drag or drag with the middle mouse button to pan. You can also pinch to zoom. Double-click to reset the view in the standalone Mac viewer or the Explorer pane. Finder can open the file on double-click. In Quick Look, press Space to close the preview and Space again to restore the original view. Select Source to read the highlighted script. Thumbnails use a still. The viewer uses a still when graphics support is unavailable or the complete model exceeds the 48 MB display budget. Above 500,000 triangles it first tries sharing vertices within each part, preserving sharp edges and materials. The header explains source-only previews, including line errors and timeouts. Files above 1 MiB show only their first 1 MiB of source. The viewer never builds a truncated design. The native viewers check for cancellation or a two-second deadline between stages. A single modeling operation can take longer. Preview shading approximates the materials. For final inspection use the full exports.
 
 ### Rebuild after an edit
 

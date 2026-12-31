@@ -9,6 +9,7 @@ use modeling::output::{self, DisplayVertex};
 type Triangles = extern "C" fn(*mut c_void, *const DisplayVertex, usize);
 type Indexed = extern "C" fn(*mut c_void, *const DisplayVertex, usize, *const u32, usize);
 type Maps = extern "C" fn(*mut c_void, *const f32, usize, *const u8, usize, usize);
+type Problem = extern "C" fn(*mut c_void, *const c_char);
 enum Model {
     Flat(Triangles),
     Indexed(Indexed, Option<Maps>),
@@ -30,13 +31,13 @@ pub unsafe extern "C" fn script_preview(
 ) -> bool {
     unsafe {
         render(
-            data,
-            len,
+            (data, len),
             [width, height],
             context,
             stopped,
             frame,
             model.map(Model::Flat),
+            None,
         )
     }
 }
@@ -57,13 +58,13 @@ pub unsafe extern "C" fn script_preview_indexed(
 ) -> bool {
     unsafe {
         render(
-            data,
-            len,
+            (data, len),
             [width, height],
             context,
             stopped,
             frame,
             model.map(|send| Model::Indexed(send, None)),
+            None,
         )
     }
 }
@@ -84,36 +85,81 @@ pub unsafe extern "C" fn script_preview_mapped(
     maps: Option<Maps>,
 ) -> bool {
     unsafe {
+        script_preview_report(
+            data, len, width, height, context, stopped, frame, model, maps, None,
+        )
+    }
+}
+
+/// Bounded source size in bytes, including comments.
+#[no_mangle]
+pub extern "C" fn script_preview_limit() -> usize {
+    modeling::language::MAX_SOURCE_BYTES
+}
+
+/// Like the mapped API, with an optional source-only explanation.
+/// # Safety
+/// As for script_preview_mapped. Copy the message during the callback.
+#[no_mangle]
+pub unsafe extern "C" fn script_preview_report(
+    data: *const u8,
+    len: usize,
+    width: u32,
+    height: u32,
+    context: *mut c_void,
+    stopped: extern "C" fn(*mut c_void) -> bool,
+    frame: extern "C" fn(*mut c_void, *const u8, *const c_char, *const c_char),
+    model: Option<Indexed>,
+    maps: Option<Maps>,
+    problem: Option<Problem>,
+) -> bool {
+    unsafe {
         render(
-            data,
-            len,
+            (data, len),
             [width, height],
             context,
             stopped,
             frame,
             model.map(|send| Model::Indexed(send, maps)),
+            problem,
         )
     }
 }
 
 unsafe fn render(
-    data: *const u8,
-    len: usize,
+    (data, len): (*const u8, usize),
     [width, height]: [u32; 2],
     context: *mut c_void,
     stopped: extern "C" fn(*mut c_void) -> bool,
     frame: extern "C" fn(*mut c_void, *const u8, *const c_char, *const c_char),
     model: Option<Model>,
+    problem: Option<Problem>,
 ) -> bool {
-    if data.is_null() || !(1..=262144).contains(&len) {
-        return false;
+    let fail = |message: &str| {
+        if let Some(send) = problem {
+            // Only a short first line, never the entire input or a backtrace.
+            let line = message.lines().next().unwrap_or("").trim();
+            let text: String = line.chars().take(100).filter(|c| !c.is_control()).collect();
+            if !text.is_empty() {
+                if let Ok(reason) = CString::new(text) {
+                    send(context, reason.as_ptr());
+                }
+            }
+        }
+        false
+    };
+    if len == 0 {
+        return fail("Empty script");
+    }
+    if data.is_null() || len > script_preview_limit() {
+        return fail("Over 1 MiB · source truncated");
     }
     std::panic::catch_unwind(|| {
         let deadline = Instant::now() + Duration::from_secs(2);
         let cancelled = || Instant::now() >= deadline || stopped(context);
         let bytes = unsafe { std::slice::from_raw_parts(data, len) };
         let Ok(source) = std::str::from_utf8(bytes) else {
-            return false;
+            return fail("Expected UTF-8 text");
         };
         let (w, h) = (width as usize, height as usize);
         let pic = match model {
@@ -155,7 +201,11 @@ unsafe fn render(
                 }),
             None => output::snapshot(source, [w, h], 0, cancelled),
         };
-        let Ok(pic) = pic else { return false };
+        let pic = match pic {
+            Ok(pic) => pic,
+            Err(_) if Instant::now() >= deadline => return fail("Preview exceeded two seconds"),
+            Err(reason) => return fail(&reason),
+        };
         let [x, y, z] = pic.size_mm.map(|v| {
             format!("{:.2}", v)
                 .trim_end_matches('0')
@@ -174,5 +224,5 @@ unsafe fn render(
         );
         true
     })
-    .unwrap_or(false)
+    .unwrap_or_else(|_| fail("Preview failed"))
 }
