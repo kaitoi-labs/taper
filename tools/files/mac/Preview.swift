@@ -239,7 +239,7 @@ final class ScriptPreview: NSViewController, QLPreviewingController {
     subtitle.stringValue = "Reading script…"
     tabs.forEach { $0.isEnabled = false }
     showSource(false)
-    let (source, frame) = try await withTaskCancellationHandler {
+    let (source, frame, reason) = try await withTaskCancellationHandler {
       try await Task.detached(priority: .userInitiated) {
         try job.load(url, width: 1200, height: 800, interactive: true)
       }.value
@@ -257,7 +257,8 @@ final class ScriptPreview: NSViewController, QLPreviewingController {
       subtitle.toolTip = frame.details
       subtitle.stringValue = frame.details
     } else {
-      subtitle.stringValue = "Model unavailable · showing source"
+      subtitle.stringValue = reason ?? "Model unavailable · showing source"
+      subtitle.toolTip = subtitle.stringValue
     }
     tabs[0].isEnabled = frame != nil
     tabs[1].isEnabled = true

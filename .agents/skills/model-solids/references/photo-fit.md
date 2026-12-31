@@ -40,15 +40,83 @@ Run `photo reference.jpg --plan plane.json`. Replace these illustrative values w
 - Read `status` even on exit zero. For `withheld`, report the `reason` and stay with ratios. For `review`, inspect `position_check` and resolve the discrepancy before claiming a match. Even if `accepted`, check each `issue` and use only valid `xy_mm` and non-null `length_mm`. Treat `one_px_each_mm` as click sensitivity. Do not claim manufacturing accuracy.
 - Round to the supported precision. Drive the relevant parameter, e.g. divide a row span by the number of **intervals** for pitch. Rebuild and check an unused feature, its neighbours and the original silhouette. Keep estimates labeled.
 
+## Measure a side profile
+
+Before fitting a side view, mark two points on one straight face. Assign their increasing model coordinates in mm. Pick a point inside the object to set positive depth. For example, a 100 mm face runs from pixel (40,20) to (240,20). The first edge is visible only over the first half.
+
+```json
+{"version":1,"op":"profile","points_px":[[40,20],[240,20]],"along_mm":[0,100],"inside_px":[140,90],"scan_mm":[-4,64],"cuts":[10,30,50,70,90],"near":[10,50],"far":[10,90],"threshold":180,"click_px":2}
+```
+
+Save as `side.json`. Run `photo side.jpg --plan side.json > trace.json` with the installed CLI. Choose 3–32 cuts in root-to-tip order. Each scan should cross one continuous region. `near` and `far` limit visible edges **along** the face. Omit a hidden edge. Check samples on the photo. Reject merged shadows, overlap, perspective distortion and wrong scale. Use `subject` of `light` or `color` if brightness alone fails. For withheld results, check sections by hand.
+
+Add `--photo trace.json` to the checkpoint below for volumes in the same frame. Use a reduced plan like this. Replace the names with exact instance paths. Here depth runs inward from the top of the deck.
+
+```json
+[{"names":["shell"],"axis":"y","depth":"z","datum":{"name":"deck","face":"max"},"end":"broad","occupancy":true}]
+```
+
+Read `profile_misses`. A negative far error means the surface is too shallow relative to the estimated band. Check bends between cuts separately. Reuse the trace after edits. Keep measured constraints in a separate plan. If a name fails, run `node skill/scripts/check-body.mjs inspect.json body.obj --assembly` without a plan, then correct the names. Inspect each socket in section. A clear sample scan cannot establish a precise clearance.
+
 ## Check the volume
 
 Identify broad ends and real points first. Set at least three interior cuts in order from root to tip. Take ranges from known dimensions or an approved shape. Label photo estimates explicitly. Never derive limits from the draft. With no credible scale use two views and report uncertainty.
 
-When matching a curved silhouette, start with the visible arcs. Fit one rounded end to both views (or both sides of a truly symmetric object). Vary camera tilt and try an oval too. Keep only heights that stay stable at a known scale. Check where the fitted outline actually touches the photo. A tangent on the visible tip tells you little about the hidden root. Leave that range unknown. Look for another view or use an approved section.
+Before detailing, compare the outer shoulder, the inside gap and the two ends in the same camera. Check a second angle on fixed landmarks. If both tips land too far out and the bridge falls short, check foreshortening and depth before shortening the grips. Compare the distances along the image, including the negative space. The bounding box alone can match while the silhouette is wrong.
+
+Fit the visible tip arc to both views or to the two sides of a symmetric body. Vary camera tilt and try an oval too. Keep only heights stable at a known scale. A tip tangent tells you little about the hidden root. Leave that range unknown. If one section is too thick and another too thin, adjust local profiles and the path of their centers independently. Recheck the strongest view and both gaps after each change.
 
 Save the first working shell. In a true side view align the adjoining face. Follow **both** surfaces through the root, middle and tip. Check where they leave the housing and how far the center descends. Thickness alone misses a flat profile. Verify the joint in section and check both photos before changing it. Preserve the stronger draft if a change loses curvature, contact or volume.
 
-For repeatable checks with Node, save the inspection JSON and export a native OBJ from the same build. Run `node skill/scripts/check-body.mjs inspect.json body.obj plan.json` with one entry per side. This example fits the [split paddle](#round-ends) from `example round-end`.
+At the first working shell, run `inspect INPUT > inspect.json` and `export INPUT body.obj --chord auto` on the same script. Check both sides in one plan with `node skill/scripts/check-body.mjs inspect.json body.obj plan.json --checkpoint`. Replace the names with all parts of each volume. Use world coordinates along its length for the root, middle and tip cuts. With unknown thickness, supply the positions alone. The result requires visual review. Compare high and low surfaces in the second view before detailing.
+
+```json
+[{"names":["left"],"end":"broad","axis":"y","depth":"z","occupancy":true,"cuts":[-5,-23,-43]},
+ {"names":["right"],"end":"broad","axis":"y","depth":"z","occupancy":true,"cuts":[-5,-23,-43]}]
+```
+
+Read the checkpoint in order. Without `--checkpoint`, the same three files give the original array of local checks.
+
+1. **Closures.** For `rebuild`, turn the outlines around the end. For `inspect`, view the small section looking back along `outward_xyz` from outside the part. Watch for a pinched underside or a new patch on the flank. The direction is in world axes. A small end hidden at a real joint can be correct. Use `"end":"point"` only for an intentionally pointed feature.
+2. **Assembly.** Export every part from the same revision. Read `assembly.overlaps` even if the local groups look clear. A 240 × 240 XY grid samples along Z across all bodies, including pairs outside the cuts. Compare its `pitch_mm` and `unresolved_rays` with the local scans under `checks`. These are estimates. For a critical joint, [verify the actual STEP](delivery.md#verify-a-joint).
+3. **Repair before detail.** Inspect the largest shared volumes first. For a round housing in a shell, let the housing own the socket. Trim the inner contour to the mating arc or form one parent with a real seat. Keep the outer edges, depth, opening and control axis fixed. Check that moving the overlap has not opened a gap. Rerun the same plan and compare the new sections before adding trim.
+
+For assembled shells, keep the **whole** native OBJ. With `"occupancy":true`, list just the solids forming each body under `names`. Compare `width_mm`, `depth_mm` and `filled_mm2` at the same distances from the tip. A narrow, tall section can have the right area. Compare `occupancy.estimated_mm3` only when the main body is divided the same way. The area and volume sample the union once, excluding voids. A broad envelope can hide a thin strip. Check partitions and alignment before comparing volumes.
+
+Check for `width_spans` before judging a section. When a cut crosses a grip and a separate socket, the overall width includes the gap and the filled area includes both. Follow the same span by its lateral coordinates. Compare its width, depth, upper and lower positions and estimated `filled_mm2`. For a missing or null area, a narrow span near the sampling pitch or overlapping projections, inspect the CAD section or move the cut clear of the neighbour.
+
+On a broad end, the checkpoint calls for a rebuild when a lateral closing section shrinks to an eighth of the largest perimeter or less and at least 12 OBJ edges feed the exposed rim. `exposed_rails` counts rim vertices with an edge leading into the body. An underside patch or a small face buried inside the named group still needs visual inspection. Review each half of a real seam together.
+
+If an entry in `ends` has `side_normal`, a small loft end faces across the width of the body. Inspect STEP from that world direction before detailing, even with a low OBJ edge count. Check whether the reference actually has a flat patch there. If the side should flow continuously, move the closure to a real joint or redistribute the profiles. Check the opposite side and the underside again.
+
+Read `overlaps` from largest down, including pairs within the group and with surrounding parts. Section the named solids at `point_mm` (world XYZ). If a shoulder or insert buries a large part of its host, trim both to a shared boundary or build one continuous parent. Preserve the outside shape. Recheck before detailing and after the final edit. Explain intentional joins.
+
+### Compare projected edges
+
+With known or estimated cameras, append `--views views.json` to `--checkpoint` (after any `--photo` file) or `--assembly`. Freeze the scale and pose using fixed landmarks. Keep this file unchanged across edits. Use separate views for visible widths, reach and depth. Example with two orthographic views in mm:
+
+```json
+{"version":1,"evidence":"estimated","views":[
+  {"id":"front","matrix":[[1,0,0,0],[0,1,0,0]],
+   "cuts":[{"id":"waist","axis":"u","at":-25,"inside":20,"width":[14,17]}]},
+  {"id":"side","matrix":[[0,1,0,0],[0,0,-1,0]],
+   "cuts":[{"id":"base","axis":"v","at":-25,"inside":6,"high":[12,14]}]}
+]}
+```
+
+Each matrix maps world `[x,y,z,1]` to image coordinates `[u,v]`. For perspective add a third row giving a positive divisor for both. Use the same units for all cuts and ranges in a view, such as pixels. A `u` cut runs along u at fixed v. A `v` cut reverses those roles. Set `inside` on the intended visible span. Measure just the visible edges with `low`, `high` or `width`. Use up to eight views and 32 cuts per view.
+
+When a control can hide a housing, set `"names":["shell","socket"]` on the **view** using the fixed part paths from inspection. Keep every part in the export for the assembly scan. A `masked` side names the part extending the projected outline beyond the selection. The selected span is still reported. Treat that side as unknown for comparison with the photo. Confirm depth in another view.
+
+To compare local volume across edits, optionally add a top-level `"regions":[{"id":"root","names":["shell"],"min":[10,-20,-15],"max":[30,0,0]}]` in the same file. Use up to eight fixed XYZ boxes in world mm. Each samples the union inside the box on an 80 × 80 XY grid. Check `pitch_mm` and `unresolved_rays`. A null estimate is inconclusive. Use the same boxes and parts after an edit. Moving a control alone should leave the fixed shell unchanged.
+
+For a molded join, run the same section sequence through the body and grip. Shape the inside return independently from the outside curve. Use a common seat dimension for mating parts. Verify the underside, the joint and the far silhouette before accepting added volume. Keep genuine molding seams.
+
+Read `views[].cuts` for signed errors beyond the ranges. A negative error is below the lower bound. Compare the names in `low_part` and `high_part` with the feature you intended. A foreground part can hide the edge. A missing span is unknown. A projected fit alone cannot certify thickness or contact. Estimate uncertainty by varying landmarks, inspect any conflict from another view and keep measured limits separate.
+
+This optional 80 × 80 sample of closed solids always requires review. Check `pitch_mm` and `unresolved_rays` first. Unpaired crossings make estimates incomplete. Thin contacts can escape the grid. Never add pair volumes or interpret zero hits as clearance. Use exact STEP intersections for critical joints.
+
+For known or estimated ranges, supply limits and label the evidence. This example fits the [split paddle](#round-ends) from `example round-end`.
 
 ```json
 [{"names":["back","seam","front"],"end":"broad","axis":"y","depth":"z","evidence":"estimated","datum":{"name":"front","face":"max"},"cuts":[[-5,10,14],[-23,10,14],[-43,10,14]]}]
@@ -58,15 +126,19 @@ To protect a silhouette, add `"outline":{"sections":[{"width":[20,24],"low":[5,7
 
 Each cut gives [position, minimum thickness, maximum thickness] in world mm. The span includes gaps. Optional `datum` uses a named part’s extreme along `depth`. Pick a stable mounting face. `offset_mm` measures the section midpoint inward from that face. `drop_mm` is the last offset minus the first. Check the middle too. Optional `offsets` gives one [min,max] midpoint range per cut. Use `volume` [min,max] in mm³ only for comparable, non-overlapping partitions.
 
-To check each surface independently, add e.g. `"profile":[null,null,[1,3,11,15]]` with a datum and strictly ordered cuts. Each entry is [nearMin,nearMax,farMin,farMax] in mm inward from that face. Use `null` for unknown heights (review). Thickness limits still apply. See `near_mm`, `far_mm` and, at interior cuts, the signed change in slope in degrees (`near_turn_deg`, `far_turn_deg`). A positive turn bends farther inward relative to the preceding slope. Compare at identical cuts. These angles describe sampled bends, not exact surface curvature.
+For a side photo, choose a stable face and at least three cuts including the largest bend. Record the near and far edges from that datum **before** inspecting the mesh. A matching thickness can still be in the wrong place. At each cut compare both heights, the underside silhouette and the turn at the shoulder. If they disagree beyond the uncertainty, check the camera, then revise the shell before adding details. Keep the best prior view and check the opposite grip.
 
-Use `"evidence":"estimated"` for photo ranges. A miss calls for visual review. Never reshape just to fit a guess. Omitting `evidence` also requests review. Set `"evidence":"measured"` only for known dimensions or a trusted design. Those limits are binding. Keep measured and uncertain ranges in separate checks. Exit 2 means fix the input. Exit 1 flags missing depth, a binding miss or a concentrated lengthwise stack on a broad end. On exit 0 read each `decision`. A review still needs both views.
+Add e.g. `"profile":[[null,null,10,12],[2,4,14,16],[6,8,13,15]]` with a datum and ordered cuts. Each row gives [nearMin,nearMax,farMin,farMax] in mm inward from that face. Hide one edge with a null pair, both with a null row. `near_error_mm` and `far_error_mm` measure the distance outside those ranges. A negative value means the modeled surface stops short. Thickness limits still apply.
+
+At interior cuts, `near_turn_deg` and `far_turn_deg` measure the change in slope between cuts. Positive bends farther inward. To check an observed bend, supply e.g. `"turns":[null,[null,null,-45,-10],null]` in the same order as the profile, with null first and last rows. Use identical stations on the photo and model. These angles describe sampled bends. Hidden edges and photo estimates require review.
+
+Use `"evidence":"estimated"` for photo ranges. A miss calls for visual review. Never reshape just to fit a guess. Omitting `evidence` also requests review. Set `"evidence":"measured"` only for known dimensions or a trusted design. Those limits are binding. Keep measured and uncertain ranges in separate checks. Exit 2 means fix the input. Exit 1 flags missing depth, a binding miss or a concentrated broad end. For spline grips, a closing perimeter below one quarter of the widest perimeter also triggers a rebuild when the end faces the tip and at least 12 OBJ vertices share that exposed plane. This is a screening rule for broad ends. Do not enlarge a tiny patch just to clear it. Turn the profiles across the tip and inspect the new flank. Order the cuts from root to tip. Inspect the contact, side and underside before accepting a review. On exit 0 read each `decision`. A review still needs both views.
 
 Inspect the exposed end and underside of each side in STEP and native OBJ. `inspect` reports `concentrated_ends` on some lofts. Localize the smaller ring before judging it. `mesh.peak` counts distinct edges at one OBJ vertex. Inspect `mesh.part` near `point_mm` and any other closures. `crowded` counts vertices with at least 12 edges. This flags possible fans, including ones away from the tip. A lower count can still look pinched. Keep genuine points. Without the helper inspect visually.
 
-1. Place the photo, any approved version and the draft side by side. Match camera, lighting and mesh settings across builds. Follow a defining curve through the root, middle and tip. Check the part behind it too. Confirm the actual boundary where a shadow touches the background.
+1. Match camera, lighting and mesh settings. Judge shape from the photos. An earlier model may have good topology yet the wrong side profile. Follow both edges of the part through its root, middle and tip in each available view. Check the part behind it too. Separate a shadow from real empty space.
 2. Turn the body slightly or move a broad light across it. Look for a pinch, flat spot, broken reflection or false seam. Compare sections through the root, middle and end. Check both the thickness and where it sits relative to the joint. A close outline can hide a shallow body. If depth is uncertain, use an oblique view and label the estimate.
-3. If the surface breaks, fix the parent sections before adding trim. Orient them across the changing volume so they flow through the transition. Recheck both views. Preserve an approved curve and its material while editing adjacent parts. If a rebuild loses an identifying feature, keep the approved version and show the difference. A higher score or cleaner mesh alone cannot settle visual quality.
+3. Where a molded surface flows into the body, shape the root and body together. A material boundary alone does not justify a step or separate cap. Check the slope on both sides of the junction before adding trim. Preserve good local features and finishes across revisions. Recheck all views and show any loss, even if the overall score improved.
 
 ## Broad joints
 
@@ -86,7 +158,7 @@ For an exposed **rounded** end, run the same tool with `--rounded-end heel z-` (
 
 ## Round ends
 
-For a broad end, wrap each outline around the tip and stack through the thickness. Start with a few corresponding controls around each arc. Oversampling a shrinking cap creates a fan. Move the tip center and change its radii between layers to carry the curve downward. Avoid a single tiny closure or a flat ledge. Share outlines across seams. This simple example shows the stack, before fitting the side profile.
+For a broad end, wrap each outline around the tip. For a drooping handle try long side profiles stacked across its width. In each profile run from shoulder around the tip and back. For example, local (y,z) pairs written as (y,-z) and stacked along x use the group rotation `rotate 90deg 0deg 90deg`. Split the two halves at a shared seam. Use a nearby control on each return so spline rounding does not open a notch. Mirror the whole assembly after fitting. For a shallow end, stack through the thickness. Start with a few corresponding controls around each arc. Oversampling a shrinking cap creates a fan. Move the tip center and change its radii between layers to carry the curve downward. Avoid a single tiny closure or a flat ledge. Share outlines across seams. This simple example shows the stack, before fitting the side profile.
 
 ```
 profile ends(x,y,w,h,u,v,a,b) =
@@ -99,11 +171,23 @@ part grip = loft((0mm,@face),(2mm,@rim),(9mm,@rim),(11mm,@face)) |> spline(net)
 
 The radii guide the spline. Measure the built sections. Before adding details, fit the body against the whole neighboring part, including any hidden bowl or recess. Check for daylight as well as intrusion from a second angle and in section. Adjust only the inner arc where it meets the neighbor. Preserve the outer silhouette and recheck after resizing. See `example round-end` for a split body with three editable dimensions.
 
+## Trace a connection
+
+Before repeating details, follow the most exposed support, shaft or linkage from one seat to the other. In the main view and a profile, identify what touches, what clears and which opening should show through. Compare the same configuration across photos. An accessory can hide a slot or change the overall height. Anchor the fixed housing separately. Report any conflict with published dimensions.
+
+1. Model the receiving surface first. Follow the actual return around a recess, fold or continuous lip. Give an inset its own depth. Keep a real gap open. Check the outline of the empty space as carefully as the part.
+2. Drive both ends from the mating planes. For example, when two supports move apart, a shaft may need to lengthen while its end caps keep their thickness. Inspect a side or cut view for a short support, a blocked opening or a cap that only appears seated from the front.
+3. After moving either end, recheck the full path, including nearby hardware. Verify contact or play separately from [interference](delivery.md#screen-an-assembly). Zero overlaps can still mean a floating part. Keep the best earlier design until the revision passes in both views and after a test edit.
+
+Check actual neighbours. If a crossbar connects a support to a cover, check support to bar and bar to cover. Use a local-axis `gap` assertion for a planar stop. For a curved seat, inspect a section or use the optional [GLB checks](delivery.md#screen-an-assembly) with `--join support bar --join bar cover`. Use `--contact` at a known point if the parts could touch elsewhere. Choose a tolerance above mesh error and below the gap you need to detect. If those ranges overlap, inspect the STEP surfaces.
+
+For an assembly without broad ends, run `inspect INPUT > inspect.json` and `export INPUT body.obj --chord auto` from the same draft, then `node skill/scripts/check-body.mjs inspect.json body.obj --assembly`. Review flagged pairs on STEP. This screen cannot certify contact. For broad ends keep the [section checks](#check-the-volume) too.
+
 ## Check each distinctive part
 
 Start with the supplied view. Align the whole export [once](#set-the-view). Choose tight crops that include a fixed neighbour. Keep their positions across edits, even if a part drifts. For a first build compare the photo and preview, then save the working view for the next comparison.
 
-Open the photo and first preview side by side. After a change, [compare both revisions](#compare-revisions). For each part, describe one visible difference or the specific evidence for a match.
+Open the photo and first preview side by side. After a change, [compare both revisions](#compare-revisions) with the same camera, crop and lighting. For each part, describe one visible difference or the evidence for a match. If a highlight suggests a ridge, check the CAD profile and relight the same GLB before reshaping it. Keep real edges in geometry and fine grain in the material.
 
 - Follow both outlines from the seat to the tip. Where does a straight run begin to bend, flatten or narrow?
 - Look for a back edge, visible background or an interior floor. Contrast alone cannot tell a through opening from a pocket, paint or shadow. Mark uncertain depth as inferred.

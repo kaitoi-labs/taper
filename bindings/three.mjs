@@ -82,25 +82,33 @@ class Model extends Group {
     })
     return part
   }
-  async setParameters(values) {
+  async setSource(source) {
+    if (typeof source !== 'string') throw TypeError('Expected a script string')
+    return this.#enqueue('display', {}, source)
+  }
+  getParameters() { return this.#enqueue('params', {}) }
+  getChanges(values) { return this.#enqueue('changes', values) }
+  setParameters(values) { return this.#enqueue('display', values) }
+  async #enqueue(action, values, source) {
     const set = Object.entries(values).map(([key, value]) => {
       if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key) ||
           !(typeof value === 'string' || Number.isFinite(value)))
         throw TypeError('Expected named parameters with string or numeric values')
       return key + '=' + value
     })
-    const update = this.#tail.then(() => this.#update(set))
+    const update = this.#tail.then(() => this.#request(action, set, source ?? this.#source))
     this.#tail = update.catch(() => {})
     return update
   }
-  async #update(set) {
+  async #request(action, set, source) {
     if (!this.#worker) throw Error('Model disposed')
     const job = await new Promise((resolve, reject) => {
       this.#pending = reject
       this.#worker.onmessage = ({ data }) => data.error ? reject(Error(data.error)) : resolve(data)
       this.#worker.onerror = event => reject(Error(event.message || 'Unable to start model worker'))
-      this.#worker.postMessage({ source: this.#source, set, options: this.#options })
+      this.#worker.postMessage({ action, source, set, options: this.#options })
     }).finally(() => { this.#pending = undefined })
+    if (action !== 'display') return job.result
     const loader = new GLTFLoader(this.#manager)
     if (job.document) loader.register(streams(job))
     const { scene } = await loader.parseAsync(job.document ?? job.glb.buffer, '')

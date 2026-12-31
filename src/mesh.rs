@@ -207,6 +207,8 @@ pub(crate) enum Sampling {
     Detail,
     // OBJ retry on splines. Retain all height samples on adjacent rails.
     FullRails,
+    // Keep radial resolution when fixed cubic paths exceed the assembly budget.
+    PathBudget,
     Shared,
     Compact,
     /// Independent grids for turned parts with matching cylindrical seats linked.
@@ -289,6 +291,7 @@ pub(crate) fn sampled_on(
         Solid::Route(t) => b.mesh = t.mesh(n, quality.adaptive, mode)?,
         Solid::Tube(t) => {
             b.mesh = match (mode, quality.adaptive) {
+                (Sampling::PathBudget, None) => t.fit_path(n)?,
                 (Sampling::Compact, Some(s)) => t.compact(n, quality.wire_target(t, s), true)?,
                 _ => t.mesh(n, quality.adaptive)?,
             }

@@ -99,8 +99,8 @@ fn begins(text: &str) -> bool {
                 ))
 }
 fn scan(source: &str, lenient: bool) -> Result<Vec<Statement>> {
-    if source.len() > 262144 {
-        return Err("source exceeds 256 KiB".into());
+    if source.len() > MAX_SOURCE_BYTES {
+        return Err("source exceeds 1 MiB".into());
     }
     let mut out: Vec<Statement> = Vec::new();
     let mut versioned = false;

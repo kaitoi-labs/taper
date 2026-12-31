@@ -24,7 +24,7 @@ export async function createEngine(bytes) {
     const api = new WebAssembly.Instance(module, {}).exports
     const input = new TextEncoder().encode(values.join('\0'))
     const ptr = api.request(input.length)
-    if (!ptr) throw RangeError('Report request exceeds 1 MiB')
+    if (!ptr) throw RangeError('Report request exceeds 3 MiB')
     new Uint8Array(api.memory.buffer, ptr, input.length).set(input)
     const status = api.analyze(mode)
     const text = new TextDecoder().decode(new Uint8Array(api.memory.buffer, api.result_ptr(0), api.result_len(0)))
@@ -126,7 +126,7 @@ export async function createEngine(bytes) {
   function upload(api, source) {
     if (typeof source !== 'string') throw TypeError('Expected a script string')
     const input = new TextEncoder().encode(source)
-    if (!input.length || input.length > 262144) throw RangeError('Expected 1–262144 UTF-8 bytes')
+    if (!input.length || input.length > 1048576) throw RangeError('Expected 1–1048576 UTF-8 bytes')
     const ptr = api.input(input.length)
     if (!ptr) throw Error('Cannot reserve input')
     new Uint8Array(api.memory.buffer, ptr, input.length).set(input)

@@ -101,30 +101,41 @@ function installed({folder,app}) {
   } catch { throw error }
 }
 
-function macEntry(id,kind,bundle) {
-  const entries = run('/usr/bin/pluginkit',['-m','-Av','-i','io.kaitoi.'+id+'.preview.'+kind])
-  return entries.split('\n').find(row => row.trimEnd().endsWith('\t'+bundle))
+// -A also lists superseded versions. Only use that inventory for removal.
+function macEntries(id,kind,all=false) {
+  const entries = run('/usr/bin/pluginkit',['-m',all?'-Av':'-v','-i','io.kaitoi.'+id+'.preview.'+kind])
+  return entries.split('\n').filter(line=>line.includes('\t')).map(line=>({
+    path:line.slice(line.lastIndexOf('\t')+1).trimEnd(),
+    disabled:line.trimStart().startsWith('-')
+  }))
 }
 
 function macRegistration({id,app}, action) {
-  let enabled = true
+  const providers = {}
   for (const [name,kind] of Object.entries(plugins)) {
     const bundle = plugin(app,name)
-    if (action === 'status') {
-      const line = macEntry(id,kind,bundle)
-      if (!line) return {registered:false,disabled:false}
-      if (line.trimStart().startsWith('-')) enabled = false
-    } else if (action === 'remove') {
+    if (action === 'remove') {
       try { run('/usr/bin/pluginkit',['-r',bundle]) }
       catch (error) {
         // Launch Services can already have removed this particular bundle.
-        if (macEntry(id,kind,bundle)) throw error
+        if (macEntries(id,kind,true).some(row=>row.path===bundle)) throw error
       }
-    } else if (action === 'add' || !macEntry(id,kind,bundle)) {
+    } else if (action === 'add') {
       run('/usr/bin/pluginkit',['-a',bundle])
+    } else {
+      const entries = macEntries(id,kind)
+      const match = entries.find(row=>row.path===bundle)
+      if (action === 'repair' && !match && !entries.some(row=>row.disabled)) {
+        run('/usr/bin/pluginkit',['-a',bundle])
+      }
+      const selected = match ?? entries[0]
+      providers[kind] = {path:selected?.path??null,registered:!!match,disabled:!!selected?.disabled}
     }
   }
-  if (action === 'status') return {registered:true,disabled:!enabled}
+  if (action === 'status') {
+    const rows = Object.values(providers)
+    return {registered:rows.every(r=>r.registered),disabled:rows.some(r=>r.disabled),providers}
+  }
   if (action === 'remove') run(ls,['-u',app])
 }
 
@@ -209,9 +220,11 @@ function status(ctx,record) {
   info.path = app
   if (available) info.current = record.version===version && record.assetSha256===pin.sha256
   try { Object.assign(info,registration(ctx,'status')) } catch { /* Host may block registration queries. */ }
-  const state = info.disabled ? 'Quick Look disabled.' : info.registered===null ? 'Registration unknown.' :
+  const stale = Object.entries(info.providers??{}).filter(([,r])=>r.path&&!r.registered)
+  const state = stale.length ? 'Quick Look selected another copy for '+stale.map(([name,r])=>name+' ('+r.path+')').join(', ')+'.' :
+    info.disabled ? 'Quick Look disabled.' : info.registered===null ? 'Registration unknown.' :
     info.registered ? 'Registered.' : 'Registration missing.'
-  const update = available && (info.current===false || info.registered===false)
+  const update = available && !info.disabled && (info.current===false || info.registered===false)
   info.message = (info.source==='local' ? 'Local build' : 'Release')+(info.version ? ' '+info.version : '')+' at '+app+'. '+state+
     (update ? ' Run '+id+' files update.' : info.registered && !info.disabled ? '' : ' '+guidance)
   return info

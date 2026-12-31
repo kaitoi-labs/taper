@@ -28,12 +28,12 @@ const KEYS: [&str; 13] = [
 
 #[no_mangle]
 pub extern "C" fn input(size: u32) -> *mut u8 {
-    reserve(size, 262144)
+    reserve(size, crate::language::MAX_SOURCE_BYTES as u32)
 }
 // Allow for two scripts, checks and overrides without changing the build ABI.
 #[no_mangle]
 pub extern "C" fn request(size: u32) -> *mut u8 {
-    reserve(size, 1048576)
+    reserve(size, 3 * crate::language::MAX_SOURCE_BYTES as u32)
 }
 fn reserve(size: u32, limit: u32) -> *mut u8 {
     OUTPUT.with_borrow_mut(|out| out.clear());
@@ -59,8 +59,8 @@ fn build(
     atlas: Option<u32>,
     cache: Option<&mut output::MeshCache>,
 ) -> Result<output::Files> {
-    if source.len() > 262144 {
-        return Err("source exceeds 256 KiB".into());
+    if source.len() > crate::language::MAX_SOURCE_BYTES {
+        return Err("source exceeds 1 MiB".into());
     }
     // The low byte retains the mesh ABI. Zero high bits select Auto.
     let step_layout = match layout >> 8 {
@@ -218,6 +218,12 @@ pub extern "C" fn analyze(mode: u32) -> u32 {
         let source = args.next().ok_or("missing source")?;
         let against = args.next().ok_or("missing baseline field")?;
         let rules = args.next().ok_or("missing checks field")?;
+        if source.len().max(against.len()) > language::MAX_SOURCE_BYTES {
+            return Err("source exceeds 1 MiB".into());
+        }
+        if raw.len() - source.len() - against.len() > 1 << 20 {
+            return Err("checks and options exceed 1 MiB".into());
+        }
         let mut settings = language::Overrides::new();
         let mut expected = std::collections::BTreeSet::new();
         while let Some(flag) = args.next() {
@@ -253,6 +259,9 @@ pub extern "C" fn analyze(mode: u32) -> u32 {
         // The subsequent display call resolves the edited source exactly once.
         if mode == 2 && against.is_empty() && rules.is_empty() {
             let edited = language::edited(source, &settings)?;
+            if edited.len() > language::MAX_SOURCE_BYTES {
+                return Err("edited source exceeds 1 MiB".into());
+            }
             return Ok(output::Files::from([(
                 KEYS[0],
                 serde_json::json!(edited).to_string().into_bytes(),

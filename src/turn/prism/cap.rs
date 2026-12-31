@@ -695,6 +695,13 @@ pub(super) fn finish_cap(m: &mut Mesh, start: usize, up: bool, refine: bool) {
         support(m, start, up, None)
     }
 }
+pub(crate) enum Spacing<'a> {
+    Plate { rim: &'a [bool], light: bool },
+    // Local ends have boundary vertices first.
+    End { boundary: usize },
+    Open { boundary: usize },
+}
+
 // Settle one orientation of the horizontal patches after spacing their
 // straight boundaries. Only free interior sites move, and only in XY.
 pub(crate) fn space_cap(
@@ -702,8 +709,7 @@ pub(crate) fn space_cap(
     start: usize,
     up: bool,
     limit: usize,
-    rim: &[bool],
-    light: bool,
+    spacing: Spacing,
 ) -> Option<()> {
     let legal = |m: &Mesh| {
         m.faces[start..].iter().all(|f| {
@@ -725,7 +731,12 @@ pub(crate) fn space_cap(
     sort(m);
     // Longest edge insertion followed by damped neighbor averaging.
     // Bound the work and reject folds at either delivery scale.
-    let (rounds, threshold) = if light { (2, 9.) } else { (3, 7.) };
+    let (rounds, threshold) = match spacing {
+        Spacing::Plate { light: true, .. } => (2, 9.),
+        Spacing::Plate { .. } => (3, 7.),
+        Spacing::End { .. } => (6, 7.),
+        Spacing::Open { .. } => (6, 9.),
+    };
     for _ in 0..rounds {
         let old = m.faces.len();
         split_slivers(m, start, up, Some((limit, threshold)), false);
@@ -735,7 +746,10 @@ pub(crate) fn space_cap(
             for tri in &m.faces[start..] {
                 for k in 0..3 {
                     let a = tri[k] as usize;
-                    if rim.get(a) == Some(&true) {
+                    if match spacing {
+                        Spacing::Plate { rim, .. } => rim.get(a) == Some(&true),
+                        Spacing::End { boundary } | Spacing::Open { boundary } => a < boundary,
+                    } {
                         continue;
                     }
                     let p = m.vertices[tri[(k + 1) % 3] as usize];
@@ -744,14 +758,28 @@ pub(crate) fn space_cap(
                     sum[a].1 += 1.;
                 }
             }
-            for (p, &([x, y], n)) in m.vertices.iter_mut().zip(&sum) {
+            for (p, (xy, n)) in m.vertices.iter_mut().zip(&mut sum) {
+                let [x, y] = *xy;
+                let n = *n;
+                *xy = [p[0], p[1]];
                 if n > 0. {
                     p[0] = (p[0] + x / n) * 0.5;
                     p[1] = (p[1] + y / n) * 0.5;
                 }
             }
             if !legal(m) {
-                return None;
+                // A short edge beside a long one can fold during averaging.
+                // Keep the last sound positions. Plate trials remain all-or-nothing.
+                if matches!(spacing, Spacing::Plate { .. }) {
+                    return None;
+                }
+                for (p, (xy, _)) in m.vertices.iter_mut().zip(&sum) {
+                    p[..2].copy_from_slice(xy);
+                }
+                if !legal(m) {
+                    return None;
+                }
+                break;
             }
         }
         sort(m);
@@ -933,9 +961,9 @@ pub(super) fn order(faces: &mut [[u32; 3]], point: impl Fn(u32) -> V, up: bool, 
         edges.reset(faces);
         let mut changed = false;
         for i in 0..faces.len() {
-            let mut tri = faces[i];
-            for _ in 0..3 {
-                tri.rotate_left(1);
+            // Keep the diagonal visit order without a slice rotation per edge.
+            let [x, y, z] = faces[i];
+            for tri in [[y, z, x], [z, x, y], [x, y, z]] {
                 let [a, b, c] = tri;
                 if let Some((j, d)) = edges.opposite(i, tri) {
                     // An earlier exchange may have retired this diagonal.

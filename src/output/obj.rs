@@ -1,9 +1,9 @@
 //! Recover safe quad cells and write indexed OBJ faces.
 use super::*;
-pub(super) mod caps;
+pub(super) mod ends;
 mod joints;
 mod normals;
-mod plates;
+pub(super) mod plates;
 mod rails;
 pub(super) use crate::mesh::quad::cell;
 use crate::mesh::{
@@ -21,21 +21,23 @@ pub(super) fn arity([a, _, _, d]: [u32; 4]) -> usize {
     }
 }
 pub(super) fn polygons(m: &Mesh) -> impl Iterator<Item = [u32; 4]> + '_ {
-    faces(m, false, QUAD_WARP)
+    faces(m, false, Rows::Plain)
 }
-fn faces(m: &Mesh, panel: bool, warp: f64) -> impl Iterator<Item = [u32; 4]> + '_ {
+#[derive(Clone, Copy)]
+enum Rows {
+    Plain,
+    Fixed,
+    Adaptive(f64),
+}
+fn faces(m: &Mesh, panel: bool, rows: Rows) -> impl Iterator<Item = [u32; 4]> + '_ {
     let mut remaining = m.faces.as_slice();
     std::iter::from_fn(move || {
         let &[a, b, c] = remaining.first()?;
         let face = join(m, remaining, panel, QUAD_WARP)
-            .or_else(|| {
-                if warp <= QUAD_WARP {
-                    return None;
-                }
-                let q = join(m, remaining, panel, warp)?;
-                let [a, b, c, d] = q.map(|i| m.vertices[i as usize][2]);
-                // A true rail cell has two distinct height stations.
-                (a != c && ((a == b && c == d) || (a == d && b == c))).then_some(q)
+            .or_else(|| match rows {
+                Rows::Fixed => rails::fixed(m, remaining),
+                Rows::Adaptive(warp) if warp > QUAD_WARP => rails::cell(m, remaining, warp),
+                _ => None,
             })
             .unwrap_or([a, b, c, a]);
         remaining = &remaining[arity(face) - 2..];
@@ -115,7 +117,7 @@ fn borders(
     mut emit: impl FnMut([u32; 4]),
 ) {
     let mut tris = Vec::new();
-    for q in faces(mesh, panel, QUAD_WARP) {
+    for q in faces(mesh, panel, Rows::Plain) {
         if arity(q) == 4 {
             if split && sharp(mesh, q) && fits(q.map(|i| mesh.vertices[i as usize])) {
                 let [a, b, c, d] = q;
@@ -214,8 +216,9 @@ pub(super) fn obj(
             faces[index].iter().copied().for_each(&mut emit)
         } else {
             match (sag, part.solid.as_ref()) {
-                (Some(t), crate::eval::Solid::Route(r)) if r.is_spline() => {
-                    faces(m, false, t * 0.5).for_each(emit)
+                (sag, crate::eval::Solid::Route(r)) if r.is_spline() => {
+                    let rows = sag.map_or(Rows::Fixed, |t| Rows::Adaptive(t * 0.5));
+                    faces(m, false, rows).for_each(emit)
                 }
                 (Some(t), crate::eval::Solid::Sheet(_)) => sheet(m, t, emit),
                 (Some(t), crate::eval::Solid::Panel(p)) if p.bowl().is_none() => {

@@ -275,6 +275,21 @@ impl Tube {
         let [p, u, v] = self.frame(t);
         add(add(p, u, x * self.radius), v, y * self.radius)
     }
+    // One ring per step and two caps with n - 2 triangles each.
+    pub(crate) fn fixed_path_faces(&self, n: usize) -> Option<usize> {
+        matches!(self.path, Path::Cubic(_)).then(|| 2 * n * (n * self.spans() + 1) - 4)
+    }
+
+    // Retain all n directions and all knots. Bound longitudinal error by
+    // the same angular scale as the ring and refine where the path bends.
+    pub(crate) fn fit_path(&self, n: usize) -> Result<Mesh> {
+        let target = 2. * self.radius * (PI / n as f64).powi(2);
+        let mesh = self.inscribed(n, Some(target), n, 64)?;
+        if (mesh.volume() / self.volume() - 1.).abs() > 0.0048 {
+            return Err("path sampling exceeds the volume tolerance".into());
+        }
+        Ok(mesh)
+    }
     pub(crate) fn mesh(&self, n: usize, sag: Option<f64>) -> Result<Mesh> {
         self.inscribed(n, sag, 44, 64)
     }

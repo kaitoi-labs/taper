@@ -463,8 +463,12 @@ pub(super) fn streams(
                 let ramp = Ramp::new(g, &mesh.vertices);
                 let offset = bin.len();
                 // Normalized RGBA16 keeps dark stops precise and the stride 4-byte aligned.
+                let paint = batch.paint.get(&id).filter(|p| p.gradient == Some(g));
                 for &point in &mesh.vertices {
-                    for c in ramp.at(point) {
+                    let rgb = paint
+                        .and_then(|data| data.get(point))
+                        .unwrap_or_else(|| ramp.at(point));
+                    for c in rgb {
                         bin.extend(((c * 65535.).round() as u16).to_le_bytes());
                     }
                     bin.extend(u16::MAX.to_le_bytes());

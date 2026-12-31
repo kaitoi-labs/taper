@@ -10,6 +10,25 @@ pub(super) fn fill(
     up: bool,
     relax: bool,
 ) -> Option<()> {
+    let cells = grid(ring, v, out, relax, 2)?;
+    if !relax {
+        return emit(v, out, cells, if up { 1. } else { -1. });
+    }
+    // The caller checks each pair and retains two triangles where a
+    // corner would make an invalid quad.
+    for [a, b, c, d] in cells {
+        out.extend([[a, b, c], [a, c, d]]);
+    }
+    Some(())
+}
+
+pub(super) fn grid(
+    ring: &[u32],
+    v: &mut Vec<Point>,
+    out: &mut Vec<[u32; 3]>,
+    relax: bool,
+    min_side: usize,
+) -> Option<Vec<[u32; 4]>> {
     let n = ring.len();
     if !(12..=128).contains(&n) {
         return None;
@@ -23,7 +42,7 @@ pub(super) fn fill(
         })
         .collect();
     let mut best = (1., 0, 0);
-    for h in 2..=n / 4 {
+    for h in min_side..=n / 4 {
         let w = n / 2 - h;
         for i in 0..n {
             let score = [0, w + n % 2, n / 2 + n % 2, n - h]
@@ -123,13 +142,74 @@ pub(super) fn fill(
             v[index] = mix(v[grid[j] as usize], v[index], 1.125);
         }
     }
-    if !relax {
-        return emit(v, out, cells, if up { 1. } else { -1. });
+    Some(cells)
+}
+
+pub(super) fn sides(m: &Mesh, ring: &[u32]) -> Option<([usize; 4], [Point; 4])> {
+    let n = ring.len();
+    let at = |i: usize| ring[i % n];
+    let p = |i: usize| m.vertices[at(i) as usize];
+    let sides: Vec<_> = (0..n)
+        .filter(|&i| {
+            let [x, y, _] = sub(p(i + 1), p(i));
+            x == 0. || y == 0.
+        })
+        .collect();
+    let sides: [usize; 4] = sides.try_into().ok()?;
+    let mut core = [[0.; 3]; 4];
+    for i in 0..4 {
+        let a = sides[i] + 1;
+        let b = sides[(i + 1) % 4] + if i == 3 { n } else { 0 };
+        if b - a < 3 {
+            return None;
+        }
+        let mut c = p(a);
+        let axis = usize::from(p(a)[0] != p(a - 1)[0]);
+        if p(b)[axis] == p(b + 1)[axis] {
+            return None;
+        }
+        c[axis] = p(b)[axis];
+        core[i] = c;
     }
-    // The caller checks each pair and retains two triangles where a
-    // corner would make an invalid quad.
-    for [a, b, c, d] in cells {
-        out.extend([[a, b, c], [a, c, d]]);
+    Some((sides, core))
+}
+
+// A long straight side opposite short corner chords cannot support a
+// uniform grid. Continue the four sides to an inner rectangle and keep
+// each quarter turn local. No new sites on the wall or its straight runs.
+pub(super) fn corners(m: &mut Mesh, ring: &[u32], out: &mut Vec<[u32; 3]>) -> Option<()> {
+    let (sides, core) = sides(m, ring)?;
+    let n = ring.len();
+    let at = |i: usize| ring[i % n];
+    let mut corners = Vec::new();
+    let start = m.vertices.len() as u32;
+    for i in 0..4 {
+        let a = sides[i] + 1;
+        let b = sides[(i + 1) % 4] + if i == 3 { n } else { 0 };
+        if b - a > 8 {
+            return None;
+        }
+        for j in a..b {
+            corners.push([at(j), at(j + 1), start + i as u32]);
+        }
     }
+    m.vertices.extend(core);
+    if corners.iter().any(|&t| assembly::thin(&m.vertices, t)) {
+        return None;
+    }
+    for (i, &j) in sides.iter().enumerate() {
+        let a = start + ((i + 3) % 4) as u32;
+        out.extend([
+            [at(j), at(j + 1), start + i as u32],
+            [at(j), start + i as u32, a],
+        ]);
+    }
+    out.extend([[start, start + 1, start + 2], [start, start + 2, start + 3]]);
+    out.as_chunks::<2>()
+        .0
+        .iter()
+        .all(|q| cell(m, q).is_some())
+        .then_some(())?;
+    out.extend(corners);
     Some(())
 }
